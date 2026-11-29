@@ -567,6 +567,12 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .cr-dot{width:24px;height:24px;border-radius:50%;border:2px solid #001D51;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex:0 0 auto}
 .cr-lbl{flex:1}.cr-date{font-size:11px;opacity:.8}
 .cc-box{margin:4px 0 6px}
+.tsup-box{border:2px solid #001D51;border-radius:12px;padding:8px 10px;margin:0 0 12px;background:#FFF6E6}
+.tsup-title{font-weight:800;font-size:13px;margin-bottom:6px}
+.tsup-title span{font-weight:600;font-size:11px;opacity:.75}
+.tsup-empty{font-size:12px;opacity:.75;margin-bottom:6px}
+.tsup-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;align-items:center}
+.tsup-row select{flex:1 1 160px}
 .cat-gal{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px}
 .cat-gal-it{position:relative;width:96px;height:96px;border:2px solid #001D51;border-radius:12px;overflow:hidden;background:#fff}
 .cat-gal-it.main{border-width:4px;border-color:#FFC933;box-shadow:0 0 0 2px #001D51}
@@ -1775,7 +1781,7 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 87 · page de connexion anonyme';
+const APP_VERSION = 'Version 88 · plusieurs tissus par commande';
 const ROLE_LABEL = {admin:"Admin",commercial:"Commercial",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock",crea:"Créa",superviseur:"Superviseur",tricotage:"Tricotage",personnalisation:"Personnalisation",acheteur:"Acheteur / Démarcheur"};
 const ROLE_OPTIONS = ["admin","commercial","decoupe","confection","emballage","stock","crea","superviseur","tricotage","personnalisation","acheteur"];
 
@@ -2166,7 +2172,7 @@ function dmCreerCommande(d){
   c.lignes = (d.lignes||[]).map(l=>({couleur:l.couleur, tailles:Object.assign({}, l.tailles)})); if(!c.lignes.length) c.lignes = [{couleur:'', tailles:{}}];
   c.quantite = d.quantite; c.client = d.boutique || (d.prenom+' '+d.nom).trim(); c.dateLivraisonPrevue = d.dateSouhaitee || '';
   c.notes = 'Demande client '+d.ref+' (site) · '+d.prenom+' '+d.nom+' · '+d.tel+(d.email?' · '+d.email:'')+(d.ville?' · '+d.ville:'')+(d.note?' · '+d.note:'');
-  c.demandeId = d.id;
+  c.demandeId = d.id; cmdPrefillTissus(c, p);
   view.dmOpen = false; view.modal = {mode:'create', data:c}; render();
 }
 function renderDemandesPanel(target){
@@ -3107,6 +3113,7 @@ function renderDeptDetails(c, dept){
   if(dept==='decoupe'){
     item('Référence produit', prod && prod.refPatron);
     item('Tissu', c.tissu);
+    if((c.tissusSup||[]).some(t=>t.tissu)) item('Autres tissus', (c.tissusSup||[]).filter(t=>t.tissu).map(t=>t.tissu+' '+(t.couleur||'(même couleur)')).join(' · '), true);
     item('Couleur', c.couleur);
     item('Quantité à couper', has(c.quantite)?c.quantite+' pièces':'');
     { const rows = consoPrevueCmd(c); if(rows.length){ const by = {}; rows.forEach(r=>{ (by[r.couleur] = by[r.couleur]||[]).push(esc(r.tissu)+' '+fmtKg(r.total)+' '+esc(r.unite)); }); const d = el('<div class="full"><div class="k">Tissu à couper par couleur</div></div>'); const v = document.createElement('div'); v.innerHTML = Object.keys(by).map(k=>'<b>'+esc(k)+'</b> : '+by[k].join(' · ')).join('<br>'); d.appendChild(v); box.appendChild(d); } }
@@ -3120,6 +3127,7 @@ function renderDeptDetails(c, dept){
   } else if(dept==='confection'){
     item('Référence produit', prod && prod.refPatron);
     item('Tissu', c.tissu);
+    if((c.tissusSup||[]).some(t=>t.tissu)) item('Autres tissus', (c.tissusSup||[]).filter(t=>t.tissu).map(t=>t.tissu+' '+(t.couleur||'(même couleur)')).join(' · '), true);
     item('Couleur', c.couleur);
     item('Quantité à confectionner', has(c.quantite)?c.quantite+' pièces':'');
     item('Découpe faite le', c.decoupe && c.decoupe.faiteLe ? fmtDate(c.decoupe.faiteLe) : '');
@@ -5613,7 +5621,7 @@ function printOrdreCoupe(c){
   }
   const com = (DATA.people||[]).find(p=>p.id===c.commercialId);
   const info = [
-    ['Client', c.client||'—'], ['Article', c.article||'—'], ['Tissu', c.tissu||'—'],
+    ['Client', c.client||'—'], ['Article', c.article||'—'], ['Tissu', cmdTissusTexte(c)||'—'],
     ['Réf. produit', (prod&&prod.refPatron)||'—'],
     ['Date de commande', c.dateCommande?fmtDate(c.dateCommande):'—'],
     ['Livraison prévue', c.dateLivraisonPrevue?fmtDate(c.dateLivraisonPrevue):'—'],
@@ -6392,7 +6400,7 @@ function renderOrderView(){
   const used = {}; lignes.forEach(l=>Object.keys(l.tailles||{}).forEach(k=>{ if(Number((l.tailles||{})[k])>0) used[k]=true; }));
   const sizes = order.filter(k=>used[k]).concat(Object.keys(used).filter(k=>order.indexOf(k)===-1));
   const info = el('<div class="cat-view-grid"></div>');
-  [['Client',esc(c.client||'—')],['Article',esc(c.article||'—')],['Tissu',esc(c.tissu||'—')],['Quantité',esc(c.quantite||0)+' pièces']].forEach(([k,v])=>info.appendChild(el('<div class="cat-view-item"><span>'+k+'</span><b>'+v+'</b></div>')));
+  [['Client',esc(c.client||'—')],['Article',esc(c.article||'—')],['Tissu'+((c.tissusSup||[]).some(t=>t.tissu)?'s':''),esc(cmdTissusTexte(c)||'—')],['Quantité',esc(c.quantite||0)+' pièces']].forEach(([k,v])=>info.appendChild(el('<div class="cat-view-item"><span>'+k+'</span><b>'+v+'</b></div>')));
   m.appendChild(info);
   if(sizes.length){
     let html = '<table class="ov-table"><tr><th>Couleur</th>'+sizes.map(k=>'<th>'+esc(k)+'</th>').join('')+'<th>Total</th></tr>';
@@ -6638,6 +6646,18 @@ function nextReference(){
   return 'JB' + String(max + 1).padStart(4, '0');
 }
 
+// tissus d'une commande : principal + autres (côte, doublure…) avec leur couleur
+function cmdTissusTexte(c){
+  const parts = [];
+  if(c.tissu) parts.push(c.tissu+' (principal)');
+  (Array.isArray(c.tissusSup) ? c.tissusSup : []).filter(t=>t && t.tissu).forEach(t=>parts.push(t.tissu+' '+(t.couleur ? t.couleur : '(même couleur)')));
+  return parts.join(' · ');
+}
+function cmdPrefillTissus(data, prod){
+  if(!prod || (Array.isArray(data.tissusSup) && data.tissusSup.some(t=>t.tissu))) return;
+  const ts = (typeof catTissus==='function') ? catTissus(prod) : [];
+  data.tissusSup = ts.slice(1).map(t=>({tissu:String(t.tissu||'').toUpperCase(), couleur:''}));
+}
 function blankCommande(){
   return {
     id: 'cmd_'+Date.now(), catalogueId:'', reference: nextReference(), client:'', commercialId:(view.role==='commercial' ? view.personId : ''), article:'', tissu:'', tailles:{}, couleur:'', lignes:[{couleur:'', tailles:{}}],
@@ -6937,12 +6957,13 @@ function renderModal(){
     if(prod.tissu && DATA.lists.tissus[prod.tissu]){
       data.tissu = prod.tissu;
     }
+    cmdPrefillTissus(data, prod);
     fixLignes();
     return true;
   }
   function tissuSelectField(){
     const wrap = el('<div></div>');
-    wrap.appendChild(el('<label>Tissu</label>'));
+    wrap.appendChild(el('<label>Tissu principal</label>'));
     const inp = document.createElement('select');
     const empty=document.createElement('option'); empty.value=''; empty.textContent='— Sélectionner —';
     if(!data.tissu) empty.selected=true; inp.appendChild(empty);
@@ -6994,6 +7015,7 @@ function renderModal(){
         if(prod.tissu && DATA.lists.tissus[prod.tissu]){
           data.tissu = prod.tissu;
         }
+        cmdPrefillTissus(data, prod);
       }
       fixLignes();
       render();
@@ -7037,6 +7059,28 @@ function renderModal(){
     })(),
     tissuSelectField()
   ]);
+  // autres tissus de la commande (côte, doublure, bord…) chacun avec sa couleur
+  { data.tissusSup = Array.isArray(data.tissusSup) ? data.tissusSup : [];
+    const tb = el('<div class="tsup-box"></div>'); m.appendChild(tb);
+    const drawT = ()=>{
+      tb.innerHTML = '';
+      tb.appendChild(el('<div class="tsup-title">Autres tissus de la commande <span>côte, doublure, bord-côte… avec leur couleur</span></div>'));
+      if(!data.tissusSup.length) tb.appendChild(el('<div class="tsup-empty">Un seul tissu pour cette commande. Ajoute un tissu si l\u2019article en utilise plusieurs.</div>'));
+      data.tissusSup.forEach((t,i)=>{
+        const r = el('<div class="tsup-row"></div>');
+        const ts = document.createElement('select'); const o0 = document.createElement('option'); o0.value=''; o0.textContent='— Tissu —'; ts.appendChild(o0);
+        Object.keys(DATA.lists.tissus||{}).sort().forEach(n=>{ const o=document.createElement('option'); o.value=n; o.textContent=n; if(n===t.tissu) o.selected=true; ts.appendChild(o); });
+        ts.onchange = ()=>{ t.tissu = ts.value; if(t.couleur && (DATA.lists.tissus[t.tissu]||[]).indexOf(t.couleur)<0) t.couleur = ''; drawT(); };
+        const cs = document.createElement('select'); cs.disabled = !t.tissu;
+        const c0 = document.createElement('option'); c0.value=''; c0.textContent='Même couleur que la ligne'; cs.appendChild(c0);
+        ((t.tissu && DATA.lists.tissus[t.tissu]) || []).forEach(c=>{ const o=document.createElement('option'); o.value=c; o.textContent=c; if(c===t.couleur) o.selected=true; cs.appendChild(o); });
+        cs.onchange = ()=>{ t.couleur = cs.value; };
+        const rm = el('<button class="btn small" type="button" style="color:#E0392D;">✕</button>'); rm.onclick = ()=>{ data.tissusSup.splice(i,1); drawT(); };
+        r.appendChild(ts); r.appendChild(cs); r.appendChild(rm); tb.appendChild(r);
+      });
+      const add = el('<button class="btn small" type="button">+ Ajouter un tissu</button>'); add.onclick = ()=>{ data.tissusSup.push({tissu:'', couleur:''}); drawT(); }; tb.appendChild(add);
+    };
+    drawT(); }
   ensureLignes(); syncLignes();
   m.appendChild(el('<div class="grp-head" style="background:#B8860B">Couleurs et tailles (plusieurs couleurs possibles)</div>'));
   const lgBox = el('<div class="lignes-box"></div>');
@@ -7257,6 +7301,7 @@ function renderModal(){
     { const mq = foCheck(); if(mq.length && !confirm('Attention : il manque '+mq.map(x=>fmtQ(x.manque)+' '+x.f.unite+' de '+x.f.nom).join(', ')+'.\nEnregistrer quand même la commande ?')) return; }
     if(mode==='create' && !data.commercialId){ alert('Choisis le commercial responsable de cette commande.'); return; }
     data.client = String(data.client||'').trim(); data.article = String(data.article||'').trim();
+    data.tissusSup = (Array.isArray(data.tissusSup) ? data.tissusSup : []).filter(t=>t && t.tissu);
     data.lignes = data.lignes.filter((l,i)=>l.couleur || Object.keys(l.tailles||{}).length || data.lignes.length===1);
     syncLignes();
     rememberNames(data);
