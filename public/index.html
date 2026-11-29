@@ -567,6 +567,7 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .cr-dot{width:24px;height:24px;border-radius:50%;border:2px solid #001D51;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex:0 0 auto}
 .cr-lbl{flex:1}.cr-date{font-size:11px;opacity:.8}
 .cc-box{margin:4px 0 6px}
+.es-ps{display:inline-block;font-size:10px;font-weight:800;background:#FFF0F7;border:1.5px solid #B83280;border-radius:8px;padding:0 5px;margin-top:2px}
 .stk-prog{border:2px solid #001D51;border-radius:12px;padding:8px 10px;margin:6px 0 10px;background:#FFF6E6}
 .stk-top{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;font-size:14px}
 .stk-top span{font-weight:800;color:#B8860B}
@@ -1811,7 +1812,7 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 95 · alerte problème au commercial';
+const APP_VERSION = 'Version 96 · personnalisation des échantillons';
 const ROLE_LABEL = {admin:"Admin",commercial:"Commercial",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock",crea:"Créa",superviseur:"Superviseur",tricotage:"Tricotage",personnalisation:"Personnalisation",acheteur:"Acheteur / Démarcheur"};
 const ROLE_OPTIONS = ["admin","commercial","decoupe","confection","emballage","stock","crea","superviseur","tricotage","personnalisation","acheteur"];
 
@@ -8749,7 +8750,7 @@ function renderPsView(){
     grid.appendChild(el('<div style="text-align:center;border:3px solid #001D51;border-radius:14px;padding:10px;background:#fff;">'+qrSvg(psUrl(j),150)+'<div style="font-weight:800;margin-top:4px;">'+esc(j.ref)+'</div></div>'));
     const total = psTotal(j);
     const info = el('<div style="flex:1;min-width:220px;font-size:14px;line-height:1.7;"></div>');
-    info.innerHTML = '<b>Client :</b> '+esc(j.client||'—')+(j.cmdRef?' · commande confection <b>'+esc(j.cmdRef)+'</b>':'')+(j.crRef?' · <b style="background:#D9C8FF;border:2px solid #001D51;border-radius:999px;padding:0 8px;">Prototype Créa '+esc(j.crRef)+'</b>':'')
+    info.innerHTML = '<b>Client :</b> '+esc(j.client||'—')+(j.cmdRef?' · commande confection <b>'+esc(j.cmdRef)+'</b>':'')+(j.crRef?' · <b style="background:#D9C8FF;border:2px solid #001D51;border-radius:999px;padding:0 8px;">Prototype Créa '+esc(j.crRef)+'</b>':'')+(j.esRef?' · <b style="background:#D9C8FF;border:2px solid #001D51;border-radius:999px;padding:0 8px;">Échantillon '+esc(j.esRef)+'</b>':'')
       +'<br><b>Commercial :</b> '+(psCommercialName(j)?'<b style="background:#FFC933;border:2px solid #001D51;border-radius:999px;padding:0 8px;">'+esc(psCommercialName(j))+'</b>':'aucun (client direct)')
       +'<br><b>Article :</b> '+esc(j.article||'—')+(j.couleurSupport?' · '+esc(j.couleurSupport):'')+' · <b>'+esc(j.quantite||'0')+'</b> pièces'+(psQteFaite(j)!==null?' · <b style="color:'+(psQteFaite(j)>=trNum(j.quantite)?'#1E7A34':'#B8860B')+'">'+esc(psQteTxt(j))+'</b>':'')
       +'<br><b>Emplacements :</b><br>'+psZonesText(j)
@@ -9247,6 +9248,25 @@ function ESL(){ const c = CR(); if(!Array.isArray(c.echantillons)) c.echantillon
 function esActifs(){ return ESL().filter(e=>e.statut!=='remis'); }
 function esStatut(k){ return ES_STATUTS.find(x=>x[0]===k) || ES_STATUTS[0]; }
 function esPhotos(e){ return (e && Array.isArray(e.photos)) ? e.photos.filter(Boolean) : []; }
+function esPersoJobs(e){ return (((DATA.perso||{}).jobs)||[]).filter(j=>j.esId===e.id); }
+function esSendPerso(e){
+  const techs = Object.keys(PS_TECH).filter(k=>(e.persoTechs||[]).indexOf(k)>=0);
+  if(!techs.length) return null;
+  if(esPersoJobs(e).some(j=>!psDone(j))) return null;                 // déjà en personnalisation
+  const p = e.catalogueId ? catalogueById(e.catalogueId) : null;
+  const j = psBlankJob(techs[0]);
+  j.techniques = techs; j.technique = techs[0]; j.type = 'echantillon';
+  j.esId = e.id; j.esRef = e.ref; j.client = e.client || ('Échantillon '+e.ref); j.article = e.article || ''; j.quantite = esQte(e) || 1;
+  j.couleurSupport = [e.tissu, e.couleur].filter(Boolean).join(' '); j.finPrevue = e.dateSouhaitee || ''; j.commercialId = e.commercialId || ''; j.urgent = !!e.urgent;
+  j.zones = techs.map(k=>({zone:'Poitrine cœur', largeur:'', hauteur:'', couleurs:'', points:'', tech:k}));
+  const ph = (e.persoPhotos||[]).concat(esPhotos(e)).concat(p ? catPhotos(p) : []);
+  j.maquettes = ph.slice(0, PS_MAX_IMGS); j.maquette = j.maquettes[0] || '';
+  j.notes = 'ÉCHANTILLON '+e.ref+(e.refProduit?' ('+e.refProduit+')':'')+(e.persoDetail?' · '+e.persoDetail:'');
+  j.creePar = view.personId || ''; j.auto = 'echantillon';
+  PS().jobs.push(j);
+  psNotifyNew(j, 'échantillon '+e.ref);
+  return j;
+}
 function esQte(e){ const t = Object.values(e.tailles||{}).reduce((a,v)=>a+(Number(v)||0),0); return t || Number(e.quantite)||0; }
 function esBlank(prodId){
   const p = prodId ? catalogueById(prodId) : null;
@@ -9277,7 +9297,7 @@ function crPanelEchant(panel){
       '<b>'+esc(e.ref)+'</b>'+(e.urgent?' <span class="pill" style="background:#FF5A4D;color:#fff;padding:1px 6px;border-radius:8px;font-size:10px;">URGENT</span>':''),
       '<b>'+esc(e.article||'—')+'</b>'+(e.refProduit?'<br><span style="font-size:11px">'+esc(e.refProduit)+'</span>':''),
       (e.tissu?'<b>'+esc(e.tissu)+'</b> ':'')+esc(e.couleur||(e.tissu?'':'—'))+((e.tissusSup||[]).length?'<br><span style="font-size:11px">+ '+(e.tissusSup||[]).map(t=>esc(t.tissu)+' '+esc(t.couleur||'(même couleur)')).join(' · ')+'</span>':'')+'<br><span style="font-size:11px">'+(Object.keys(e.tailles||{}).length ? Object.keys(e.tailles).map(t=>esc(t)+'×'+esc(e.tailles[t])).join(' ') : '')+' · '+esQte(e)+' pc</span>',
-      esc(pourLbl)+(e.client?'<br><span style="font-size:11px">'+esc(e.client)+'</span>':'')+(e.commercialId?'<br><span style="font-size:11px">'+esc(crPersonName(e.commercialId))+'</span>':''),
+      esc(pourLbl)+(e.client?'<br><span style="font-size:11px">'+esc(e.client)+'</span>':'')+(esPersoJobs(e).length?'<br><span class="es-ps">🎨 '+esPersoJobs(e).map(j=>esc(j.ref)+' '+esc(psTechLabel(j))+' · '+esc(psStepLabel(j, psEtape(j).i))).join(' · ')+'</span>':((e.persoTechs||[]).length?'<br><span class="es-ps">🎨 '+(e.persoTechs||[]).map(k=>PS_TECH[k].label).join(' + ')+'</span>':''))+(e.commercialId?'<br><span style="font-size:11px">'+esc(crPersonName(e.commercialId))+'</span>':''),
       e.dateSouhaitee ? '<span style="'+(late?'color:#E0392D;font-weight:800':'')+'">'+fmtDate(e.dateSouhaitee)+(late?' ⚠':'')+'</span>' : '—',
       sb, trActions([trBtn('Modifier', ()=>{ view.esModal = {mode:'edit', data:JSON.parse(JSON.stringify(e))}; render(); })])];
   })));
@@ -9351,6 +9371,34 @@ function renderEsModal(){
     };
     drawT(); }
   frow([fld('Quantité (si pas de tailles)','quantite',{type:'number'})]);
+  // personnalisation (DTF, broderie, sérigraphie…) → envoyée au département Personnalisation
+  { data.persoTechs = Array.isArray(data.persoTechs) ? data.persoTechs : [];
+    const pjs = esPersoJobs(data);
+    const pw = el('<div class="ps-dem"></div>'); m.appendChild(pw);
+    pw.appendChild(el('<div style="font-weight:800;margin-bottom:4px;">Personnalisation de l’échantillon</div>'));
+    if(pjs.length) pw.appendChild(el('<div style="font-size:13px;margin-bottom:6px;">✓ En personnalisation : <b>'+pjs.map(j=>esc(j.ref)+' · '+esc(psTechLabel(j))+' · '+esc(psStepLabel(j, psEtape(j).i))).join(' — ')+'</b></div>'));
+    else pw.appendChild(el('<div style="font-size:12px;margin-bottom:6px;">Coche les techniques : l’échantillon arrivera directement dans l’espace Personnalisation à l’enregistrement.</div>'));
+    const row = el('<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;"></div>');
+    Object.keys(PS_TECH).forEach(k=>{
+      const on = data.persoTechs.indexOf(k)>=0;
+      const lb = el('<label class="ps-tchk" style="background:'+(on?PS_TECH[k].color:'#fff')+';"></label>');
+      const cb = document.createElement('input'); cb.type='checkbox'; cb.checked = on; cb.disabled = pjs.some(j=>!psDone(j));
+      cb.onchange = ()=>{ data.persoTechs = Object.keys(PS_TECH).filter(x=>x===k ? cb.checked : data.persoTechs.indexOf(x)>=0); lb.style.background = cb.checked ? PS_TECH[k].color : '#fff'; };
+      lb.appendChild(cb); lb.appendChild(document.createTextNode(' '+PS_TECH[k].label)); row.appendChild(lb);
+    });
+    pw.appendChild(row);
+    const ta = document.createElement('textarea'); ta.rows = 2; ta.placeholder = 'Détail : emplacement, taille du logo, couleurs… (ex : logo cœur 8 cm brodé + dos DTF 30 cm)'; ta.value = data.persoDetail || ''; ta.oninput = ()=>{ data.persoDetail = ta.value; };
+    pw.appendChild(ta);
+    data.persoPhotos = Array.isArray(data.persoPhotos) ? data.persoPhotos : [];
+    const ib = el('<div style="margin-top:6px;"></div>'); pw.appendChild(ib);
+    const drawI = ()=>{
+      ib.innerHTML = ''; ib.appendChild(el('<label style="font-size:11px;">Logo / maquette à imprimer ou broder</label>'));
+      const g = el('<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0;"></div>');
+      data.persoPhotos.forEach((u,i)=>{ const b = el('<div style="position:relative;"><img src="'+u+'" style="height:64px;width:64px;object-fit:cover;border:2px solid #001D51;border-radius:8px;background:#fff;"></div>'); const x = el('<button class="btn small" type="button" style="position:absolute;top:1px;right:1px;padding:0 5px;">✕</button>'); x.onclick = ()=>{ data.persoPhotos.splice(i,1); drawI(); }; b.appendChild(x); g.appendChild(b); });
+      ib.appendChild(g);
+      if(data.persoPhotos.length < 4){ const fi = document.createElement('input'); fi.type='file'; fi.accept='image/*'; fi.multiple = true; fi.onchange = async ()=>{ for(const f of Array.from(fi.files||[]).slice(0, 4-data.persoPhotos.length)){ try{ data.persoPhotos.push(await resizeImageFileJpeg(f, 900, 0.72)); }catch(e){ alert('Image illisible : '+f.name); } } drawI(); }; ib.appendChild(fi); }
+    };
+    drawI(); }
   // tailles
   const tl = (p && (p.tailles||[]).length) ? p.tailles : (((DATA.lists||{}).tailles)||[]);
   if(tl.length){
@@ -9396,8 +9444,9 @@ function renderEsModal(){
     if(old && old.statut!==data.statut){ data.etapesDates = data.etapesDates || {}; data.etapesDates[data.statut] = psNow(); }
     if(!data.ref) data.ref = trNextRef('ES', L, 4);
     const i = L.findIndex(x=>x.id===data.id); if(i>=0) L[i] = data; else L.push(data);
+    const pj = esSendPerso(data); if(pj){ data.persoEnvoyeLe = psNow(); data.persoPhotos = []; }
     view.esModal = null;
-    saveState('Échantillon '+data.ref+' enregistré');
+    saveState('Échantillon '+data.ref+' enregistré'+(pj?' · envoyé en personnalisation ('+pj.ref+')':''));
   };
   actions.appendChild(save); m.appendChild(actions);
   overlay.appendChild(m); overlay.onclick = e=>{ if(e.target===overlay) close(); };
