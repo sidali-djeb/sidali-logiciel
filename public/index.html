@@ -623,6 +623,7 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .smk-go{width:100%;margin-top:12px;padding:13px!important;font-size:17px!important}
 .smk-go:disabled{opacity:.45;cursor:not-allowed}
 .staff-hub .dept-tile{position:relative}.staff-hub .icon-tile-badge{position:absolute;top:-8px;right:6px}
+.cat-bar .ps-tchk input{flex:none!important;min-width:0!important}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -1939,7 +1940,7 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 101 · enregistrement plus fiable';
+const APP_VERSION = 'Version 102 · Stock Market import / export';
 const ROLE_LABEL = {admin:"Admin",commercial:"Commercial",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock",crea:"Créa",superviseur:"Superviseur",tricotage:"Tricotage",personnalisation:"Personnalisation",acheteur:"Acheteur / Démarcheur",stockmarket:"Stock Market (magasin)"};
 const ROLE_OPTIONS = ["admin","commercial","decoupe","confection","emballage","stock","crea","superviseur","tricotage","personnalisation","acheteur","stockmarket"];
 
@@ -4912,6 +4913,280 @@ function smA4(title, body){
 }
 
 // =====================================================================
+// ---- Stock Market : IMPORT / EXPORT dans chaque case (CSV ouvrable dans Excel) ----
+// =====================================================================
+function smFile(n){ return 'stockmarket_'+n+'_'+todayISO()+'.csv'; }
+function smN(v){ const n = num(v); return n==null ? 0 : n; }
+function smIoBar(panel, exps, imps){ if(!smIsAdmin()) return; panel.appendChild(ioBar(exps||[], imps||[])); }
+function smFournParNom(nom){ const s = SMD(); nom = String(nom||'').trim(); if(!nom) return null; let f = s.fournisseurs.find(x=>normName(x.nom)===normName(nom)); if(!f){ f = {id:smId('smf'), nom, contact:'', tel:'', email:'', ville:'', delai:'', note:'', creeLe:psNow()}; s.fournisseurs.push(f); } return f; }
+
+// ---- Produits & stock : une ligne par variante ----
+const SM_H_PROD = ['Réf produit','Produit','Catégorie','Couleur','Taille','SKU','Prix (DA)','Prix variante (DA)','Coût (DA)','Alerte stock','Fournisseur','Stock','Actif'];
+function smExportProduits(){
+  const map = smStockMap(), rows = [];
+  SMD().produits.slice().sort((a,b)=>String(a.ref).localeCompare(String(b.ref))).forEach(p=>smSortVars(p.variantes||[]).forEach(v=>rows.push([p.ref, p.nom, p.categorie||'', v.couleur||'', v.taille||'', v.sku||'', trNum(p.prix)||'', trNum(v.prix)||'', smCout(p,v)||'', trNum(p.seuil)||'', smFournNom(p.fournisseurId), map[v.id]||0, p.actif===false?'non':'oui'])));
+  csvFile(smFile('produits'), SM_H_PROD, rows);
+}
+function smImportProduits(f){
+  readCSVFile(f).then(d=>{
+    if(d.idx(['produit','nom','article'])<0) throw new Error('col');
+    const s = SMD(), map = smStockMap();
+    const grp = new Map(); const skip = [];
+    d.rows.forEach(r=>{
+      const nom = smUp(d.get(r,['produit','nom','article'])); const ref = smUp(d.get(r,['ref produit','reference produit','ref','reference']));
+      if(!nom && !ref) return;
+      const k = ref || nom; if(!grp.has(k)) grp.set(k, {ref, nom, rows:[]}); grp.get(k).rows.push(r);
+    });
+    if(!grp.size){ alert('Aucun produit dans ce fichier.'); return; }
+    const plan = []; const taken = new Set(smAllVariants().map(x=>smUp(x.v.sku)));
+    grp.forEach(g=>{
+      const ex = (g.ref && s.produits.find(p=>smUp(p.ref)===g.ref)) || s.produits.find(p=>normName(p.nom)===normName(g.nom));
+      const nv = [], up = []; let mv = 0;
+      g.rows.forEach(r=>{
+        const co = smUp(d.get(r,['couleur'])), t = smUp(d.get(r,['taille'])) || 'TU', sku = smUp(d.get(r,['sku','code barres','code-barres','code']));
+        const st = d.get(r,['stock','quantite','qte']);
+        const v = ex ? (ex.variantes||[]).find(x=>(sku && smUp(x.sku)===sku) || (smUp(x.couleur)===co && (smUp(x.taille)||'TU')===t)) : null;
+        if(v){ up.push({v, r, st}); if(st!=='' && Math.floor(smN(st))!==(map[v.id]||0)) mv++; }
+        else { if(sku && taken.has(sku)){ skip.push((g.nom||g.ref)+' '+co+' '+t+' (SKU '+sku+' déjà utilisé)'); return; } if(sku) taken.add(sku); nv.push({co, t, sku, r, st}); if(smN(st)) mv++; }
+      });
+      plan.push({g, ex, nv, up, mv});
+    });
+    const nNew = plan.filter(x=>!x.ex).length, nUp = plan.filter(x=>x.ex).length, nVar = plan.reduce((a,x)=>a+x.nv.length,0), nMv = plan.reduce((a,x)=>a+x.mv,0);
+    openImport(f.name, nNew+' produit(s) nouveau(x), '+nUp+' mis à jour, '+nVar+' variante(s) ajoutée(s), '+nMv+' stock(s) corrigé(s).'+(skip.length?' '+skip.length+' ligne(s) ignorée(s).':''),
+      plan.slice(0,12).map(x=>(x.ex?'↻ ':'+ ')+(x.ex?x.ex.ref:x.g.ref||'nouveau')+' · '+(x.g.nom||x.ex.nom)+' · '+(x.nv.length+x.up.length)+' variante(s)').concat(skip.slice(0,4).map(t=>'⚠ ignoré : '+t)),
+      'Importer les produits', ()=>{
+        plan.forEach(x=>{
+          const r0 = x.g.rows[0]; const val = k=>d.get(r0, k);
+          let p = x.ex;
+          if(!p){ p = {id:smId('smp'), ref:x.g.ref && !s.produits.some(z=>smUp(z.ref)===x.g.ref) ? x.g.ref : trNextRef('SM', s.produits, 4), nom:x.g.nom||x.g.ref, categorie:'', prix:'', cout:'', seuil:'', fournisseurId:'', photo:'', catalogueId:'', actif:true, variantes:[], creeLe:psNow(), source:'import'}; s.produits.push(p); }
+          if(val(['produit','nom','article'])) p.nom = smUp(val(['produit','nom','article']));
+          if(val(['categorie'])) p.categorie = val(['categorie']);
+          if(num(val(['prix da','prix','prix de vente']))!=null) p.prix = smN(val(['prix da','prix','prix de vente']));
+          if(num(val(['cout da','cout','cout d achat']))!=null) p.cout = smN(val(['cout da','cout','cout d achat']));
+          if(num(val(['alerte stock','seuil']))!=null) p.seuil = smN(val(['alerte stock','seuil']));
+          if(val(['fournisseur'])){ const fo = smFournParNom(val(['fournisseur'])); if(fo) p.fournisseurId = fo.id; }
+          if(val(['actif'])) p.actif = !/^(non|no|0|false)$/i.test(val(['actif']));
+          const pv = r=>num(d.get(r,['prix variante da','prix variante']));
+          x.up.forEach(u=>{ const q = pv(u.r); if(q!=null) u.v.prix = q || ''; if(u.st!==''){ const n = Math.floor(smN(u.st)), o = map[u.v.id]||0; if(n!==o) s.mouvements.push({id:smId('mv'), date:psNow(), varId:u.v.id, prodId:p.id, delta:n-o, motif:'ajustement', note:'import fichier', par:view.personId||''}); } });
+          x.nv.forEach(n=>{ const v = {id:smId('smv'), couleur:n.co, taille:n.t, sku:n.sku || '', prix: pv(n.r) || ''}; if(!v.sku) v.sku = smGenSku(p, n.co, n.t); p.variantes.push(v); const q = Math.floor(smN(n.st)); if(q) s.mouvements.push({id:smId('mv'), date:psNow(), varId:v.id, prodId:p.id, delta:q, motif:'initial', note:'import fichier', par:view.personId||''}); });
+        });
+        return 'Produits importés : '+plan.length;
+      });
+  }).catch(e=>{ console.log(e); importFail('Impossible de lire ce fichier. Utilise « Exporter les produits » comme modèle (colonnes : Produit, Couleur, Taille, SKU, Prix, Stock…).'); });
+}
+function smExportMouvements(){
+  const rows = smAllVariants().reduce((a,x)=>a.concat(smHistorique(x.p).filter(h=>h.varId===x.v.id).map(h=>[String(h.date).slice(0,16).replace('T',' '), x.p.ref, x.p.nom, smVarLabel(x.v), x.v.sku||'', h.delta, h.txt, crPersonName(h.par)||''])), []);
+  rows.sort((a,b)=>String(b[0]).localeCompare(String(a[0])));
+  csvFile(smFile('mouvements'), ['Date','Réf produit','Produit','Variante','SKU','Quantité','Mouvement','Par'], rows);
+}
+
+// ---- Inventaire ----
+function smExportInventaire(){
+  const map = smStockMap(), cnt = (view.smk && view.smk.inv && view.smk.inv.counts) || {}, rows = [];
+  SMD().produits.filter(p=>p.actif!==false).forEach(p=>smSortVars(p.variantes||[]).forEach(v=>rows.push([p.ref, p.nom, smVarLabel(v), v.sku||'', map[v.id]||0, cnt[v.id]!=null ? cnt[v.id] : ''])));
+  csvFile(smFile('inventaire'), ['Réf produit','Produit','Variante','SKU','Stock système','Compté'], rows);
+}
+function smImportInventaire(f){
+  readCSVFile(f).then(d=>{
+    if(d.idx(['sku','code'])<0 || d.idx(['compte','quantite comptee','quantite','qte'])<0) throw new Error('col');
+    const st = view.smk; st.inv = st.inv || {counts:{}, q:''}; let n = 0; const miss = [];
+    d.rows.forEach(r=>{ const sku = d.get(r,['sku','code']), q = d.get(r,['compte','quantite comptee','quantite','qte']); if(!sku || q==='') return; const hit = smFindSku(sku); if(!hit){ miss.push(sku); return; } st.inv.counts[hit.v.id] = String(Math.max(0, Math.floor(smN(q)))); n++; });
+    render(); showToast(n+' quantité(s) comptée(s) chargée(s)'+(miss.length?' · '+miss.length+' SKU inconnu(s)':'')+'. Vérifie puis clique « Valider l’inventaire ».');
+  }).catch(()=>importFail('Fichier non reconnu. Il faut les colonnes « SKU » et « Compté » (utilise « Exporter la fiche de comptage »).'));
+}
+
+// ---- Étiquettes ----
+function smExportEtiquettes(){
+  const sel = (view.smk && view.smk.lab && view.smk.lab.sel) || {}, rows = [];
+  Object.keys(sel).forEach(id=>{ const r = smVar(id); if(r) rows.push([r.p.nom, smVarLabel(r.v), r.v.sku||'', smPrix(r.p, r.v), Math.floor(smN(sel[id]))]); });
+  csvFile(smFile('etiquettes'), ['Produit','Variante','SKU','Prix (DA)','Quantité'], rows);
+}
+function smImportEtiquettes(f){
+  readCSVFile(f).then(d=>{
+    if(d.idx(['sku','code'])<0) throw new Error('col');
+    const st = view.smk; st.lab = st.lab || {sel:{}, q:''}; let n = 0; const miss = [];
+    d.rows.forEach(r=>{ const sku = d.get(r,['sku','code']); if(!sku) return; const hit = smFindSku(sku); if(!hit){ miss.push(sku); return; } st.lab.sel[hit.v.id] = String(Math.max(1, Math.floor(smN(d.get(r,['quantite','qte','nombre','nb etiquettes']))||1))); n++; });
+    render(); showToast(n+' article(s) ajouté(s) aux étiquettes'+(miss.length?' · '+miss.length+' SKU inconnu(s)':''));
+  }).catch(()=>importFail('Fichier non reconnu. Il faut au moins la colonne « SKU » (et « Quantité »).'));
+}
+
+// ---- Ventes ----
+function smExportVentes(detail){
+  const s = SMD(), rows = [];
+  s.ventes.forEach(v=>{
+    if(detail) (v.lignes||[]).forEach((l,i)=>rows.push([v.ref, String(v.date).slice(0,16).replace('T',' '), v.clientNom||'', l.nom, l.label||'', l.sku||'', l.qte, l.prix, l.qte*l.prix, smDejaRetourne(v,i), v.paiement==='tpe'?'TPE':'Espèces', crPersonName(v.vendeurId)||'', v.annulee?'oui':'']));
+    else rows.push([v.ref, String(v.date).slice(0,16).replace('T',' '), v.clientNom||'', (v.lignes||[]).reduce((a,l)=>a+(Number(l.qte)||0),0), trNum(v.sousTotal), trNum(v.remiseBon)+trNum(v.remisePalier)+trNum(v.remiseManuelle)+trNum(v.remisePts), trNum(v.avoir), trNum(v.total), v.paiement==='tpe'?'TPE':'Espèces', v.bon||'', v.ptsGagnes||0, (v.retours||[]).reduce((a,r)=>a+trNum(r.total),0), crPersonName(v.vendeurId)||'', v.annulee?'oui':'']);
+  });
+  if(detail) csvFile(smFile('ventes_detail'), ['Réf vente','Date','Client','Produit','Variante','SKU','Qté','Prix (DA)','Montant (DA)','Retourné','Paiement','Vendeur','Annulée'], rows);
+  else csvFile(smFile('ventes'), ['Réf vente','Date','Client','Pièces','Sous-total (DA)','Remises (DA)','Avoir (DA)','Total (DA)','Paiement','Bon','Points gagnés','Retours (DA)','Vendeur','Annulée'], rows);
+}
+function smImportVentes(f){
+  readCSVFile(f).then(d=>{
+    if(d.idx(['sku','code'])<0 || d.idx(['qte','quantite'])<0) throw new Error('col');
+    const s = SMD(); const have = new Set(s.ventes.map(v=>smUp(v.ref)));
+    const grp = new Map(); const skip = []; let auto = 0;
+    d.rows.forEach((r,i)=>{
+      const sku = d.get(r,['sku','code']); if(!sku) return;
+      const hit = smFindSku(sku) || smAllVariants().find(x=>smUp(x.v.sku)===smUp(sku));
+      if(!hit){ skip.push('SKU '+sku+' inconnu'); return; }
+      let ref = smUp(d.get(r,['ref vente','reference vente','vente','ref']));
+      if(ref && have.has(ref)){ skip.push(ref+' existe déjà'); return; }
+      if(!ref) ref = '#AUTO'+(auto++);
+      if(!grp.has(ref)) grp.set(ref, {ref, r, lignes:[]});
+      const q = Math.max(1, Math.floor(smN(d.get(r,['qte','quantite']))||1)); const pr = num(d.get(r,['prix da','prix','prix unitaire']));
+      grp.get(ref).lignes.push({prodId:hit.p.id, varId:hit.v.id, nom:hit.p.nom, label:smVarLabel(hit.v), sku:hit.v.sku||'', qte:q, prix: pr!=null ? pr : smPrix(hit.p, hit.v), cout:smCout(hit.p, hit.v)});
+    });
+    const list = Array.from(grp.values());
+    if(!list.length){ alert('Aucune vente à importer.'+(skip.length?'\n'+skip.slice(0,6).join('\n'):'')); return; }
+    openImport(f.name, list.length+' vente(s) à ajouter ('+list.reduce((a,g)=>a+g.lignes.reduce((b,l)=>b+l.qte,0),0)+' pièces). Le stock sera diminué.'+(skip.length?' '+skip.length+' ligne(s) ignorée(s).':''),
+      list.slice(0,10).map(g=>(g.ref.indexOf('#AUTO')===0?'nouvelle vente':g.ref)+' · '+g.lignes.length+' article(s) · '+fmtDA(g.lignes.reduce((a,l)=>a+l.qte*l.prix,0))).concat(skip.slice(0,4).map(t=>'⚠ ignoré : '+t)),
+      'Importer les ventes', ()=>{
+        list.forEach(g=>{
+          const dt = csvDate(d.get(g.r,['date'])); const tot = g.lignes.reduce((a,l)=>a+l.qte*l.prix,0);
+          const cn = d.get(g.r,['client']); const cl = cn ? s.clients.find(c=>normName(c.nom)===normName(cn) || smUp(c.tel)===smUp(cn)) : null;
+          s.ventes.push({id:smId('smv'), ref: g.ref.indexOf('#AUTO')===0 ? trNextRef('V-', s.ventes, 5) : g.ref, date: dt ? dt+'T12:00:00.000Z' : psNow(), lignes:g.lignes, sousTotal:tot, remiseBon:0, bon:'', remisePalier:0, palier:'', remiseManuelle:0, avoir:0, avoirDe:'', avoirRendu:0, ptsUtilises:0, remisePts:0, total:tot, paiement:/tpe|carte/i.test(d.get(g.r,['paiement'])) ? 'tpe' : 'especes', recu:0, clientId: cl ? cl.id : '', clientNom: cl ? cl.nom : cn, vendeurId:view.personId||'', ptsGagnes:0, retours:[], importe:true});
+        });
+        return list.length+' vente(s) importée(s)';
+      });
+  }).catch(()=>importFail('Fichier non reconnu. Colonnes nécessaires : « SKU » et « Qté » (facultatif : Réf vente, Date, Prix, Client, Paiement). Utilise « Exporter le détail des ventes » comme modèle.'));
+}
+
+// ---- Clients ----
+function smExportClients(){
+  csvFile(smFile('clients'), ['Réf','Nom','Téléphone','Email','Adresse','Palier','Points','Points cumulés','Dépensé (DA)','Achats'], SMD().clients.map(c=>{ const cs = smClientStats(c.id); return [c.ref||'', c.nom, c.tel||'', c.email||'', c.adresse||'', smTier(cs.earned), cs.pts, cs.earned, cs.spend, cs.n]; }));
+}
+function smImportClients(f){
+  readCSVFile(f).then(d=>{
+    if(d.idx(['nom','name','client'])<0) throw new Error('col');
+    const s = SMD(); const tels = new Set(s.clients.map(c=>smUp(c.tel)).filter(Boolean)), noms = new Set(s.clients.map(c=>normName(c.nom)));
+    const list = [], skip = [];
+    d.rows.forEach(r=>{ const nom = d.get(r,['nom','name','client']); if(!nom) return; const tel = d.get(r,['telephone','tel','phone']);
+      if((tel && tels.has(smUp(tel))) || (!tel && noms.has(normName(nom)))){ skip.push(nom+' (existe déjà)'); return; }
+      if(tel) tels.add(smUp(tel)); noms.add(normName(nom));
+      list.push({nom, tel, email:d.get(r,['email']), adresse:d.get(r,['adresse']), pts:Math.floor(smN(d.get(r,['points'])))}); });
+    if(!list.length){ alert('Aucun nouveau client.'+(skip.length?'\n'+skip.slice(0,6).join('\n'):'')); return; }
+    openImport(f.name, list.length+' client(s) à ajouter'+(skip.length?' · '+skip.length+' ignoré(s)':'')+'.', list.slice(0,10).map(c=>c.nom+(c.tel?' · '+c.tel:'')+(c.pts?' · '+c.pts+' pts':'')).concat(skip.slice(0,4).map(t=>'⚠ '+t)), 'Importer les clients', ()=>{
+      list.forEach(c=>s.clients.push({id:smId('smc'), ref:trNextRef('CL', s.clients, 4), nom:c.nom, tel:c.tel, email:c.email, adresse:c.adresse, ajustPts:c.pts||0, creeLe:psNow()}));
+      return list.length+' client(s) importé(s)';
+    });
+  }).catch(()=>importFail('Fichier non reconnu. Il faut au moins la colonne « Nom » (facultatif : Téléphone, Email, Adresse, Points).'));
+}
+
+// ---- Fournisseurs ----
+function smExportFournisseurs(){ csvFile(smFile('fournisseurs'), ['Nom','Contact','Téléphone','Email','Ville','Délai (jours)','Note'], SMD().fournisseurs.map(f=>[f.nom, f.contact||'', f.tel||'', f.email||'', f.ville||'', f.delai||'', f.note||''])); }
+function smImportFournisseurs(f){
+  readCSVFile(f).then(d=>{
+    if(d.idx(['nom','fournisseur'])<0) throw new Error('col');
+    const s = SMD(); const noms = new Set(s.fournisseurs.map(x=>normName(x.nom))); const list = [], skip = [];
+    d.rows.forEach(r=>{ const nom = d.get(r,['nom','fournisseur']); if(!nom) return; if(noms.has(normName(nom))){ skip.push(nom); return; } noms.add(normName(nom)); list.push({id:smId('smf'), nom, contact:d.get(r,['contact']), tel:d.get(r,['telephone','tel']), email:d.get(r,['email']), ville:d.get(r,['ville']), delai:d.get(r,['delai jours','delai']), note:d.get(r,['note']), creeLe:psNow()}); });
+    if(!list.length){ alert('Aucun nouveau fournisseur.'+(skip.length?'\nDéjà présents : '+skip.slice(0,6).join(', '):'')); return; }
+    openImport(f.name, list.length+' fournisseur(s) à ajouter'+(skip.length?' · '+skip.length+' déjà présent(s)':'')+'.', list.slice(0,10).map(x=>x.nom+(x.ville?' · '+x.ville:'')), 'Importer les fournisseurs', ()=>{ list.forEach(x=>s.fournisseurs.push(x)); return list.length+' fournisseur(s) importé(s)'; });
+  }).catch(()=>importFail('Fichier non reconnu. Il faut au moins la colonne « Nom ».'));
+}
+
+// ---- Achats (bons de commande / réception) ----
+function smExportAchats(){
+  const rows = []; SMD().achats.forEach(a=>{ const inf = smAchatInfo(a); (a.lignes||[]).forEach((l,i)=>{ const r = smVar(l.varId); rows.push([a.ref, a.date, smFournNom(a.fournisseurId), r ? r.v.sku||'' : '', smLigneNom(l), l.qte, trNum(l.cout), l.qte*trNum(l.cout), Math.min(l.qte, smAchatRecu(a,i)), inf.statut, a.note||'']); }); });
+  csvFile(smFile('bons_de_commande'), ['Réf BC','Date','Fournisseur','SKU','Article','Qté','Coût unitaire (DA)','Montant (DA)','Reçu','État','Note'], rows);
+}
+function smExportReceptions(){
+  const s = SMD(), rows = []; s.receptions.forEach(br=>{ const a = s.achats.find(x=>x.id===br.achatId)||{}; (br.lignes||[]).forEach(l=>{ const r = smVar(l.varId); rows.push([br.ref, String(br.date).slice(0,16).replace('T',' '), a.ref||'', smFournNom(a.fournisseurId), r ? r.v.sku||'' : '', smLigneNom(l), l.qte, crPersonName(br.par)||'']); }); });
+  csvFile(smFile('bons_de_reception'), ['Réf BR','Date','Réf BC','Fournisseur','SKU','Article','Qté reçue','Reçu par'], rows);
+}
+function smImportAchats(f){
+  readCSVFile(f).then(d=>{
+    if(d.idx(['sku','code'])<0 || d.idx(['qte','quantite'])<0) throw new Error('col');
+    const s = SMD(); const have = new Set(s.achats.map(a=>smUp(a.ref))); const grp = new Map(), skip = []; let auto = 0;
+    d.rows.forEach(r=>{
+      const sku = d.get(r,['sku','code']); if(!sku) return; const hit = smAllVariants().find(x=>smUp(x.v.sku)===smUp(sku));
+      if(!hit){ skip.push('SKU '+sku+' inconnu'); return; }
+      let ref = smUp(d.get(r,['ref bc','bon de commande','ref'])); if(ref && have.has(ref)){ skip.push(ref+' existe déjà'); return; }
+      const fo = d.get(r,['fournisseur']); if(!ref) ref = '#'+(fo||'AUTO'+(auto++));
+      if(!grp.has(ref)) grp.set(ref, {ref, r, lignes:[]});
+      const c = num(d.get(r,['cout unitaire da','cout unitaire','cout']));
+      grp.get(ref).lignes.push({varId:hit.v.id, prodId:hit.p.id, qte:Math.max(1, Math.floor(smN(d.get(r,['qte','quantite'])))), cout: c!=null ? c : smCout(hit.p, hit.v)});
+    });
+    const list = Array.from(grp.values());
+    if(!list.length){ alert('Aucun bon de commande à importer.'+(skip.length?'\n'+skip.slice(0,6).join('\n'):'')); return; }
+    openImport(f.name, list.length+' bon(s) de commande à créer.'+(skip.length?' '+skip.length+' ligne(s) ignorée(s).':''), list.map(g=>(g.ref.indexOf('#')===0?'nouveau BC':g.ref)+' · '+(d.get(g.r,['fournisseur'])||'—')+' · '+g.lignes.length+' article(s)').concat(skip.slice(0,4).map(t=>'⚠ '+t)), 'Importer les bons de commande', ()=>{
+      list.forEach(g=>{ const fo = smFournParNom(d.get(g.r,['fournisseur'])); s.achats.push({id:smId('bc'), ref: g.ref.indexOf('#')===0 ? trNextRef('BC-', s.achats, 4) : g.ref, date: csvDate(d.get(g.r,['date'])) || todayISO(), fournisseurId: fo ? fo.id : '', note:d.get(g.r,['note']), lignes:g.lignes, creeLe:psNow(), par:view.personId||''}); });
+      return list.length+' bon(s) de commande importé(s) : clique « Réceptionner » quand la marchandise arrive';
+    });
+  }).catch(()=>importFail('Fichier non reconnu. Colonnes nécessaires : « SKU » et « Qté » (facultatif : Réf BC, Date, Fournisseur, Coût unitaire).'));
+}
+
+// ---- Bons d'achat ----
+function smExportBons(){ csvFile(smFile('bons_achat'), ['Code','Type','Valeur','Achat minimum (DA)','Expire le','Utilisations max','Utilisé','Actif'], SMD().bons.map(b=>[b.code, b.type==='percent'?'%':'DA', b.valeur, trNum(b.min)||'', b.expire||'', b.limite||'', smBonUsage(b.code), b.actif===false?'non':'oui'])); }
+function smImportBons(f){
+  readCSVFile(f).then(d=>{
+    if(d.idx(['code'])<0 || d.idx(['valeur','remise'])<0) throw new Error('col');
+    const s = SMD(); const have = new Set(s.bons.map(b=>smUp(b.code))); const list = [], skip = [];
+    d.rows.forEach(r=>{ const code = smUp(d.get(r,['code'])).replace(/\s+/g,''); const v = smN(d.get(r,['valeur','remise'])); if(!code) return; if(have.has(code)){ skip.push(code); return; } if(!(v>0)){ skip.push(code+' (valeur)'); return; } have.add(code);
+      const t = /da|fixe|montant/i.test(d.get(r,['type'])) ? 'fixed' : 'percent';
+      list.push({id:smId('smb'), code, type:t, valeur:t==='percent'?Math.min(100,v):v, min:smN(d.get(r,['achat minimum da','achat minimum','minimum'])), expire:csvDate(d.get(r,['expire le','expire','expiration'])), limite:Math.floor(smN(d.get(r,['utilisations max','limite'])))||'', actif:!/^(non|no|0|false)$/i.test(d.get(r,['actif'])), creeLe:psNow()}); });
+    if(!list.length){ alert('Aucun nouveau bon.'+(skip.length?'\nIgnorés : '+skip.slice(0,6).join(', '):'')); return; }
+    openImport(f.name, list.length+' bon(s) d’achat à ajouter.', list.slice(0,10).map(b=>b.code+' · '+(b.type==='percent'?b.valeur+' %':fmtDA(b.valeur))), 'Importer les bons', ()=>{ list.forEach(b=>s.bons.push(b)); return list.length+' bon(s) importé(s)'; });
+  }).catch(()=>importFail('Fichier non reconnu. Colonnes nécessaires : « Code » et « Valeur » (facultatif : Type %/DA, Achat minimum, Expire le, Utilisations max).'));
+}
+
+// ---- Charges ----
+function smExportCharges(){ csvFile(smFile('charges'), ['Date','Type','Libellé','Montant (DA)','Par'], SMD().charges.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>[x.date, x.type||'', x.libelle||'', trNum(x.montant), crPersonName(x.par)||''])); }
+function smImportCharges(f){
+  readCSVFile(f).then(d=>{
+    if(d.idx(['montant da','montant'])<0) throw new Error('col');
+    const s = SMD(); const list = [];
+    d.rows.forEach(r=>{ const m = smN(d.get(r,['montant da','montant'])); if(!(m>0)) return; list.push({id:smId('chg'), date:csvDate(d.get(r,['date'])) || todayISO(), type:d.get(r,['type']), libelle:d.get(r,['libelle','description']), montant:m, par:view.personId||''}); });
+    if(!list.length){ alert('Aucune charge dans ce fichier.'); return; }
+    openImport(f.name, list.length+' charge(s) à ajouter · total '+fmtDA(list.reduce((a,x)=>a+x.montant,0))+'.', list.slice(0,10).map(x=>fmtDate(x.date)+' · '+(x.type||'—')+' · '+fmtDA(x.montant)), 'Importer les charges', ()=>{
+      list.forEach(x=>{ s.charges.push(x); if(x.type && !s.typesCharges.some(t=>normName(t)===normName(x.type))) s.typesCharges.push(x.type); });
+      return list.length+' charge(s) importée(s)';
+    });
+  }).catch(()=>importFail('Fichier non reconnu. Il faut au moins la colonne « Montant » (facultatif : Date, Type, Libellé).'));
+}
+
+// ---- Tableau de bord / arrivages : export ----
+function smExportTableau(){
+  const per = (view.smk && view.smk.tb && view.smk.tb.per) || 'mois'; const x = smStats(per);
+  const rows = [['Période', (SM_PERIODES.find(p=>p[0]===per)||[,''])[1]], ['Chiffre d’affaires net (DA)', x.ca], ['Ventes', x.n], ['Pièces vendues', x.qte], ['Panier moyen (DA)', Math.round(x.panier)], ['Coût des articles vendus (DA)', x.cogs], ['Marge brute (DA)', x.marge], ['Charges (DA)', x.charges], ['Bénéfice net (DA)', x.net], ['Remboursements (DA)', x.remb], ['', ''], ['Meilleures ventes', 'Pièces · CA (DA)']];
+  Object.values(x.byProd).sort((a,b)=>b.q-a.q).forEach(p=>rows.push([p.nom, p.q+' · '+p.ca]));
+  rows.push(['', ''], ['Vendeur', 'Ventes · CA (DA) · Points']);
+  Object.keys(x.byVend).forEach(id=>rows.push([crPersonName(id)||'—', x.byVend[id].n+' · '+x.byVend[id].ca+' · '+smPtsVendeur(x.byVend[id].ca)]));
+  csvFile(smFile('tableau_de_bord'), ['Indicateur','Valeur'], rows);
+}
+function smExportArrivages(){ csvFile(smFile('arrivages_plateforme'), ['Commande','Article','Client','Commandé','Reçu (Stock)','Entré au magasin'], smCmdsPlateforme().map(c=>[c.reference, c.article||'', c.client||'', Number(c.quantite)||0, stockPartiel(c), Number((c.stock||{}).smTotal)||0])); }
+
+// ---- Sauvegarde complète du Stock Market (JSON) ----
+function smExportJSON(){ downloadFile('stockmarket_sauvegarde_'+todayISO()+'.json', JSON.stringify({app:'djebs-stockmarket', exportedAt:psNow(), data:SMD()}), 'application/json'); }
+function smImportJSON(f){
+  readFileText(f).then(t=>{
+    let o; try{ o = JSON.parse(t); }catch(e){ throw new Error('json'); }
+    const inc = o && o.data && o.app==='djebs-stockmarket' ? o.data : null; if(!inc) throw new Error('format');
+    const s = SMD(); const keys = ['produits','mouvements','ventes','clients','fournisseurs','achats','receptions','charges','bons','inventaires'];
+    const add = {}; keys.forEach(k=>{ const ids = new Set(s[k].map(x=>x.id)); add[k] = (Array.isArray(inc[k])?inc[k]:[]).filter(x=>x && x.id && !ids.has(x.id)); });
+    const tot = keys.reduce((a,k)=>a+add[k].length, 0);
+    if(!tot){ alert('Rien de nouveau dans cette sauvegarde : tout est déjà présent.'); return; }
+    openImport(f.name, 'Fusion : on ajoute seulement ce qui manque, rien d’existant n’est modifié.', keys.filter(k=>add[k].length).map(k=>add[k].length+' '+k), 'Fusionner la sauvegarde', ()=>{
+      keys.forEach(k=>add[k].forEach(x=>s[k].push(x)));
+      (inc.typesCharges||[]).forEach(t=>{ if(!s.typesCharges.some(x=>normName(x)===normName(t))) s.typesCharges.push(t); });
+      return tot+' élément(s) ajouté(s) au Stock Market';
+    });
+  }).catch(()=>importFail('Ce fichier n’est pas une sauvegarde du Stock Market (utilise « Exporter la sauvegarde complète »).'));
+}
+const SM_IO = {
+  produits: {e:[{label:'Produits & stock (CSV)', fn:smExportProduits},{label:'Mouvements de stock', fn:smExportMouvements}], i:[{label:'Importer des produits', onFile:smImportProduits}]},
+  inventaire: {e:[{label:'Fiche de comptage (CSV)', fn:smExportInventaire}], i:[{label:'Importer les quantités comptées', onFile:smImportInventaire}]},
+  etiquettes: {e:[{label:'Sélection (CSV)', fn:smExportEtiquettes}], i:[{label:'Importer une liste (SKU, quantité)', onFile:smImportEtiquettes}]},
+  ventes: {e:[{label:'Journal des ventes', fn:()=>smExportVentes(false)},{label:'Détail des ventes (articles)', fn:()=>smExportVentes(true)}], i:[{label:'Importer des ventes', onFile:smImportVentes}]},
+  clients: {e:[{label:'Clients (CSV)', fn:smExportClients}], i:[{label:'Importer des clients', onFile:smImportClients}]},
+  fournisseurs: {e:[{label:'Fournisseurs (CSV)', fn:smExportFournisseurs}], i:[{label:'Importer des fournisseurs', onFile:smImportFournisseurs}]},
+  achats: {e:[{label:'Bons de commande', fn:smExportAchats},{label:'Bons de réception', fn:smExportReceptions}], i:[{label:'Importer des bons de commande', onFile:smImportAchats}]},
+  bons: {e:[{label:'Bons d’achat (CSV)', fn:smExportBons}], i:[{label:'Importer des bons', onFile:smImportBons}]},
+  charges: {e:[{label:'Charges (CSV)', fn:smExportCharges}], i:[{label:'Importer des charges', onFile:smImportCharges}]},
+  tableau: {e:[{label:'Tableau de bord (CSV)', fn:smExportTableau}], i:[]},
+  arrivages: {e:[{label:'Arrivages (CSV)', fn:smExportArrivages}], i:[]},
+  reglages: {e:[{label:'Sauvegarde complète du Stock Market', fn:smExportJSON}], i:[{label:'Importer une sauvegarde', accept:'.json,application/json', onFile:smImportJSON}]}
+};
+// =====================================================================
 // ---- écran du département Stock Market ----
 // =====================================================================
 const SM_TILES = [
@@ -4981,6 +5256,7 @@ function renderStockMarket(w, wrap, opts){
   wrap.appendChild(grid);
   const panel = el('<div class="admin-panel sm-panel"></div>');
   const o = st.open;
+  if(adm && SM_IO[o]) panel.appendChild(ioBar(SM_IO[o].e, SM_IO[o].i));
   if(o==='comptoir') smPanelComptoir(panel);
   if(o==='ventes') smPanelVentes(panel);
   if(o==='produits') smPanelProduits(panel);
