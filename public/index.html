@@ -567,6 +567,18 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .cr-dot{width:24px;height:24px;border-radius:50%;border:2px solid #001D51;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex:0 0 auto}
 .cr-lbl{flex:1}.cr-date{font-size:11px;opacity:.8}
 .cc-box{margin:4px 0 6px}
+.stk-prog{border:2px solid #001D51;border-radius:12px;padding:8px 10px;margin:6px 0 10px;background:#FFF6E6}
+.stk-top{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;font-size:14px}
+.stk-top span{font-weight:800;color:#B8860B}
+.stk-list{margin-top:6px;font-size:12px;line-height:1.6}
+.prob-box{border:2px solid #E0392D;border-radius:12px;padding:8px 10px;margin:4px 0 10px;background:#FFE1DE}
+.prob-box label{display:block;font-weight:800;font-size:12px;margin-bottom:4px;color:#A42834}
+.prob-box select,.prob-box textarea{width:100%;box-sizing:border-box;border:2px solid #001D51;border-radius:10px;padding:7px 9px;font:600 14px Arial,sans-serif;background:#fff;margin-bottom:6px}
+.prob-show{background:#FFE1DE;border:2px solid #E0392D;border-radius:12px;padding:8px 10px;margin:8px 0;font-size:13px;color:#7a1d16;line-height:1.5}
+.prob-show span{font-size:11px;opacity:.8}
+.prob-hist div{border-left:4px solid #E0392D;background:#FFF6E6;border-radius:0 8px 8px 0;padding:5px 9px;margin:5px 0;font-size:13px}
+.prob-hist div.ok{border-left-color:#1E7A34;opacity:.8}
+.prob-hist span{font-size:11px;font-weight:800;color:#1E7A34}.prob-hist span.en{color:#E0392D}
 .ps-noprix{display:inline-block;background:#FFE9B8;border:1.5px solid #B8860B;color:#7a5400;border-radius:8px;padding:1px 6px;font-size:11px;font-weight:800}
 .ps-qf{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:11px;font-weight:700;margin-top:4px}
 .ps-qf input{width:64px;padding:3px 5px;border:2px solid #001D51;border-radius:8px;font-weight:800}
@@ -1682,6 +1694,14 @@ function logoEl(height, onDark){
 }
 
 const STATUS_OPTIONS = ["En attente","En cours","Prête","Problème","Tissu non disponible","Annulée"];
+// liste des problèmes proposés à chaque département (+ « Autre » à écrire)
+const PROB_LISTE = {
+  decoupe: ['Manque de tissu','Défaut dans le tissu (trou, tache, défaut de tricot)','Couleur du tissu différente','Erreur de patron / gabarit','Mesures ou tailles incorrectes','Machine de coupe en panne','Fournitures manquantes'],
+  confection: ['Pièces coupées manquantes','Erreur de découpe','Machine en panne','Manque de fil ou de fournitures','Défaut de couture','Manque de personnel'],
+  emballage: ['Manque d’emballage / étiquettes','Pièces défectueuses','Quantité manquante','Erreur de taille ou de couleur']
+};
+function probActifs(c){ return ['decoupe','confection','emballage'].filter(k=>c[k] && c[k].statut==='Problème').map(k=>({dept:DEPT_LABEL[k], p:c[k].probleme||{type:'Non précisé'}})); }
+function probTexte(p){ if(!p) return ''; return (p.type && p.type!=='Autre' ? p.type : 'Autre')+(p.detail ? ' — '+p.detail : ''); }
 // Thin-line, single-color icon set (in the spirit of the outline icon pack
 // the user shared) — hand-drawn here as inline SVG so the page stays fully
 // self-contained (no external icon font / CDN).
@@ -1791,7 +1811,7 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 92 · quantité faite et prix de vente';
+const APP_VERSION = 'Version 95 · alerte problème au commercial';
 const ROLE_LABEL = {admin:"Admin",commercial:"Commercial",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock",crea:"Créa",superviseur:"Superviseur",tricotage:"Tricotage",personnalisation:"Personnalisation",acheteur:"Acheteur / Démarcheur"};
 const ROLE_OPTIONS = ["admin","commercial","decoupe","confection","emballage","stock","crea","superviseur","tricotage","personnalisation","acheteur"];
 
@@ -1844,6 +1864,7 @@ function fmtDate(d){
 }
 function todayISO(){ return new Date().toISOString().slice(0,10); }
 
+function stockPartiel(c){ const r = (c.stock && Array.isArray(c.stock.receptions)) ? c.stock.receptions : []; return r.reduce((a,x)=>a+(Number(x.qte)||0),0); }
 function ecartStock(c){
   if(c.stock.quantiteRecue===''||c.stock.quantiteRecue===null||c.stock.quantiteRecue===undefined) return null;
   return Number(c.stock.quantiteRecue) - Number(c.quantite);
@@ -3177,6 +3198,7 @@ function renderDeptCard(c, dept){
   head.appendChild(tags);
   card.appendChild(head);
   card.appendChild(renderDeptDetails(c, dept));
+  { const pbs = probActifs(c); if(pbs.length) card.appendChild(el('<div class="prob-show">'+pbs.map(x=>'⚠ <b>Problème '+esc(x.dept)+'</b> : '+esc(probTexte(x.p))+(x.p.le?' <span>· '+fmtDT(x.p.le)+(x.p.par?' · '+esc(crPersonName(x.p.par)):'')+'</span>':'')).join('<br>')+'</div>')); }
   if(dept==='decoupe'){
     const qrRow = el('<div class="dept-qr"></div>');
     const qrBox = el('<div class="dept-qr-img"></div>');
@@ -3196,29 +3218,47 @@ function renderDeptCard(c, dept){
   }
 
   if(dept==='stock'){
+    // réception en plusieurs fois : chaque arrivage s'ajoute, jusqu'à la quantité commandée
+    c.stock.receptions = Array.isArray(c.stock.receptions) ? c.stock.receptions : [];
+    const Q = Number(c.quantite)||0, R = stockPartiel(c);
+    const pc = Q ? Math.min(100, Math.round(100*R/Q)) : 0;
+    const prog = el('<div class="stk-prog"><div class="stk-top"><b>Reçu : '+R+' / '+(Q||'?')+' pièces</b>'+(Q&&R<Q?'<span>reste '+(Q-R)+'</span>':'')+'</div><div class="ps-qbar" style="height:10px"><i style="width:'+pc+'%;background:'+(R>=Q&&Q?'#37D6A5':'#FFC933')+'"></i></div></div>');
+    if(c.stock.receptions.length) prog.appendChild(el('<div class="stk-list">'+c.stock.receptions.map((x,i)=>'<div>'+(i+1)+'. <b>'+esc(x.qte)+' pièces</b> le '+fmtDate(x.date)+(x.par?' · '+esc(crPersonName(x.par)):'')+'</div>').join('')+'</div>'));
+    card.appendChild(prog);
     const row = el('<div class="field-row"></div>');
-    const f1 = el('<div><label>Quantité reçue (pièces)</label></div>');
-    const inp1 = document.createElement('input'); inp1.type='number'; inp1.value=c.stock.quantiteRecue;
+    const f1 = el('<div><label>Quantité reçue maintenant (pièces)</label></div>');
+    const inp1 = document.createElement('input'); inp1.type='number'; inp1.min='1'; inp1.placeholder = Q&&R<Q ? 'ex : '+(Q-R) : '';
     f1.appendChild(inp1); row.appendChild(f1);
     const f2 = el('<div><label>Date de réception</label></div>');
-    const inp2 = document.createElement('input'); inp2.type='date'; inp2.value=c.stock.dateReception||'';
+    const inp2 = document.createElement('input'); inp2.type='date'; inp2.value = todayISO();
     f2.appendChild(inp2); row.appendChild(f2);
     card.appendChild(row);
-    const saveRow = el('<div class="save-row"></div>');
-    const btn = el('<button class="btn primary">Enregistrer</button>');
+    const saveRow = el('<div class="save-row" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;"></div>');
+    const btn = el('<button class="btn primary">Ajouter cette réception</button>');
     btn.onclick = ()=>{
-      c.stock.quantiteRecue = inp1.value===''?'':Number(inp1.value);
-      c.stock.par = view.personId || '';
-      c.stock.dateReception = inp2.value;
-      const e = ecartStock(c);
-      if(e!==null && e!==0){
-        // a fresh (or changed) discrepancy always needs fresh attention,
-        // even if a previous reception on this order had been marked "géré"
-        c.ecartGere = false;
-      }
-      saveState('Réception stock enregistrée pour '+c.reference);
+      const q = parseInt(inp1.value,10);
+      if(!(q>0)){ alert('Indique la quantité reçue maintenant.'); inp1.focus(); return; }
+      if(Q && R+q>Q && !confirm('Avec cette réception, le total reçu ('+(R+q)+') dépasse la commande ('+Q+'). Continuer ?')) return;
+      c.stock.receptions.push({qte:q, date:inp2.value||todayISO(), par:view.personId||'', le:psNow()});
+      c.stock.par = view.personId || ''; c.stock.dateReception = inp2.value||todayISO();
+      const tot = stockPartiel(c);
+      if(Q && tot>=Q){
+        c.stock.quantiteRecue = tot;                      // réception complète
+        const e = ecartStock(c); if(e!==null && e!==0) c.ecartGere = false;
+        saveState('Réception complète : '+c.reference+' ('+tot+' / '+Q+' pièces)');
+      } else saveState('Réception partielle : '+c.reference+' — '+tot+' / '+(Q||'?')+' pièces');
     };
     saveRow.appendChild(btn);
+    if(R>0 && (!Q || R<Q)){
+      const cl = el('<button class="btn" style="color:#A42834;border-color:#A42834;">Clôturer (plus rien ne viendra)</button>');
+      cl.onclick = ()=>{
+        if(!confirm('Clôturer la réception de '+c.reference+' avec '+R+' pièce(s) sur '+(Q||'?')+' ?'+(Q&&R<Q?' Il manquera '+(Q-R)+' pièce(s) : un écart de stock sera créé.':''))) return;
+        c.stock.quantiteRecue = R; c.stock.cloture = psNow(); c.stock.par = view.personId || '';
+        const e = ecartStock(c); if(e!==null && e!==0) c.ecartGere = false;
+        saveState('Réception clôturée : '+c.reference+' ('+R+' / '+(Q||'?')+')');
+      };
+      saveRow.appendChild(cl);
+    }
     card.appendChild(saveRow);
     return card;
   }
@@ -3234,6 +3274,19 @@ function renderDeptCard(c, dept){
   });
   f1.appendChild(sel); row1.appendChild(f1);
   card.appendChild(row1);
+  // problème : le département choisit dans la liste ou écrit ce qui ne va pas
+  const pb = el('<div class="prob-box"></div>');
+  const pbSel = document.createElement('select'); const pbTxt = document.createElement('textarea');
+  { const cur = d.probleme || {};
+    pb.appendChild(el('<label>Quel est le problème ? *</label>'));
+    const o0 = document.createElement('option'); o0.value=''; o0.textContent='— Choisir dans la liste —'; pbSel.appendChild(o0);
+    (PROB_LISTE[dept]||[]).concat(['Autre']).forEach(t=>{ const o = document.createElement('option'); o.value=t; o.textContent = t==='Autre' ? 'Autre (je l\u2019écris)' : t; if(cur.type===t) o.selected=true; pbSel.appendChild(o); });
+    pb.appendChild(pbSel);
+    pbTxt.rows = 2; pbTxt.placeholder = 'Détail : explique le problème (obligatoire si « Autre »)'; pbTxt.value = cur.detail||''; pb.appendChild(pbTxt);
+    if(d.statut==='Problème' && cur.le) pb.appendChild(el('<div style="font-size:11px;margin-top:3px;">Signalé le '+fmtDT(cur.le)+(cur.par?' par '+esc(crPersonName(cur.par)):'')+'</div>'));
+    const upd = ()=>{ pb.style.display = sel.value==='Problème' ? '' : 'none'; };
+    sel.addEventListener('change', upd); upd(); }
+  card.appendChild(pb);
 
   const row2 = el('<div class="field-row"></div>');
   let dateInputs = [];
@@ -3281,14 +3334,42 @@ function renderDeptCard(c, dept){
   const saveRow = el('<div class="save-row"></div>');
   const btn = el('<button class="btn primary">Enregistrer</button>');
   btn.onclick = ()=>{
+    let probAlert = false;
+    if(sel.value==='Problème'){
+      const type = pbSel.value, detail = pbTxt.value.trim();
+      if(!type && !detail){ alert('Choisis le problème dans la liste ou écris ce qui ne va pas.'); pbSel.focus(); return; }
+      if(type==='Autre' && !detail){ alert('Écris le problème (tu as choisi « Autre »).'); pbTxt.focus(); return; }
+      const nv = {type: type || 'Autre', detail: detail};
+      const old = d.probleme || {};
+      if(d.statut!=='Problème' || old.type!==nv.type || (old.detail||'')!==nv.detail){
+        nv.le = psNow(); nv.par = view.personId || '';
+        d.problemes = Array.isArray(d.problemes) ? d.problemes : []; d.problemes.push(Object.assign({}, nv));
+        probAlert = true;
+      } else { nv.le = old.le; nv.par = old.par; }
+      d.probleme = nv;
+    } else if(d.statut==='Problème' && d.probleme){
+      d.probleme.resoluLe = psNow(); d.probleme.resoluPar = view.personId || '';
+      if(Array.isArray(d.problemes) && d.problemes.length) Object.assign(d.problemes[d.problemes.length-1], {resoluLe:d.probleme.resoluLe, resoluPar:d.probleme.resoluPar});
+      d.probleme = null;
+    }
     d.statut = sel.value;
     d.par = view.personId || '';
+    if(probAlert){
+      const me = currentPerson(); DATA.messages = DATA.messages || [];
+      DATA.messages.push({id:'msg_'+Date.now()+'_pb'+Math.random().toString(36).slice(2,6), author:'Problème '+DEPT_LABEL[dept], role:'system', personId:'system', alert:true, orderId:c.id,
+        text:'⚠ Problème '+DEPT_LABEL[dept]+' sur '+c.reference+' ('+(c.article||'')+' · '+(c.client||'')+') : '+probTexte(d.probleme)+(me?' — signalé par '+me.name:''), ts:new Date().toISOString()});
+      // le commercial de la commande est prévenu aussi (message privé)
+      const com = c.commercialId ? (DATA.people||[]).find(p=>p.id===c.commercialId && p.active!==false) : null;
+      if(com) DATA.messages.push({id:'msg_'+Date.now()+'_pbc'+Math.random().toString(36).slice(2,6), author:'Problème '+DEPT_LABEL[dept], role:view.role, personId:view.personId||'system', to:com.id, orderId:c.id,
+        text:'⚠ Problème '+DEPT_LABEL[dept]+' sur ta commande '+c.reference+' ('+(c.article||'')+' · '+(c.client||'')+') : '+probTexte(d.probleme)+(me?' — signalé par '+me.name:''), ts:new Date().toISOString()});
+      if(DATA.messages.length>200) DATA.messages = DATA.messages.slice(-200);
+    }
     dateInputs.forEach(([key,inp])=>{ d[key]=inp.value; });
     if(dept==='confection' && i4) d.fin = i4.value;
     if(matBlock){ const rr = matBlock.read(); Object.assign(c.tissuInfo, rr.agg); if(rr.parCouleur) c.tissuParCouleur = rr.parCouleur; c.tissuInfo.consoGlobale = consoGlobale(c.tissuInfo, c.quantite).total; }
     if(ccDec){ const rv = ccDec.read(); if(rv) c.consoReelle = rv; }
     const alerted = matBlock ? maybeSendConsoAlert(c) : false;
-    saveState('Mis à jour : '+c.reference+(alerted?' — alerte envoyée à l\'admin':''));
+    saveState('Mis à jour : '+c.reference+((alerted||probAlert)?' — alerte envoyée à l\'admin':''));
   };
   saveRow.appendChild(btn);
   card.appendChild(saveRow);
@@ -3303,6 +3384,17 @@ function renderCommercialScreen(){
   const wrap = el('<div class="wrap"></div>');
   myEvalSection(wrap);
   crProtoBlock(wrap);
+  { const mine = (DATA.commandes||[]).filter(c=>c.commercialId===view.personId && probActifs(c).length);
+    if(mine.length){
+      wrap.appendChild(el('<div class="section-title" style="background:#E0392D;color:#fff;">Problèmes sur mes commandes ('+mine.length+')</div>'));
+      const body = el('<div class="section-body"></div>');
+      mine.forEach(c=>{
+        const r = el('<div class="prob-show" style="cursor:pointer;"><b>'+esc(c.reference)+'</b> · '+esc(c.article||'')+' · '+esc(c.client||'')+'<br>'+probActifs(c).map(x=>'⚠ <b>'+esc(x.dept)+'</b> : '+esc(probTexte(x.p))+(x.p.le?' <span>· '+fmtDT(x.p.le)+(x.p.par?' · '+esc(crPersonName(x.p.par)):'')+'</span>':'')).join('<br>')+'</div>');
+        r.onclick = ()=>{ view.orderView = c.id; render(); };
+        body.appendChild(r);
+      });
+      wrap.appendChild(body);
+    } }
   if(dmAtraiter()){ const b = el('<button class="ach-open" style="background:#BFD2FF;"><span class="ach-ic">'+HOME_IC.client+'</span><span><b>'+dmAtraiter()+' demande(s) client à confirmer</b><br><small>Commandes passées depuis le catalogue en ligne</small></span></button>'); b.onclick = ()=>{ view.dmOpen = true; render(); }; wrap.appendChild(b); }
   if(allowedTiles(currentPerson()).length) wrap.appendChild(renderAdminScreen(true));
   psReceptionBlock(wrap, 'commercial');
@@ -5715,6 +5807,7 @@ function journeySteps(c){
   let st;
   if(e!==null && e===0) st = {state:'done', text:'Reçue'};
   else if(e!==null) st = {state:'prob', text:'Écart '+(e>0?'+':'')+e};
+  else if(stockPartiel(c)>0) st = {state:'cours', text:'Reçu '+stockPartiel(c)+' / '+(c.quantite||'?')};
   else if(c.emballage.statut==='Prête') st = {state:'cours', text:'À réceptionner'};
   else st = {state:'wait', text:'En attente'};
   steps.push(Object.assign({key:'stock', label:'Stock'}, st));
@@ -6395,14 +6488,15 @@ function renderOrderView(){
   const ec = (typeof ecartStock==='function') ? ecartStock(c) : null;
   const rows = [
     ['Commande lancée', 'Date : '+D(c.dateCommande)+(c.dateLivraisonPrevue?' · livraison prévue : '+D(c.dateLivraisonPrevue):'')+(commercialOf(c)?' · commercial : '+esc(commercialOf(c).name):''), 'prete'],
-    ['Découpe', esc(d.statut||'En attente')+' · prévue : '+D(d.prevueLe)+' · faite : '+D(d.faiteLe)+(d.par&&who(d.par)?' · par '+esc(who(d.par)):''), STATUS_CLASS[d.statut]||'attente'],
-    ['Confection', esc(f.statut||'En attente')+(f.atelier?' · atelier : '+esc(f.atelier):'')+' · début : '+D(f.debut)+' · fin : '+D(f.fin)+(f.par&&who(f.par)?' · par '+esc(who(f.par)):''), STATUS_CLASS[f.statut]||'attente'],
-    ['Emballage', esc(e.statut||'En attente')+' · début : '+D(e.debut)+' · fin : '+D(e.fin)+(e.par&&who(e.par)?' · par '+esc(who(e.par)):''), STATUS_CLASS[e.statut]||'attente'],
-    ['Stock / réception', (st.quantiteRecue!==''&&st.quantiteRecue!=null ? 'Reçu : '+esc(st.quantiteRecue)+' pièces sur '+esc(c.quantite||0)+' · le '+D(st.dateReception)+(ec!==null&&ec!==0?' · écart '+(ec>0?'+':'')+ec:'')+(st.par&&who(st.par)?' · par '+esc(who(st.par)):'') : 'Pas encore reçue'), (st.quantiteRecue!==''&&st.quantiteRecue!=null) ? 'prete' : 'attente']
+    ['Découpe', esc(d.statut||'En attente')+(d.statut==='Problème'&&d.probleme?' : <b style="color:#E0392D">'+esc(probTexte(d.probleme))+'</b>':'')+' · prévue : '+D(d.prevueLe)+' · faite : '+D(d.faiteLe)+(d.par&&who(d.par)?' · par '+esc(who(d.par)):''), STATUS_CLASS[d.statut]||'attente'],
+    ['Confection', esc(f.statut||'En attente')+(f.statut==='Problème'&&f.probleme?' : <b style="color:#E0392D">'+esc(probTexte(f.probleme))+'</b>':'')+(f.atelier?' · atelier : '+esc(f.atelier):'')+' · début : '+D(f.debut)+' · fin : '+D(f.fin)+(f.par&&who(f.par)?' · par '+esc(who(f.par)):''), STATUS_CLASS[f.statut]||'attente'],
+    ['Emballage', esc(e.statut||'En attente')+(e.statut==='Problème'&&e.probleme?' : <b style="color:#E0392D">'+esc(probTexte(e.probleme))+'</b>':'')+' · début : '+D(e.debut)+' · fin : '+D(e.fin)+(e.par&&who(e.par)?' · par '+esc(who(e.par)):''), STATUS_CLASS[e.statut]||'attente'],
+    ['Stock / réception', ((st.quantiteRecue===''||st.quantiteRecue==null) && stockPartiel(c)>0 ? 'Réception partielle : <b>'+stockPartiel(c)+' / '+esc(c.quantite||0)+'</b> pièces ('+(st.receptions||[]).length+' arrivage(s))' : '')+(st.quantiteRecue!==''&&st.quantiteRecue!=null ? 'Reçu : '+esc(st.quantiteRecue)+' pièces sur '+esc(c.quantite||0)+' · le '+D(st.dateReception)+(ec!==null&&ec!==0?' · écart '+(ec>0?'+':'')+ec:'')+(st.par&&who(st.par)?' · par '+esc(who(st.par)):'') : (stockPartiel(c)>0?'':'Pas encore reçue')), (st.quantiteRecue!==''&&st.quantiteRecue!=null) ? 'prete' : 'attente']
   ];
   const tl = el('<div class="ov-steps"></div>');
   rows.forEach(r=>{ tl.appendChild(el('<div class="ov-step"><span class="pill '+r[2]+'">'+r[0]+'</span><div>'+r[1]+'</div></div>')); });
   m.appendChild(tl);
+  { const hist = []; [['decoupe',d],['confection',f],['emballage',e]].forEach(([k,o])=>(o.problemes||[]).forEach(p=>hist.push({k:k, p:p}))); if(hist.length){ m.appendChild(el('<div class="grp-head" style="background:#E0392D;margin-top:14px">Problèmes signalés ('+hist.length+')</div>')); const hb = el('<div class="prob-hist"></div>'); hist.sort((a,b)=>String(b.p.le||'').localeCompare(String(a.p.le||''))).forEach(x=>hb.appendChild(el('<div class="'+(x.p.resoluLe?'ok':'')+'"><b>'+esc(DEPT_LABEL[x.k])+'</b> · '+fmtDT(x.p.le)+(x.p.par?' · '+esc(who(x.p.par)):'')+' : '+esc(probTexte(x.p))+(x.p.resoluLe?' <span>✓ réglé le '+fmtDT(x.p.resoluLe)+'</span>':' <span class="en">en cours</span>')+'</div>'))); m.appendChild(hb); } }
 
   // ---- produit : tissu, couleurs × tailles ----
   m.appendChild(el('<div class="grp-head" style="background:#B8860B;margin-top:14px">Produit</div>'));
