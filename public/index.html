@@ -1783,7 +1783,7 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 90 · tissu dans les échantillons';
+const APP_VERSION = 'Version 91 · photos des échantillons';
 const ROLE_LABEL = {admin:"Admin",commercial:"Commercial",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock",crea:"Créa",superviseur:"Superviseur",tricotage:"Tricotage",personnalisation:"Personnalisation",acheteur:"Acheteur / Démarcheur"};
 const ROLE_OPTIONS = ["admin","commercial","decoupe","confection","emballage","stock","crea","superviseur","tricotage","personnalisation","acheteur"];
 
@@ -9127,10 +9127,11 @@ const ES_POUR = [['client','Client'],['commercial','Commercial (démarchage)'],[
 function ESL(){ const c = CR(); if(!Array.isArray(c.echantillons)) c.echantillons = []; return c.echantillons; }
 function esActifs(){ return ESL().filter(e=>e.statut!=='remis'); }
 function esStatut(k){ return ES_STATUTS.find(x=>x[0]===k) || ES_STATUTS[0]; }
+function esPhotos(e){ return (e && Array.isArray(e.photos)) ? e.photos.filter(Boolean) : []; }
 function esQte(e){ const t = Object.values(e.tailles||{}).reduce((a,v)=>a+(Number(v)||0),0); return t || Number(e.quantite)||0; }
 function esBlank(prodId){
   const p = prodId ? catalogueById(prodId) : null;
-  return {id:'es_'+Date.now()+Math.floor(Math.random()*1000), ref:'', catalogueId: p ? p.id : '', article: p ? p.article : '', refProduit: p ? (p.refPatron||'') : '', tissu: p ? String(p.tissu||'').toUpperCase() : '', tissusSup: p ? catTissus(p).slice(1).map(t=>({tissu:String(t.tissu||'').toUpperCase(), couleur:''})) : [], couleur:'', tailles:{}, quantite:1,
+  return {id:'es_'+Date.now()+Math.floor(Math.random()*1000), ref:'', catalogueId: p ? p.id : '', article: p ? p.article : '', refProduit: p ? (p.refPatron||'') : '', tissu: p ? String(p.tissu||'').toUpperCase() : '', tissusSup: p ? catTissus(p).slice(1).map(t=>({tissu:String(t.tissu||'').toUpperCase(), couleur:''})) : [], couleur:'', tailles:{}, quantite:1, photos:[],
     pour:'client', client:'', commercialId:(view.role==='commercial'?view.personId:''), dateSouhaitee:'', urgent:false, statut:'apreparer', etapesDates:{apreparer:psNow()}, notes:'', creePar:view.personId||'', creeLe:psNow()};
 }
 function crPanelEchant(panel){
@@ -9146,14 +9147,14 @@ function crPanelEchant(panel){
   const list = ESL().filter(e=>f==='tous' ? true : f==='actifs' ? e.statut!=='remis' : e.statut===f).slice().sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0) || String(a.dateSouhaitee||'9999').localeCompare(String(b.dateSouhaitee||'9999')));
   if(!list.length) trEmpty(body, ESL().length ? 'Aucun échantillon dans ce filtre.' : 'Aucun échantillon. Choisis un produit du catalogue ci-dessous et clique « Faire un échantillon ».');
   else body.appendChild(trTable(['','Réf.','Produit','Tissu / couleur / tailles','Pour','Souhaité le','Statut',''], list.map(e=>{
-    const p = e.catalogueId ? catalogueById(e.catalogueId) : null; const ph = p ? catPhotos(p)[0] : '';
+    const p = e.catalogueId ? catalogueById(e.catalogueId) : null; const ph = esPhotos(e)[0] || (p ? catPhotos(p)[0] : '');
     const late = e.statut!=='remis' && e.statut!=='pret' && e.dateSouhaitee && e.dateSouhaitee<todayISO();
     const sel = document.createElement('select'); sel.className='cat-act-sel'; ES_STATUTS.forEach(s=>{ const o=document.createElement('option'); o.value=s[0]; o.textContent=s[1]; if(s[0]===e.statut) o.selected=true; sel.appendChild(o); });
     sel.style.background = esStatut(e.statut)[2];
     sel.onchange = ()=>{ e.statut = sel.value; e.etapesDates = e.etapesDates || {}; e.etapesDates[e.statut] = psNow(); saveState(e.ref+' : '+esStatut(e.statut)[1]); };
     const sb = el('<div></div>'); sb.appendChild(sel); if(e.etapesDates && e.etapesDates[e.statut]) sb.appendChild(el('<div style="font-size:10px;margin-top:2px;">depuis le '+fmtDT(e.etapesDates[e.statut])+'</div>'));
     const pourLbl = (ES_POUR.find(x=>x[0]===e.pour)||['',''])[1];
-    return [ph?'<img src="'+ph+'" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:2px solid #001D51;">':'—',
+    return [ph?'<img src="'+ph+'" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:2px solid #001D51;'+(esPhotos(e).length?'':'opacity:.5;')+'" title="'+(esPhotos(e).length?esPhotos(e).length+' photo(s) de l\u2019échantillon':'photo du catalogue')+'">'+(esPhotos(e).length>1?'<div style="font-size:10px;font-weight:800;text-align:center;">'+esPhotos(e).length+' photos</div>':''):'—',
       '<b>'+esc(e.ref)+'</b>'+(e.urgent?' <span class="pill" style="background:#FF5A4D;color:#fff;padding:1px 6px;border-radius:8px;font-size:10px;">URGENT</span>':''),
       '<b>'+esc(e.article||'—')+'</b>'+(e.refProduit?'<br><span style="font-size:11px">'+esc(e.refProduit)+'</span>':''),
       (e.tissu?'<b>'+esc(e.tissu)+'</b> ':'')+esc(e.couleur||(e.tissu?'':'—'))+((e.tissusSup||[]).length?'<br><span style="font-size:11px">+ '+(e.tissusSup||[]).map(t=>esc(t.tissu)+' '+esc(t.couleur||'(même couleur)')).join(' · ')+'</span>':'')+'<br><span style="font-size:11px">'+(Object.keys(e.tailles||{}).length ? Object.keys(e.tailles).map(t=>esc(t)+'×'+esc(e.tailles[t])).join(' ') : '')+' · '+esQte(e)+' pc</span>',
@@ -9244,6 +9245,25 @@ function renderEsModal(){
   frow([sel('Statut','statut', ES_STATUTS.map(s=>[s[0], s[1]]))]);
   { const u = el('<label style="display:flex;align-items:center;gap:6px;font-size:13px;margin:0 0 8px;"></label>'); const cb = document.createElement('input'); cb.type='checkbox'; cb.checked=!!data.urgent; cb.style.width='auto'; cb.onchange=()=>{ data.urgent = cb.checked; }; u.appendChild(cb); u.appendChild(document.createTextNode('Urgent')); m.appendChild(u); }
   frow([fld('Notes (tissu, logo, finition…)','notes',{area:true})]);
+  // photos de l'échantillon (le prototype réel)
+  { data.photos = esPhotos(data).slice();
+    m.appendChild(el('<label style="display:block;font-size:11px;margin:4px 0 6px;">Photos de l’échantillon ('+data.photos.length+' / '+CAT_MAX_PHOTOS+') — la photo ★ s’affiche en premier</label>'));
+    const gal = el('<div class="cat-gal"></div>');
+    data.photos.forEach((u,i)=>{
+      const b = el('<div class="cat-gal-it'+(i===0?' main':'')+'"><img src="'+u+'" alt=""></div>');
+      b.querySelector('img').onclick = ()=>psOpenImg(u);
+      if(i===0) b.appendChild(el('<span class="cat-gal-main">★ Principale</span>'));
+      else { const mk = el('<button class="cat-gal-btn" type="button" title="Mettre en premier">★</button>'); mk.onclick = ()=>{ data.photos.splice(i,1); data.photos.unshift(u); render(); }; b.appendChild(mk); }
+      const rm = el('<button class="cat-gal-x" type="button" title="Retirer">✕</button>'); rm.onclick = ()=>{ data.photos.splice(i,1); render(); }; b.appendChild(rm);
+      gal.appendChild(b);
+    });
+    m.appendChild(gal);
+    if(data.photos.length < CAT_MAX_PHOTOS){
+      const fi = document.createElement('input'); fi.type='file'; fi.accept='image/*'; fi.multiple = true; fi.style.marginBottom = '10px';
+      fi.onchange = async ()=>{ const fs = Array.from(fi.files||[]); const room = CAT_MAX_PHOTOS - data.photos.length; if(fs.length>room) alert('Maximum '+CAT_MAX_PHOTOS+' photos : seules les '+room+' premières sont ajoutées.'); for(const f of fs.slice(0, room)){ try{ data.photos.push(await resizeImageFileJpeg(f, 800, 0.72)); }catch(e){ alert('Image illisible : '+f.name); } } render(); };
+      m.appendChild(fi);
+    }
+  }
   const actions = el('<div class="actions"></div>');
   const cancel = el('<button class="btn">Annuler</button>'); cancel.onclick = close; actions.appendChild(cancel);
   if(mode==='edit'){ const del = el('<button class="btn" style="color:#A42834;border-color:#A42834;">Supprimer</button>'); del.onclick = ()=>{ if(!confirm('Supprimer l’échantillon '+data.ref+' ?')) return; CR().echantillons = ESL().filter(x=>x.id!==data.id); view.esModal = null; saveState('Échantillon supprimé'); }; actions.appendChild(del); }
