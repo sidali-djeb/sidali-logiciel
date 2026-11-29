@@ -624,6 +624,11 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .smk-go:disabled{opacity:.45;cursor:not-allowed}
 .staff-hub .dept-tile{position:relative}.staff-hub .icon-tile-badge{position:absolute;top:-8px;right:6px}
 .cat-bar .ps-tchk input{flex:none!important;min-width:0!important}
+.upd-banner{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;top:10px;z-index:200;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px);box-sizing:border-box;background:#FF5A4D;color:#fff;border:3px solid #001D51;border-radius:14px;box-shadow:5px 5px 0 #001D51;padding:10px 14px;font:700 14px Arial,sans-serif}
+.upd-banner button{background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:10px;padding:6px 12px;font:900 14px Arial,sans-serif;cursor:pointer;box-shadow:2px 2px 0 #001D51}
+.topbar button.link.upd-top.hot{background:#FF5A4D;color:#fff;animation:updPulse 1.2s infinite}
+@keyframes updPulse{50%{transform:scale(1.06)}}
+.upd-mini{margin-left:8px;background:#fff;border:2px solid #001D51;border-radius:99px;padding:2px 10px;font:800 11px Arial,sans-serif;color:#001D51;cursor:pointer}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -1940,7 +1945,44 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 102 · Stock Market import / export';
+const APP_VERSION = 'Version 103 · bouton Mettre à jour';
+const APP_BUILD = 103;
+// ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
+let NEW_VERSION = false, VER_ETAG = null;
+function showUpdateBanner(){
+  document.querySelectorAll('.upd-top').forEach(x=>x.classList.add('hot'));
+  if(document.querySelector('.upd-banner')) return;
+  const b = document.createElement('div'); b.className = 'upd-banner';
+  b.innerHTML = '<span>⚠ <b>Nouvelle version disponible.</b> Tu utilises une ancienne version : clique sur « Mettre à jour ».</span>';
+  const bt = document.createElement('button'); bt.textContent = '↻ Mettre à jour'; bt.onclick = appUpdate; b.appendChild(bt);
+  document.body.appendChild(b);
+}
+function verCheck(remoteBuild){ if(Number(remoteBuild)>APP_BUILD){ NEW_VERSION = true; showUpdateBanner(); } }
+async function appUpdate(){
+  try{ showToast('↻ Mise à jour…'); }catch(e){}
+  try{ await Promise.race([saveChain, new Promise(r=>setTimeout(r, 8000))]); }catch(e){}
+  try{ if(window.caches && caches.keys){ const ks = await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(e){}
+  let u = location.href;
+  try{ const x = new URL(location.href); x.searchParams.set('u', Date.now()); u = x.toString(); }catch(e){}
+  location.replace(u);
+}
+// la première personne qui ouvre la nouvelle version l'inscrit dans les données : les anciennes versions voient l'alerte
+function verMark(){
+  if(!view.personId || LOAD_FAILED || BASE===null) return;
+  const b = Number(DATA.appBuild)||0;
+  if(b<APP_BUILD){ DATA.appBuild = APP_BUILD; saveToSupabase(); }
+  else verCheck(b);
+}
+// le fichier mis en ligne a changé depuis l'ouverture de la page ?
+async function verCheckDeploy(){
+  if(!/^https?:/.test(location.protocol)) return;
+  try{
+    const r = await fetch(location.pathname, {method:'HEAD', cache:'no-store'});
+    const e = r.headers.get('etag') || r.headers.get('last-modified'); if(!e) return;
+    if(VER_ETAG===null) VER_ETAG = e; else if(e!==VER_ETAG){ NEW_VERSION = true; showUpdateBanner(); }
+  }catch(e){}
+}
+try{ const x = new URL(location.href); if(x.searchParams.has('u')){ x.searchParams.delete('u'); history.replaceState(null, '', x.pathname+(x.search||'')+x.hash); } }catch(e){}
 const ROLE_LABEL = {admin:"Admin",commercial:"Commercial",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock",crea:"Créa",superviseur:"Superviseur",tricotage:"Tricotage",personnalisation:"Personnalisation",acheteur:"Acheteur / Démarcheur",stockmarket:"Stock Market (magasin)"};
 const ROLE_OPTIONS = ["admin","commercial","decoupe","confection","emballage","stock","crea","superviseur","tricotage","personnalisation","acheteur","stockmarket"];
 
@@ -2053,7 +2095,8 @@ function render(){
   else if(view.screen==='sm') app.appendChild(renderSmScreen());
   if(hubSp.length>=2 && view.homeDept==='main'){ const wr = app.querySelector('.wrap'); if(wr) wr.insertBefore(hubBackBar(hubSp.find(x=>x.key==='main')), wr.firstChild); }
   HUB_MAIN = false;
-  if(view.screen!=='login' && view.personId) app.appendChild(el('<div class="app-ver">'+esc(APP_VERSION)+'</div>'));
+  if(view.screen!=='login' && view.personId){ const av = el('<div class="app-ver">'+esc(APP_VERSION)+' </div>'); const ub = el('<button class="upd-mini">↻ Mettre à jour</button>'); ub.onclick = appUpdate; av.appendChild(ub); app.appendChild(av); }
+  if(NEW_VERSION) setTimeout(showUpdateBanner, 0);
   if(view.modal) app.appendChild(renderModal());
   if(view.personModal) app.appendChild(renderPersonModal());
   if(view.catalogueModal) app.appendChild(renderCatalogueModal());
@@ -2592,6 +2635,9 @@ function topbar(title, badgeCount){
   chat.innerHTML = chatBtnHtml();
   chat.onclick = ()=>{ view.discussionOpen=true; render(); pollMessages(); };
   bar.appendChild(chat);
+  const upd = el('<button class="link upd-top'+(NEW_VERSION?' hot':'')+'" title="Recharger la dernière version">↻ Mettre à jour</button>');
+  upd.onclick = appUpdate;
+  bar.appendChild(upd);
   const out = el('<button class="link">Se déconnecter</button>');
   out.onclick = ()=>{ stopScanner(); view.scanModal=false; clearSession(); view.homeSpace=null; view.homeDept=undefined; view.smk=null; view.smModal=null; smStopScan(); view.screen='login'; view.role=null; view.personId=null; view.discussionOpen=false; view.todoOpen=false; view.td=null; render(); };
   bar.appendChild(out);
@@ -12286,10 +12332,11 @@ function mergeDoc(local, base, remote){
 }
 async function fetchRemoteRev(){
   try{
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/app_data?id=eq.main&select=data->_rev`, { headers:{ 'apikey': SUPABASE_KEY }, cache:'no-store' });
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/app_data?id=eq.main&select=data->_rev,data->appBuild`, { headers:{ 'apikey': SUPABASE_KEY }, cache:'no-store' });
     if(!res.ok) return undefined;
     const rows = await res.json();
     if(!rows || !rows.length) return undefined;
+    if(rows[0].appBuild!=null) verCheck(rows[0].appBuild);
     const v = rows[0]._rev;
     return v==null ? 0 : Number(v);
   }catch(e){ return undefined; }
@@ -12328,6 +12375,7 @@ async function loadDataFromSupabase(){
       BASE = JSON.parse(txt)[0].data;
       REMOTE_REV = Number(rows[0].data._rev||0);
       LOAD_FAILED = false;
+      verCheck(rows[0].data.appBuild);
     } else if(BASE===null) LOAD_FAILED = true;
   } catch(e){
     clearTimeout(timer);
@@ -12411,6 +12459,7 @@ function userIsEditing(){
   return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
 async function refreshIfStale(){
+  try{ verMark(); }catch(e){}
   if(refreshBusy || document.hidden || !view.personId || BASE===null) return;
   refreshBusy = true;
   try{
@@ -12475,7 +12524,8 @@ async function boot(){
   // Discussion en direct : on récupère les nouveaux messages toutes les 4 secondes
   setInterval(pollMessages, 4000);
   setInterval(refreshIfStale, 15000);
-  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ pollMessages(); refreshIfStale(); } });
+  verCheckDeploy(); setInterval(verCheckDeploy, 120000);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ pollMessages(); refreshIfStale(); verCheckDeploy(); } });
 }
 
 boot();
