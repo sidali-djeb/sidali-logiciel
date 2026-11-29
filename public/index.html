@@ -629,6 +629,7 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .topbar button.link.upd-top.hot{background:#FF5A4D;color:#fff;animation:updPulse 1.2s infinite}
 @keyframes updPulse{50%{transform:scale(1.06)}}
 .upd-mini{margin-left:8px;background:#fff;border:2px solid #001D51;border-radius:99px;padding:2px 10px;font:800 11px Arial,sans-serif;color:#001D51;cursor:pointer}
+.sm-panel table.main td:last-child>div{flex-wrap:nowrap!important}.sm-panel table.main td{white-space:nowrap}.sm-panel .table-wrap{overflow-x:auto}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -1945,8 +1946,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 103 · bouton Mettre à jour';
-const APP_BUILD = 103;
+const APP_VERSION = 'Version 104 · import clients amélioré';
+const APP_BUILD = 104;
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -5099,23 +5100,48 @@ function smImportVentes(f){
 
 // ---- Clients ----
 function smExportClients(){
-  csvFile(smFile('clients'), ['Réf','Nom','Téléphone','Email','Adresse','Palier','Points','Points cumulés','Dépensé (DA)','Achats'], SMD().clients.map(c=>{ const cs = smClientStats(c.id); return [c.ref||'', c.nom, c.tel||'', c.email||'', c.adresse||'', smTier(cs.earned), cs.pts, cs.earned, cs.spend, cs.n]; }));
+  csvFile(smFile('clients'), ['Réf','Code client','Nom','Téléphone','Email','Wilaya','Commune','Adresse','Solde (DA)','Palier','Points','Points cumulés','Dépensé (DA)','Achats'], SMD().clients.map(c=>{ const cs = smClientStats(c.id); return [c.ref||'', c.codeExt||'', c.nom, c.tel||'', c.email||'', c.wilaya||'', c.commune||'', c.adresse||'', trNum(c.solde)||'', smTier(cs.earned), cs.pts, cs.earned, cs.spend, cs.n]; }));
 }
+// cherche une colonne : nom exact d'abord, sinon un en-tête qui contient l'un des mots
+function smCol(d, exact, part){ let i = d.idx(exact); if(i<0 && part){ for(const p of part){ i = d.keys.findIndex(k=>(' '+k+' ').indexOf(' '+p+' ')>=0); if(i>=0) break; } } return i; }
+function smVal(r, i){ if(i<0) return ''; const v = String(r[i]==null?'':r[i]).trim(); return /^<\s*aucun(e)?\s*>$|^-$|^n\/?a$/i.test(v) ? '' : v; }
 function smImportClients(f){
   readCSVFile(f).then(d=>{
-    if(d.idx(['nom','name','client'])<0) throw new Error('col');
-    const s = SMD(); const tels = new Set(s.clients.map(c=>smUp(c.tel)).filter(Boolean)), noms = new Set(s.clients.map(c=>normName(c.nom)));
-    const list = [], skip = [];
-    d.rows.forEach(r=>{ const nom = d.get(r,['nom','name','client']); if(!nom) return; const tel = d.get(r,['telephone','tel','phone']);
-      if((tel && tels.has(smUp(tel))) || (!tel && noms.has(normName(nom)))){ skip.push(nom+' (existe déjà)'); return; }
-      if(tel) tels.add(smUp(tel)); noms.add(normName(nom));
-      list.push({nom, tel, email:d.get(r,['email']), adresse:d.get(r,['adresse']), pts:Math.floor(smN(d.get(r,['points'])))}); });
-    if(!list.length){ alert('Aucun nouveau client.'+(skip.length?'\n'+skip.slice(0,6).join('\n'):'')); return; }
-    openImport(f.name, list.length+' client(s) à ajouter'+(skip.length?' · '+skip.length+' ignoré(s)':'')+'.', list.slice(0,10).map(c=>c.nom+(c.tel?' · '+c.tel:'')+(c.pts?' · '+c.pts+' pts':'')).concat(skip.slice(0,4).map(t=>'⚠ '+t)), 'Importer les clients', ()=>{
-      list.forEach(c=>s.clients.push({id:smId('smc'), ref:trNextRef('CL', s.clients, 4), nom:c.nom, tel:c.tel, email:c.email, adresse:c.adresse, ajustPts:c.pts||0, creeLe:psNow()}));
-      return list.length+' client(s) importé(s)';
+    const cNom = smCol(d, ['nom','name','client','nom du client','nom client','nom et prenom','nom prenom','raison sociale','nom complet'], ['nom','name','client']);
+    if(cNom<0) throw new Error('col');
+    const cTel = smCol(d, ['telephone','tel','phone','contact','mobile','numero','numero de telephone','n tel','gsm'], ['telephone','tel','phone','mobile','contact','gsm','numero']);
+    const cMail = smCol(d, ['email','e mail','mail'], ['email','mail']);
+    const cAdr = smCol(d, ['adresse','address'], ['adresse']);
+    const cWil = smCol(d, ['wilaya','ville','region'], ['wilaya']);
+    const cCom = smCol(d, ['commune'], ['commune']);
+    const cPts = smCol(d, ['points','solde points','pts'], ['points']);
+    const cCode = smCol(d, ['code client','code','ref client','reference client'], null);
+    const cSolde = smCol(d, ['solde','solde da','solde cls','solde client','credit','dette'], ['solde','credit','dette']);
+    const cSolde0 = d.idx(['solde initial']);
+    const s = SMD();
+    const key = (t,n)=>smUp(t).replace(/\s+/g,'')+'|'+normName(n);
+    const have = new Set(s.clients.map(c=>key(c.tel, c.nom)));
+    const telsAvant = new Set(s.clients.map(c=>smUp(c.tel).replace(/\s+/g,'')).filter(Boolean));
+    const list = [], skip = []; let dupTel = 0; const telsFichier = new Set();
+    d.rows.forEach(r=>{
+      const nom = smVal(r, cNom); if(!nom) return;
+      const tel = smVal(r, cTel).replace(/\s{2,}/g,' ');
+      const k = key(tel, nom); if(have.has(k)){ skip.push(nom+(tel?' · '+tel:'')+' (déjà présent)'); return; }
+      have.add(k);
+      const tk = smUp(tel).replace(/\s+/g,''); if(tk && (telsAvant.has(tk) || telsFichier.has(tk))) dupTel++; if(tk) telsFichier.add(tk);
+      const sol = num(smVal(r, cSolde)); const sol0 = cSolde0>=0 && cSolde0!==cSolde ? num(smVal(r, cSolde0)) : null;
+      list.push({nom, tel, email:smVal(r, cMail), adresse:smVal(r, cAdr), wilaya:smVal(r, cWil), commune:smVal(r, cCom), codeExt:smVal(r, cCode), solde:(sol||0)+(sol0||0), pts:Math.floor(smN(smVal(r, cPts)))});
     });
-  }).catch(()=>importFail('Fichier non reconnu. Il faut au moins la colonne « Nom » (facultatif : Téléphone, Email, Adresse, Points).'));
+    if(!list.length){ alert('Aucun nouveau client.'+(skip.length?'\n'+skip.length+' déjà présent(s).':'')); return; }
+    const nSol = list.filter(c=>c.solde).length;
+    openImport(f.name, list.length+' client(s) à ajouter'+(skip.length?' · '+skip.length+' déjà présent(s)':'')+(nSol?' · '+nSol+' avec un solde':'')+(dupTel?' · '+dupTel+' numéro(s) en double (gardés, noms différents)':'')+'.',
+      list.slice(0,10).map(c=>c.nom+(c.tel?' · '+c.tel:'')+(c.wilaya?' · '+c.wilaya:'')+(c.solde?' · solde '+fmtDA(c.solde):'')+(c.pts?' · '+c.pts+' pts':'')).concat(list.length>10?['… et '+(list.length-10)+' autre(s)']:[]),
+      'Importer les clients', ()=>{
+        let n = 0; const base = trNextRef('CL', s.clients, 4); let next = parseInt(base.slice(2),10);
+        list.forEach(c=>{ s.clients.push({id:smId('smc'), ref:'CL'+String(next++).padStart(4,'0'), nom:c.nom, tel:c.tel, email:c.email, adresse:c.adresse, wilaya:c.wilaya, commune:c.commune, codeExt:c.codeExt, solde:c.solde||'', ajustPts:c.pts||0, creeLe:psNow()}); n++; });
+        return n+' client(s) importé(s)';
+      });
+  }).catch(e=>{ console.log(e); importFail('Fichier non reconnu. Il faut au moins une colonne avec le nom du client (ex : « Nom », « Nom du client »). Facultatif : Téléphone / Contact, Email, Wilaya, Commune, Adresse, Solde, Points.'); });
 }
 
 // ---- Fournisseurs ----
@@ -5807,14 +5833,17 @@ function smPanelClients(panel){
   const draw = ()=>{
     holder.innerHTML = '';
     const q = String(st.cf.q||'').toLowerCase();
-    const list = s.clients.filter(c=>!q || [c.nom, c.tel, c.ref, c.email].join(' ').toLowerCase().indexOf(q)>=0);
+    const list = s.clients.filter(c=>!q || [c.nom, c.tel, c.ref, c.email, c.wilaya, c.commune, c.codeExt].join(' ').toLowerCase().indexOf(q)>=0);
+    const shown = list.slice(0, 300);
     if(!list.length){ trEmpty(holder, s.clients.length ? 'Aucun client trouvé.' : 'Aucun client. Ajoute-les ici ou depuis le Comptoir.'); return; }
-    holder.appendChild(trTable(['Réf','Nom','Téléphone','Palier','Points','Cumul','Dépensé','Achats',''], list.map(c=>{
+    const hasSol = s.clients.some(c=>trNum(c.solde));
+    if(list.length>shown.length) holder.appendChild(el('<div class="sm-hint">'+list.length+' clients · les 300 premiers sont affichés : utilise la recherche.</div>'));
+    holder.appendChild(trTable(['Réf','Nom','Téléphone','Wilaya'].concat(hasSol?['Solde']:[]).concat(['Palier','Points','Cumul','Dépensé','Achats','']), shown.map(c=>{
       const cs = smClientStats(c.id); const t = smTier(cs.earned);
       const acts = [trBtn('Modifier', ()=>{ view.smModal = {type:'client', mode:'edit', data:JSON.parse(JSON.stringify(c))}; render(); })];
       if(adm) acts.push(trBtn('± Points', ()=>{ const r = prompt('Ajouter (ex : 50) ou retirer (ex : -50) des points pour '+c.nom+' :', ''); if(r===null) return; const n = Math.round(trNum(r)); if(!n) return; c.ajustPts = trNum(c.ajustPts)+n; saveState('Points de '+c.nom+' : '+(n>0?'+':'')+n); }));
       acts.push(trBtn('Vendre', ()=>{ const p = smPos(); p.clientId = c.id; view.smk.open = 'comptoir'; render(); }, true));
-      return ['<b>'+esc(c.ref||'')+'</b>', esc(c.nom), esc(c.tel||'—'), '<span class="smk-tier t-'+t+'">'+t+'</span>', '<b>'+cs.pts+'</b>', cs.earned, fmtDA(cs.spend), cs.n, trActions(acts)];
+      return ['<b>'+esc(c.ref||'')+'</b>', esc(c.nom), esc(c.tel||'—'), esc([c.wilaya, c.commune].filter(Boolean).join(' · ')||'—')].concat(hasSol?[trNum(c.solde)?'<b>'+fmtDA(c.solde)+'</b>':'—']:[]).concat(['<span class="smk-tier t-'+t+'">'+t+'</span>', '<b>'+cs.pts+'</b>', cs.earned, fmtDA(cs.spend), cs.n, trActions(acts)]);
     })));
   };
   draw();
@@ -6168,14 +6197,15 @@ function renderSmModal(){
     m.appendChild(el('<h2>'+(M.mode==='create' ? (isF?'Nouveau fournisseur':'Nouveau client '+esc(d.ref)) : (isF?'Fournisseur ':'Client ')+esc(d.nom))+'</h2>'));
     let r = frow(); field(r, 'Nom *', d, 'nom'); if(isF) field(r, 'Contact', d, 'contact');
     r = frow(); field(r, 'Téléphone', d, 'tel'); field(r, 'Email', d, 'email', {type:'email'});
-    r = frow(); if(isF){ field(r, 'Ville', d, 'ville'); field(r, 'Délai de livraison (jours)', d, 'delai', {type:'number'}); } else field(r, 'Adresse', d, 'adresse');
+    r = frow(); if(isF){ field(r, 'Ville', d, 'ville'); field(r, 'Délai de livraison (jours)', d, 'delai', {type:'number'}); } else { field(r, 'Wilaya', d, 'wilaya'); field(r, 'Commune', d, 'commune'); }
+    if(!isF){ r = frow(); field(r, 'Adresse', d, 'adresse'); field(r, 'Solde / crédit (DA)', d, 'solde', {type:'number'}); field(r, 'Code client (ancien logiciel)', d, 'codeExt'); }
     r = frow(); if(isF) field(r, 'Note', d, 'note');
     const a = actions(); a.appendChild(closeBtn('Annuler'));
     const ok = el('<button class="btn primary">Enregistrer</button>');
     ok.onclick = ()=>{
       d.nom = String(d.nom||'').trim(); if(!d.nom){ alert('Indique le nom.'); return; }
       const arr = isF ? s.fournisseurs : s.clients;
-      if(!isF && String(d.tel||'').trim() && s.clients.some(c=>c.id!==d.id && smUp(c.tel)===smUp(d.tel))){ alert('Ce numéro de téléphone existe déjà.'); return; }
+      if(!isF && String(d.tel||'').trim()){ const o = s.clients.find(c=>c.id!==d.id && smUp(c.tel)===smUp(d.tel)); if(o && !confirm('Ce numéro existe déjà pour '+o.nom+' ('+(o.ref||'')+'). Enregistrer quand même ?')) return; }
       const i = arr.findIndex(x=>x.id===d.id); if(i>=0) arr[i] = d; else { d.creeLe = psNow(); arr.push(d); }
       view.smModal = null; saveState((isF?'Fournisseur':'Client')+' enregistré : '+d.nom);
     };
