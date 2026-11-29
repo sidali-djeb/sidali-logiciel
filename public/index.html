@@ -567,6 +567,8 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .cr-dot{width:24px;height:24px;border-radius:50%;border:2px solid #001D51;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex:0 0 auto}
 .cr-lbl{flex:1}.cr-date{font-size:11px;opacity:.8}
 .cc-box{margin:4px 0 6px}
+input.date-lock{background:#EEE !important;color:#555 !important;cursor:not-allowed}
+.date-lock-hint{font-size:10px;font-weight:700;color:#7a5400;margin-top:2px}
 .es-ps{display:inline-block;font-size:10px;font-weight:800;background:#FFF0F7;border:1.5px solid #B83280;border-radius:8px;padding:0 5px;margin-top:2px}
 .stk-prog{border:2px solid #001D51;border-radius:12px;padding:8px 10px;margin:6px 0 10px;background:#FFF6E6}
 .stk-top{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;font-size:14px}
@@ -1701,6 +1703,17 @@ const PROB_LISTE = {
   confection: ['Pièces coupées manquantes','Erreur de découpe','Machine en panne','Manque de fil ou de fournitures','Défaut de couture','Manque de personnel'],
   emballage: ['Manque d’emballage / étiquettes','Pièces défectueuses','Quantité manquante','Erreur de taille ou de couleur']
 };
+// une date déjà enregistrée ne peut plus être changée, sauf par l'admin
+function dateLock(inp, saved){
+  if(!inp || view.role==='admin' || !saved) return inp;
+  inp.readOnly = true; inp.classList.add('date-lock'); inp.tabIndex = -1;
+  inp.title = 'Date déjà enregistrée : seul l’admin peut la modifier';
+  inp.addEventListener('keydown', e=>{ if(e.key!=='Tab') e.preventDefault(); });
+  inp.addEventListener('mousedown', e=>{ e.preventDefault(); showToast('🔒 Date déjà enregistrée : seul l’admin peut la modifier'); });
+  if(inp.parentNode && !inp.parentNode.querySelector('.date-lock-hint')) inp.parentNode.appendChild(el('<div class="date-lock-hint">🔒 seul l’admin peut modifier</div>'));
+  return inp;
+}
+function dateLockWrap(wrap, saved){ if(wrap) dateLock(wrap.querySelector('input[type=date]'), saved); return wrap; }
 function probActifs(c){ return ['decoupe','confection','emballage'].filter(k=>c[k] && c[k].statut==='Problème').map(k=>({dept:DEPT_LABEL[k], p:c[k].probleme||{type:'Non précisé'}})); }
 function probTexte(p){ if(!p) return ''; return (p.type && p.type!=='Autre' ? p.type : 'Autre')+(p.detail ? ' — '+p.detail : ''); }
 // Thin-line, single-color icon set (in the spirit of the outline icon pack
@@ -1812,7 +1825,7 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 96 · personnalisation des échantillons';
+const APP_VERSION = 'Version 97 · tissu perso et dates verrouillées';
 const ROLE_LABEL = {admin:"Admin",commercial:"Commercial",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock",crea:"Créa",superviseur:"Superviseur",tricotage:"Tricotage",personnalisation:"Personnalisation",acheteur:"Acheteur / Démarcheur"};
 const ROLE_OPTIONS = ["admin","commercial","decoupe","confection","emballage","stock","crea","superviseur","tricotage","personnalisation","acheteur"];
 
@@ -3293,21 +3306,21 @@ function renderDeptCard(c, dept){
   let dateInputs = [];
   if(dept==='decoupe'){
     const f2 = el('<div><label>Découpe prévue le</label></div>');
-    const i2 = document.createElement('input'); i2.type='date'; i2.value=d.prevueLe||''; f2.appendChild(i2); row2.appendChild(f2);
+    const i2 = document.createElement('input'); i2.type='date'; i2.value=d.prevueLe||''; f2.appendChild(i2); row2.appendChild(f2); dateLock(i2, d.prevueLe);
     const f3 = el('<div><label>Découpe faite le</label></div>');
-    const i3 = document.createElement('input'); i3.type='date'; i3.value=d.faiteLe||''; f3.appendChild(i3); row2.appendChild(f3);
+    const i3 = document.createElement('input'); i3.type='date'; i3.value=d.faiteLe||''; f3.appendChild(i3); row2.appendChild(f3); dateLock(i3, d.faiteLe);
     dateInputs = [['prevueLe',i2],['faiteLe',i3]];
   } else if(dept==='confection'){
     const f2 = el('<div><label>Atelier / Chaîne</label></div>');
     const i2 = document.createElement('input'); i2.type='text'; i2.value=d.atelier||''; f2.appendChild(i2); row2.appendChild(f2);
     const f3 = el('<div><label>Début</label></div>');
-    const i3 = document.createElement('input'); i3.type='date'; i3.value=d.debut||''; f3.appendChild(i3); row2.appendChild(f3);
+    const i3 = document.createElement('input'); i3.type='date'; i3.value=d.debut||''; f3.appendChild(i3); row2.appendChild(f3); dateLock(i3, d.debut);
     dateInputs = [['atelier',i2],['debut',i3]];
   } else if(dept==='emballage'){
     const f2 = el('<div><label>Début</label></div>');
-    const i2 = document.createElement('input'); i2.type='date'; i2.value=d.debut||''; f2.appendChild(i2); row2.appendChild(f2);
+    const i2 = document.createElement('input'); i2.type='date'; i2.value=d.debut||''; f2.appendChild(i2); row2.appendChild(f2); dateLock(i2, d.debut);
     const f3 = el('<div><label>Fin</label></div>');
-    const i3 = document.createElement('input'); i3.type='date'; i3.value=d.fin||''; f3.appendChild(i3); row2.appendChild(f3);
+    const i3 = document.createElement('input'); i3.type='date'; i3.value=d.fin||''; f3.appendChild(i3); row2.appendChild(f3); dateLock(i3, d.fin);
     dateInputs = [['debut',i2],['fin',i3]];
   }
   card.appendChild(row2);
@@ -3328,7 +3341,7 @@ function renderDeptCard(c, dept){
   if(dept==='confection'){
     extraRow = el('<div class="field-row"></div>');
     const f4 = el('<div><label>Fin</label></div>');
-    i4 = document.createElement('input'); i4.type='date'; i4.value=d.fin||''; f4.appendChild(i4); extraRow.appendChild(f4);
+    i4 = document.createElement('input'); i4.type='date'; i4.value=d.fin||''; f4.appendChild(i4); extraRow.appendChild(f4); dateLock(i4, d.fin);
     card.appendChild(extraRow);
   }
 
@@ -3365,8 +3378,8 @@ function renderDeptCard(c, dept){
         text:'⚠ Problème '+DEPT_LABEL[dept]+' sur ta commande '+c.reference+' ('+(c.article||'')+' · '+(c.client||'')+') : '+probTexte(d.probleme)+(me?' — signalé par '+me.name:''), ts:new Date().toISOString()});
       if(DATA.messages.length>200) DATA.messages = DATA.messages.slice(-200);
     }
-    dateInputs.forEach(([key,inp])=>{ d[key]=inp.value; });
-    if(dept==='confection' && i4) d.fin = i4.value;
+    dateInputs.forEach(([key,inp])=>{ if(inp.type==='date' && view.role!=='admin' && d[key]) return; d[key]=inp.value; });
+    if(dept==='confection' && i4 && !(view.role!=='admin' && d.fin)) d.fin = i4.value;
     if(matBlock){ const rr = matBlock.read(); Object.assign(c.tissuInfo, rr.agg); if(rr.parCouleur) c.tissuParCouleur = rr.parCouleur; c.tissuInfo.consoGlobale = consoGlobale(c.tissuInfo, c.quantite).total; }
     if(ccDec){ const rv = ccDec.read(); if(rv) c.consoReelle = rv; }
     const alerted = matBlock ? maybeSendConsoAlert(c) : false;
@@ -6981,6 +6994,7 @@ function rememberNames(data){
 }
 function renderModal(){
   const {mode, data} = view.modal;
+  const origCmd = mode==='edit' ? (DATA.commandes||[]).find(x=>x.id===data.id) : null;
   const overlay = el('<div class="modal-overlay"></div>');
   const m = el('<div class="modal"></div>');
   m.appendChild(el('<h2>'+(mode==='create'?'Nouvelle commande':'Modifier '+data.reference)+'</h2>'));
@@ -7262,10 +7276,10 @@ function renderModal(){
   qtyRef.inp = qtyField.querySelector('input');
   frow([
     qtyField,
-    field('Date commande', data.dateCommande, v=>data.dateCommande=v, 'date')
+    dateLockWrap(field('Date commande', data.dateCommande, v=>data.dateCommande=v, 'date'), origCmd && origCmd.dateCommande)
   ]);
   frow([
-    field('Date de livraison prévue', data.dateLivraisonPrevue, v=>data.dateLivraisonPrevue=v, 'date')
+    dateLockWrap(field('Date de livraison prévue', data.dateLivraisonPrevue, v=>data.dateLivraisonPrevue=v, 'date'), origCmd && origCmd.dateLivraisonPrevue)
   ]);
   const urgWrap = el('<div style="margin:6px 0 10px;"></div>');
   const urgLabel = el('<label style="display:flex;align-items:center;gap:6px;font-size:13px;"></label>');
@@ -7297,9 +7311,9 @@ function renderModal(){
   m.appendChild(el('<div class="grp-head" style="background:#6B4226">Découpe</div>'));
   frow([
     field('Statut', data.decoupe.statut, v=>data.decoupe.statut=v, 'select'),
-    field('Prévue le', data.decoupe.prevueLe, v=>data.decoupe.prevueLe=v, 'date')
+    dateLockWrap(field('Prévue le', data.decoupe.prevueLe, v=>data.decoupe.prevueLe=v, 'date'), origCmd && origCmd.decoupe && origCmd.decoupe.prevueLe)
   ]);
-  frow([ field('Faite le', data.decoupe.faiteLe, v=>data.decoupe.faiteLe=v, 'date') ]);
+  frow([ dateLockWrap(field('Faite le', data.decoupe.faiteLe, v=>data.decoupe.faiteLe=v, 'date'), origCmd && origCmd.decoupe && origCmd.decoupe.faiteLe) ]);
 
   m.appendChild(el('<div class="grp-head" style="background:#A8492E">Confection</div>'));
   frow([
@@ -7307,16 +7321,16 @@ function renderModal(){
     field('Atelier / Chaîne', data.confection.atelier, v=>data.confection.atelier=v)
   ]);
   frow([
-    field('Début', data.confection.debut, v=>data.confection.debut=v, 'date'),
-    field('Fin', data.confection.fin, v=>data.confection.fin=v, 'date')
+     dateLockWrap(field('Début', data.confection.debut, v=>data.confection.debut=v, 'date'), origCmd && origCmd.confection && origCmd.confection.debut),
+    dateLockWrap(field('Fin', data.confection.fin, v=>data.confection.fin=v, 'date'), origCmd && origCmd.confection && origCmd.confection.fin)
   ]);
 
   m.appendChild(el('<div class="grp-head" style="background:#8A6D3B">Emballage</div>'));
   frow([
     field('Statut', data.emballage.statut, v=>data.emballage.statut=v, 'select'),
-    field('Début', data.emballage.debut, v=>data.emballage.debut=v, 'date')
+    dateLockWrap(field('Début', data.emballage.debut, v=>data.emballage.debut=v, 'date'), origCmd && origCmd.emballage && origCmd.emballage.debut)
   ]);
-  frow([ field('Fin', data.emballage.fin, v=>data.emballage.fin=v, 'date') ]);
+  frow([ dateLockWrap(field('Fin', data.emballage.fin, v=>data.emballage.fin=v, 'date'), origCmd && origCmd.emballage && origCmd.emballage.fin) ]);
 
   if(mode==='edit'){
     m.appendChild(el('<div class="grp-head" style="background:#4A6C6F">Tissu / Matière (rempli par la Découpe)</div>'));
@@ -7340,7 +7354,7 @@ function renderModal(){
   m.appendChild(el('<div class="grp-head" style="background:#3E5C76">Stock</div>'));
   frow([
     field('Quantité reçue', data.stock.quantiteRecue, v=>data.stock.quantiteRecue=v===''?'':Number(v), 'number'),
-    field('Date réception', data.stock.dateReception, v=>data.stock.dateReception=v, 'date')
+    dateLockWrap(field('Date réception', data.stock.dateReception, v=>data.stock.dateReception=v, 'date'), origCmd && origCmd.stock && origCmd.stock.dateReception)
   ]);
 
   // personnalisation demandée avec la commande → envoyée automatiquement au département Personnalisation
@@ -8534,7 +8548,7 @@ function psPanelJobs(panel, tech){
     const total = psTotal(j), rest = total - trNum(j.paye);
     return ['<b>'+esc(j.ref)+'</b>'+psEchTag(j,true)+(j.urgent?' <span class="pill" style="background:#FF5A4D;color:#fff;padding:1px 6px;border-radius:8px;font-size:10px;">URGENT</span>':'')+(j.cmdRef?'<br><span style="font-size:11px">cmd '+esc(j.cmdRef)+'</span>':''),
       esc(j.client||'—')+(psCommercialName(j)?'<br>'+psComTag(j,true):''), '<span class="pill" style="background:'+psTechColor(j)+';color:#001D51;">'+psTechLabel(j)+'</span>',
-      esc(j.article||'—')+(j.couleurSupport?'<br><span style="font-size:11px">'+esc(j.couleurSupport)+'</span>':''), esc(j.quantite||'—'), psZonesText(j),
+      esc(j.article||'—')+((j.tissu||j.couleurSupport)?'<br><span style="font-size:11px">'+esc([j.tissu, j.couleurSupport].filter(Boolean).join(' '))+((j.tissusSup||[]).length?' + '+(j.tissusSup||[]).map(t=>esc(t.tissu)).join(', '):'')+'</span>':''), esc(j.quantite||'—'), psZonesText(j),
       (()=>{ const dl = psDelai(j); if(!dl) return '—'; return fmtDate(j.finPrevue)+'<br><span style="font-size:11px;font-weight:700;color:'+(dl.late?'#E0392D':(dl.done?'#1E7A34':'#001D51'))+'">'+dl.txt+'</span>'; })(),
       j.dateLivraison ? '<span style="'+(!psDone(j) && j.dateLivraison<todayISO()?'color:#E0392D;font-weight:800':'')+'">'+fmtDate(j.dateLivraison)+'</span>' : '—',
       selBox, !psMoney() ? '—' : !(total>0) ? '<span class="ps-noprix">Prix à définir</span>' : '<b>'+fmtDA(total)+'</b>'+(rest>0?'<br><span style="font-size:11px;color:#E0392D">reste '+fmtDA(rest)+'</span>':'<br><span style="font-size:11px;color:#1E7A34">payé</span>'),
@@ -8752,7 +8766,7 @@ function renderPsView(){
     const info = el('<div style="flex:1;min-width:220px;font-size:14px;line-height:1.7;"></div>');
     info.innerHTML = '<b>Client :</b> '+esc(j.client||'—')+(j.cmdRef?' · commande confection <b>'+esc(j.cmdRef)+'</b>':'')+(j.crRef?' · <b style="background:#D9C8FF;border:2px solid #001D51;border-radius:999px;padding:0 8px;">Prototype Créa '+esc(j.crRef)+'</b>':'')+(j.esRef?' · <b style="background:#D9C8FF;border:2px solid #001D51;border-radius:999px;padding:0 8px;">Échantillon '+esc(j.esRef)+'</b>':'')
       +'<br><b>Commercial :</b> '+(psCommercialName(j)?'<b style="background:#FFC933;border:2px solid #001D51;border-radius:999px;padding:0 8px;">'+esc(psCommercialName(j))+'</b>':'aucun (client direct)')
-      +'<br><b>Article :</b> '+esc(j.article||'—')+(j.couleurSupport?' · '+esc(j.couleurSupport):'')+' · <b>'+esc(j.quantite||'0')+'</b> pièces'+(psQteFaite(j)!==null?' · <b style="color:'+(psQteFaite(j)>=trNum(j.quantite)?'#1E7A34':'#B8860B')+'">'+esc(psQteTxt(j))+'</b>':'')
+      +'<br><b>Article :</b> '+esc(j.article||'—')+(j.tissu?' · <b>'+esc(j.tissu)+'</b>':'')+(j.couleurSupport?' '+esc(j.couleurSupport):'')+((j.tissusSup||[]).length?' + '+(j.tissusSup||[]).map(t=>esc(t.tissu)+' '+esc(t.couleur||'(même couleur)')).join(' · '):'')+' · <b>'+esc(j.quantite||'0')+'</b> pièces'+(psQteFaite(j)!==null?' · <b style="color:'+(psQteFaite(j)>=trNum(j.quantite)?'#1E7A34':'#B8860B')+'">'+esc(psQteTxt(j))+'</b>':'')
       +'<br><b>Emplacements :</b><br>'+psZonesText(j)
       +'<br><b>Commandée le :</b> '+fmtDate(j.date)+(j.dateLivraison?' · <b>Livraison :</b> <span style="'+(psRetard(j)?'color:#E0392D;font-weight:800':'')+'">'+fmtDate(j.dateLivraison)+'</span>':'')
       +(j.finPrevue?(()=>{ const dl = psDelai(j); return '<br><b>Fin prévue le :</b> '+fmtDate(j.finPrevue)+' · <b style="color:'+(dl.late?'#E0392D':(dl.done?'#1E7A34':'#001D51'))+'">'+dl.txt+'</b>'; })():'')
@@ -8817,9 +8831,9 @@ function renderPsModal(){
     const cmdOpts = [['','— Aucune (client extérieur) —']].concat((DATA.commandes||[]).slice().reverse().map(c=>[c.id, c.reference+' · '+(c.client||'')+' · '+(c.article||'')+' · '+(c.quantite||0)+' pcs']));
     frow([select('Commande confection liée', 'cmdId', cmdOpts, ()=>{
       const c = (DATA.commandes||[]).find(x=>x.id===data.cmdId);
-      if(c){ data.cmdRef = c.reference; if(c.commercialId){ data.commercialId = c.commercialId; const cs = m.querySelector('select[data-k=commercialId]'); if(cs) cs.value = c.commercialId; } data.client = c.client||data.client; data.article = c.article||data.article; data.quantite = c.quantite||data.quantite; if(!data.couleurSupport) data.couleurSupport = c.couleur||''; if(!data.dateLivraison && (c.dateLivraisonPrevue||c.dateLivraison)) data.dateLivraison = c.dateLivraisonPrevue||c.dateLivraison; }
+      if(c){ if(c.tissu) data.tissu = c.tissu; if(Array.isArray(c.tissusSup) && c.tissusSup.length) data.tissusSup = JSON.parse(JSON.stringify(c.tissusSup)); data.cmdRef = c.reference; if(c.commercialId){ data.commercialId = c.commercialId; const cs = m.querySelector('select[data-k=commercialId]'); if(cs) cs.value = c.commercialId; } data.client = c.client||data.client; data.article = c.article||data.article; data.quantite = c.quantite||data.quantite; if(!data.couleurSupport) data.couleurSupport = c.couleur||''; if(!data.dateLivraison && (c.dateLivraisonPrevue||c.dateLivraison)) data.dateLivraison = c.dateLivraisonPrevue||c.dateLivraison; }
       else data.cmdRef = '';
-      ['client','article','quantite','couleurSupport','dateLivraison'].forEach(k=>{ const i = m.querySelector('input[data-k='+k+']'); if(i) i.value = data[k]||''; });
+      render(); return;
     })]);
     { const tw = el('<div></div>'); tw.appendChild(el('<label>Technique(s) * <span style="font-weight:600;opacity:.75;">— coche plusieurs si la commande combine DTF, broderie…</span></label>'));
       const row = el('<div style="display:flex;gap:6px;flex-wrap:wrap;"></div>');
@@ -8841,13 +8855,41 @@ function renderPsModal(){
         lb.appendChild(cb); lb.appendChild(document.createTextNode(' '+PS_TECH[k].label)); row.appendChild(lb);
       });
       tw.appendChild(row); frow([tw, field('Client *','client',{list:'dl-ps-clients'})]); }
-    frow([field('Article / support','article',{list:'dl-ps-articles', ph:'ex : T-shirt, Hoodie, Casquette'}), field('Couleur du support','couleurSupport',{ph:'ex : Noir'})]);
-    frow([field('Quantité (pièces) *','quantite',{type:'number', onchange:()=>upd()}), field('Fin prévue le (délai personnalisation)','finPrevue',{type:'date'})]);
+    frow([field('Article / support','article',{list:'dl-ps-articles', ph:'ex : T-shirt, Hoodie, Casquette'})]);
+    // tissu du support + sa couleur, et autres tissus (comme dans les commandes)
+    { const tlist = Object.keys((DATA.lists||{}).tissus||{}).sort();
+      const tw = el('<div><label>Tissu</label></div>'); const ts = document.createElement('select'); const t0 = document.createElement('option'); t0.value=''; t0.textContent='— Tissu —'; ts.appendChild(t0);
+      tlist.forEach(n=>{ const o=document.createElement('option'); o.value=n; o.textContent=n; if(n===data.tissu) o.selected=true; ts.appendChild(o); });
+      if(data.tissu && tlist.indexOf(data.tissu)<0){ const o=document.createElement('option'); o.value=data.tissu; o.textContent=data.tissu; o.selected=true; ts.appendChild(o); }
+      ts.onchange = ()=>{ data.tissu = ts.value; if(data.couleurSupport && (((DATA.lists.tissus||{})[data.tissu])||[]).indexOf(String(data.couleurSupport).toUpperCase())<0 && ((DATA.lists.tissus||{})[data.tissu]||[]).length) data.couleurSupport = ''; render(); };
+      tw.appendChild(ts);
+      const dl = document.createElement('datalist'); dl.id='dl-ps-coul'; (((DATA.lists.tissus||{})[data.tissu])||[]).forEach(c=>{ const o=document.createElement('option'); o.value=c; dl.appendChild(o); }); m.appendChild(dl);
+      frow([tw, field('Couleur','couleurSupport',{list:'dl-ps-coul', ph: data.tissu ? 'couleur du '+data.tissu : 'ex : Noir'})]);
+      data.tissusSup = Array.isArray(data.tissusSup) ? data.tissusSup : [];
+      const tb = el('<div class="tsup-box"></div>'); m.appendChild(tb);
+      const drawT = ()=>{
+        tb.innerHTML = ''; tb.appendChild(el('<div class="tsup-title">Autres tissus <span>côte, doublure… avec leur couleur</span></div>'));
+        data.tissusSup.forEach((t,i)=>{
+          const r = el('<div class="tsup-row"></div>');
+          const a = document.createElement('select'); const a0 = document.createElement('option'); a0.value=''; a0.textContent='— Tissu —'; a.appendChild(a0);
+          tlist.forEach(n=>{ const o=document.createElement('option'); o.value=n; o.textContent=n; if(n===t.tissu) o.selected=true; a.appendChild(o); });
+          a.onchange = ()=>{ t.tissu = a.value; if(t.couleur && (((DATA.lists.tissus||{})[t.tissu])||[]).indexOf(t.couleur)<0) t.couleur = ''; drawT(); };
+          const c = document.createElement('select'); c.disabled = !t.tissu; const c0 = document.createElement('option'); c0.value=''; c0.textContent='Même couleur'; c.appendChild(c0);
+          (((DATA.lists.tissus||{})[t.tissu])||[]).forEach(x=>{ const o=document.createElement('option'); o.value=x; o.textContent=x; if(x===t.couleur) o.selected=true; c.appendChild(o); });
+          c.onchange = ()=>{ t.couleur = c.value; };
+          const rm = el('<button class="btn small" type="button" style="color:#E0392D;">✕</button>'); rm.onclick = ()=>{ data.tissusSup.splice(i,1); drawT(); };
+          r.appendChild(a); r.appendChild(c); r.appendChild(rm); tb.appendChild(r);
+        });
+        const add = el('<button class="btn small" type="button">+ Ajouter un tissu</button>'); add.onclick = ()=>{ data.tissusSup.push({tissu:'', couleur:''}); drawT(); }; tb.appendChild(add);
+      };
+      drawT(); }
+    const origJob = mode==='edit' ? p.jobs.find(x=>x.id===data.id) : null;
+    frow([field('Quantité (pièces) *','quantite',{type:'number', onchange:()=>upd()}), dateLockWrap(field('Fin prévue le (délai personnalisation)','finPrevue',{type:'date'}), origJob && origJob.finPrevue)]);
     { const coms = (DATA.people||[]).filter(p=>p.role==='commercial' && (p.active!==false || p.id===data.commercialId));
       if(!data.commercialId && psCommercialId(data)) data.commercialId = psCommercialId(data);
       const cw = select('Commercial qui a fait la commande','commercialId', [['','— Aucun (client direct) —']].concat(coms.map(p=>[p.id, p.name])));
       const cs = cw.querySelector('select'); if(cs) cs.setAttribute('data-k','commercialId');
-      frow([field('Date de livraison au client','dateLivraison',{type:'date'}), cw]); }
+      frow([dateLockWrap(field('Date de livraison au client','dateLivraison',{type:'date'}), origJob && origJob.dateLivraison), cw]); }
     const zbox = el('<div style="margin:6px 0 10px;"></div>'); m.appendChild(zbox);
     // maquette
     const mq = el('<div style="margin:6px 0 10px;"></div>'); m.appendChild(mq);
@@ -8945,7 +8987,7 @@ function renderPsModal(){
       data.client = String(data.client).trim(); data.techniques = psTechs(data); data.technique = data.techniques[0]; data.etape = Math.min(Number(data.etape)||0, psSteps(data).length-2);
       const old = p.jobs.find(x=>x.id===data.id);
       if(!old || Number(old.etape)!==data.etape){ data.etapesDates = data.etapesDates || {}; data.etapesDates[data.etape] = psNow(); if(data.etape===psSteps(data).length-2 && !data.termineLe){ data.termineLe = data.etapesDates[data.etape]; data.termineePar = view.personId; } }
-      data.zones = (data.zones||[]).filter(z=>z.zone);
+      data.zones = (data.zones||[]).filter(z=>z.zone); data.tissusSup = (data.tissusSup||[]).filter(t=>t && t.tissu);
       if(mode==='create' && !data.etapesDates[0]){ data.etapesDates[0] = psNow(); }
       psEnsureClient(data.client);
     }
@@ -9034,7 +9076,7 @@ function crSendPersoProto(x){
   const tour = (x.proto && x.proto.tour) || 1;
   const j = psBlankJob(x.persoTech);
   j.crId = x.id; j.crRef = x.refProduit || x.ref; j.client = 'Créa'+(x.client?' — '+x.client:' (prototype)'); j.article = x.nom || ''; j.quantite = 1;
-  j.couleurSupport = String(x.couleurs||'').split(/[,;/]/)[0].trim(); j.finPrevue = x.dateObjectif || ''; j.commercialId = x.commercialId || '';
+  j.couleurSupport = String(x.couleurs||'').split(/[,;/]/)[0].trim(); { const t0 = (x.tissus||[]).find(t=>t.tissu); if(t0){ j.tissu = String(t0.tissu).toUpperCase(); if(t0.couleur) j.couleurSupport = t0.couleur; } j.tissusSup = (x.tissus||[]).filter(t=>t.tissu).slice(1).map(t=>({tissu:String(t.tissu).toUpperCase(), couleur:t.couleur||''})); } j.finPrevue = x.dateObjectif || ''; j.commercialId = x.commercialId || '';
   j.zones = [{zone:'Autre', largeur:'', hauteur:'', couleurs:'', points:'', tech:x.persoTech}];
   j.maquettes = (x.images||[]).slice(0, PS_MAX_IMGS); j.maquette = j.maquettes[0] || '';
   j.notes = 'PROTOTYPE Créa '+x.ref+(x.refProduit?' ('+x.refProduit+')':'')+(tour>1?' — version '+tour:'')+(x.persoDetail?' · '+x.persoDetail:'');
@@ -9052,7 +9094,7 @@ function cmdSendPerso(c){
   j.techniques = techs; j.technique = techs[0];
   j.cmdId = c.id; j.cmdRef = c.reference; j.client = c.client || ''; j.article = c.article || ''; j.quantite = c.quantite || '';
   j.couleurSupport = (Array.isArray(c.lignes) ? c.lignes.map(l=>l.couleur).filter(Boolean).join(', ') : '') || c.couleur || '';
-  j.dateLivraison = c.dateLivraisonPrevue || ''; j.commercialId = c.commercialId || (view.role==='commercial' ? view.personId : '');
+  j.dateLivraison = c.dateLivraisonPrevue || ''; j.commercialId = c.commercialId || (view.role==='commercial' ? view.personId : ''); j.tissu = c.tissu || ''; j.tissusSup = JSON.parse(JSON.stringify((c.tissusSup||[]).filter(t=>t.tissu)));
   j.zones = techs.map(k=>({zone:'Poitrine cœur', largeur:'', hauteur:'', couleurs:'', points:'', tech:k}));
   j.maquettes = (pz.images||[]).slice(0, PS_MAX_IMGS); j.maquette = j.maquettes[0] || '';
   j.notes = pz.detail || ''; j.urgent = !!c.urgent; j.creePar = view.personId || ''; j.auto = 'cmd'; j.type = 'commande';
@@ -9257,7 +9299,7 @@ function esSendPerso(e){
   const j = psBlankJob(techs[0]);
   j.techniques = techs; j.technique = techs[0]; j.type = 'echantillon';
   j.esId = e.id; j.esRef = e.ref; j.client = e.client || ('Échantillon '+e.ref); j.article = e.article || ''; j.quantite = esQte(e) || 1;
-  j.couleurSupport = [e.tissu, e.couleur].filter(Boolean).join(' '); j.finPrevue = e.dateSouhaitee || ''; j.commercialId = e.commercialId || ''; j.urgent = !!e.urgent;
+  j.tissu = e.tissu || ''; j.couleurSupport = e.couleur || ''; j.tissusSup = JSON.parse(JSON.stringify((e.tissusSup||[]).filter(t=>t.tissu))); j.finPrevue = e.dateSouhaitee || ''; j.commercialId = e.commercialId || ''; j.urgent = !!e.urgent;
   j.zones = techs.map(k=>({zone:'Poitrine cœur', largeur:'', hauteur:'', couleurs:'', points:'', tech:k}));
   const ph = (e.persoPhotos||[]).concat(esPhotos(e)).concat(p ? catPhotos(p) : []);
   j.maquettes = ph.slice(0, PS_MAX_IMGS); j.maquette = j.maquettes[0] || '';
@@ -9408,7 +9450,7 @@ function renderEsModal(){
     tw.appendChild(g); m.appendChild(tw);
   }
   frow([sel('Pour','pour', ES_POUR), fld('Client / destinataire','client',{ph:'facultatif'})]);
-  frow([sel('Commercial','commercialId', [['','—']].concat((DATA.people||[]).filter(x=>x.role==='commercial' && (x.active!==false || x.id===data.commercialId)).map(x=>[x.id, x.name]))), fld('Souhaité pour le','dateSouhaitee',{type:'date'})]);
+  frow([sel('Commercial','commercialId', [['','—']].concat((DATA.people||[]).filter(x=>x.role==='commercial' && (x.active!==false || x.id===data.commercialId)).map(x=>[x.id, x.name]))), dateLockWrap(fld('Souhaité pour le','dateSouhaitee',{type:'date'}), mode==='edit' && ((ESL().find(x=>x.id===data.id)||{}).dateSouhaitee))]);
   frow([sel('Statut','statut', ES_STATUTS.map(s=>[s[0], s[1]]))]);
   { const u = el('<label style="display:flex;align-items:center;gap:6px;font-size:13px;margin:0 0 8px;"></label>'); const cb = document.createElement('input'); cb.type='checkbox'; cb.checked=!!data.urgent; cb.style.width='auto'; cb.onchange=()=>{ data.urgent = cb.checked; }; u.appendChild(cb); u.appendChild(document.createTextNode('Urgent')); m.appendChild(u); }
   frow([fld('Notes (tissu, logo, finition…)','notes',{area:true})]);
@@ -9674,7 +9716,7 @@ function renderCrModal(){
   frow([select('Catégorie','categorie', CR_CATS.map(v=>[v,v])), select('Cible','cible', CR_CIBLES.map(v=>[v,v]))]);
   frow([field('Client (si création sur demande)','client',{ph:'facultatif'}), select('Commercial qui valide le prototype','commercialId', [['','Tous les commerciaux']].concat((DATA.people||[]).filter(p=>p.role==='commercial' && (p.active!==false || p.id===data.commercialId)).map(p=>[p.id, p.name])))]);
   frow([field('Saison','saison',{ph:'ex : Printemps-Été'}), select('Responsable (accès Créa)','responsable', [['','—']].concat((DATA.people||[]).filter(p=>crHasAccess(p) || p.id===data.responsable).map(p=>[p.id, p.name+' ('+(ROLE_LABEL[p.role]||p.role)+')'])))]);
-  frow([field('Date objectif (lancement)','dateObjectif',{type:'date'}), select('Étape','etape', CR_STEPS.slice(0,7).map((s,i)=>[i,(i+1)+'. '+s]))]);
+  frow([dateLockWrap(field('Date objectif (lancement)','dateObjectif',{type:'date'}), mode==='edit' && ((c.produits.find(x=>x.id===data.id)||{}).dateObjectif)), select('Étape','etape', CR_STEPS.slice(0,7).map((s,i)=>[i,(i+1)+'. '+s]))]);
   frow([field('Description / idée','description',{area:true, ph:'Style, coupe, détails, inspiration…'})]);
 
   sec('2. Images (croquis, inspiration, prototype) — 4 maximum');
