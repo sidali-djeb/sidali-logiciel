@@ -567,6 +567,14 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .cr-dot{width:24px;height:24px;border-radius:50%;border:2px solid #001D51;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex:0 0 auto}
 .cr-lbl{flex:1}.cr-date{font-size:11px;opacity:.8}
 .cc-box{margin:4px 0 6px}
+.ps-noprix{display:inline-block;background:#FFE9B8;border:1.5px solid #B8860B;color:#7a5400;border-radius:8px;padding:1px 6px;font-size:11px;font-weight:800}
+.ps-qf{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:11px;font-weight:700;margin-top:4px}
+.ps-qf input{width:64px;padding:3px 5px;border:2px solid #001D51;border-radius:8px;font-weight:800}
+.ps-qbar{flex-basis:100%;height:6px;border:1.5px solid #001D51;border-radius:6px;overflow:hidden;background:#fff}
+.ps-qbar i{display:block;height:100%}
+.cr-pv{margin-top:8px}
+.cr-pv label{display:block;font-weight:800;font-size:12px;margin-bottom:3px}
+.cr-pv input{width:180px;padding:7px 9px;border:2px solid #001D51;border-radius:10px;font-weight:800;background:#FFF6E6}
 .es-cat-title{font-weight:800;font-size:15px;margin:18px 0 8px;border-top:2px dashed #001D51;padding-top:12px}
 .es-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
 .tsup-box{border:2px solid #001D51;border-radius:12px;padding:8px 10px;margin:0 0 12px;background:#FFF6E6}
@@ -1783,7 +1791,7 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 91 · photos des échantillons';
+const APP_VERSION = 'Version 92 · quantité faite et prix de vente';
 const ROLE_LABEL = {admin:"Admin",commercial:"Commercial",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock",crea:"Créa",superviseur:"Superviseur",tricotage:"Tricotage",personnalisation:"Personnalisation",acheteur:"Acheteur / Démarcheur"};
 const ROLE_OPTIONS = ["admin","commercial","decoupe","confection","emballage","stock","crea","superviseur","tricotage","personnalisation","acheteur"];
 
@@ -8076,6 +8084,7 @@ const PS_DEST = {commercial:'au commercial', emballage:'à l\'emballage'};
 function psStepLabel(j, i){ const st = psSteps(j); if(i===st.length-1 && j.destination) return 'Envoyée '+PS_DEST[j.destination]; return st[i]; }
 function psSetEtape(j, i){
   const last = psSteps(j).length-1;
+  { const f = psQteFaite(j), q = trNum(j.quantite); if(i>=last-1 && f!==null && q && f<q && !confirm('Seulement '+f+' / '+q+' pièces faites pour '+j.ref+'. La marquer quand même comme terminée ?')) { render(); return; } }
   if(i>=last){ view.psSend = j.id; render(); return; }       // l'envoi demande de choisir commercial ou emballage
   j.etape = i; j.etapesDates = j.etapesDates || {}; j.etapesDates[i] = psNow();
   j.etapesPar = j.etapesPar || {}; j.etapesPar[i] = view.personId;
@@ -8225,6 +8234,8 @@ function psRateBlock(wrap){
   wrap.appendChild(body);
 }
 function psRetard(j){ if(psDone(j)) return false; const d = j.finPrevue || j.dateLivraison; return !!(d && d < todayISO()); }
+function psQteFaite(j){ return (j && j.qteFaite!==undefined && j.qteFaite!=='' && j.qteFaite!==null) ? trNum(j.qteFaite) : null; }
+function psQteTxt(j){ const f = psQteFaite(j); if(f===null) return ''; const q = trNum(j.quantite); return f+' / '+(q||'?')+' faites'+(q && f<q ? ' · reste '+(q-f) : (q && f>=q ? ' ✓' : '')); }
 function psTotal(j){ return trNum(j.quantite)*trNum(j.prixUnitaire) + trNum(j.fraisFixes); }
 function psJob(id){ return PS().jobs.find(j=>j.id===id); }
 function psUrl(j){ return siteBase()+'/?perso='+encodeURIComponent(j.id); }
@@ -8261,6 +8272,7 @@ function psTrackCard(j){
   card.appendChild(el('<div class="track-msg'+(fin?' ok':'')+'">'+(e.i>=e.last?'✓ Personnalisation terminée et envoyée.':(fin?'✓ Personnalisation terminée.':'Étape en cours : <b>'+esc(e.label)+'</b>'))+'</div>'));
   const info = el('<div class="track-info"></div>');
   info.appendChild(el('<div><span>Commandée le</span><b>'+(j.date?fmtDate(j.date):'—')+'</b></div>'));
+  if(psQteFaite(j)!==null) info.appendChild(el('<div><span>Pièces faites</span><b>'+esc(psQteFaite(j))+' / '+esc(j.quantite||'?')+'</b></div>'));
   if(j.finPrevue) info.appendChild(el('<div><span>Fin prévue</span><b>'+fmtDate(j.finPrevue)+'</b></div>'));
   if(j.dateLivraison) info.appendChild(el('<div><span>Livraison prévue</span><b>'+fmtDate(j.dateLivraison)+'</b></div>'));
   if(j.cmdRef) info.appendChild(el('<div><span>Commande liée</span><b>'+esc(j.cmdRef)+'</b></div>'));
@@ -8417,6 +8429,11 @@ function psPanelJobs(panel, tech){
     sel.onchange = ()=>psSetEtape(j, Number(sel.value));
     const next = e.i<e.last-1 ? trBtn('Étape suivante', ()=>psSetEtape(j, e.i+1), true) : (e.i===e.last-1 ? trBtn('Envoyer…', ()=>{ view.psSend = j.id; render(); }, true) : null);
     const selBox = el('<div></div>'); selBox.appendChild(sel);
+    { const qf = el('<div class="ps-qf"><span>Faites :</span></div>'); const qi = document.createElement('input'); qi.type='number'; qi.min='0'; qi.inputMode='numeric'; qi.placeholder='0'; qi.value = psQteFaite(j)===null ? '' : psQteFaite(j);
+      qi.onchange = ()=>{ const v = qi.value===''?'':Math.max(0, parseInt(qi.value,10)||0); if(v!=='' && trNum(j.quantite) && v>trNum(j.quantite) && !confirm('Tu as mis '+v+' pièces faites alors que la commande est de '+j.quantite+'. Continuer ?')){ qi.value = psQteFaite(j)===null?'':psQteFaite(j); return; } j.qteFaite = v; j.qteFaiteLe = psNow(); j.qteFaitePar = view.personId; saveState(j.ref+' : '+(v===''?'quantité faite effacée':v+' / '+(j.quantite||'?')+' pièces faites')); };
+      qf.appendChild(qi); qf.appendChild(el('<span>/ '+esc(j.quantite||'?')+'</span>'));
+      const f = psQteFaite(j), q = trNum(j.quantite); if(f!==null && q){ const pc = Math.min(100, Math.round(100*f/q)); qf.appendChild(el('<div class="ps-qbar"><i style="width:'+pc+'%;background:'+(f>=q?'#37D6A5':'#FFC933')+'"></i></div>')); }
+      selBox.appendChild(qf); }
     if(j.termineLe) selBox.appendChild(el('<div style="font-size:10px;margin-top:3px;">Terminée le '+fmtDT(j.termineLe)+'</div>'));
     if(j.envoiLe) selBox.appendChild(el('<div style="font-size:10px;">Envoyée '+PS_DEST[j.destination]+' le '+fmtDT(j.envoiLe)+(j.recuLe?' · <b>reçue</b> le '+fmtDT(j.recuLe):' · <b style="color:#E0392D">pas encore reçue</b>')+'</div>'));
     const total = psTotal(j), rest = total - trNum(j.paye);
@@ -8425,7 +8442,7 @@ function psPanelJobs(panel, tech){
       esc(j.article||'—')+(j.couleurSupport?'<br><span style="font-size:11px">'+esc(j.couleurSupport)+'</span>':''), esc(j.quantite||'—'), psZonesText(j),
       (()=>{ const dl = psDelai(j); if(!dl) return '—'; return fmtDate(j.finPrevue)+'<br><span style="font-size:11px;font-weight:700;color:'+(dl.late?'#E0392D':(dl.done?'#1E7A34':'#001D51'))+'">'+dl.txt+'</span>'; })(),
       j.dateLivraison ? '<span style="'+(!psDone(j) && j.dateLivraison<todayISO()?'color:#E0392D;font-weight:800':'')+'">'+fmtDate(j.dateLivraison)+'</span>' : '—',
-      selBox, !psMoney() ? '—' : '<b>'+fmtDA(total)+'</b>'+(rest>0?'<br><span style="font-size:11px;color:#E0392D">reste '+fmtDA(rest)+'</span>':'<br><span style="font-size:11px;color:#1E7A34">payé</span>'),
+      selBox, !psMoney() ? '—' : !(total>0) ? '<span class="ps-noprix">Prix à définir</span>' : '<b>'+fmtDA(total)+'</b>'+(rest>0?'<br><span style="font-size:11px;color:#E0392D">reste '+fmtDA(rest)+'</span>':'<br><span style="font-size:11px;color:#1E7A34">payé</span>'),
       trActions([next, trBtn('Afficher', ()=>{ view.psView = j.id; render(); }), trBtn('Modifier', ()=>{ view.psModal = {type:'job', mode:'edit', data:JSON.parse(JSON.stringify(j))}; render(); })])];
   })));
 }
@@ -8470,6 +8487,7 @@ function psPanelBoard(panel){
       card.innerHTML = '<div style="display:flex;justify-content:space-between;gap:4px;"><b>'+esc(j.ref)+psEchTag(j,true)+'</b><span class="pill" style="background:'+psTechColor(j)+';color:#001D51;font-size:10px;padding:1px 6px;">'+psTechLabel(j)+'</span></div>'
         +'<div style="font-size:12px;">'+esc(j.client||'')+' · '+esc(j.quantite||'')+' pcs</div>'
         +(psCommercialName(j)?'<div>'+psComTag(j,true)+'</div>':'')
+        +(psQteFaite(j)!==null?'<div style="font-size:11px;font-weight:800;color:'+(psQteFaite(j)>=trNum(j.quantite)?'#1E7A34':'#B8860B')+'">'+esc(psQteTxt(j))+'</div>':'')
         +'<div style="font-size:11px;opacity:.85;">'+esc(psStepLabel(j, psEtape(j).i))+'</div>'
         +(dl?'<div style="font-size:11px;font-weight:700;color:'+(dl.late?'#E0392D':(dl.done?'#1E7A34':'#001D51'))+'">'+dl.txt+'</div>':(j.dateLivraison?'<div style="font-size:11px;">livraison '+fmtDate(j.dateLivraison)+'</div>':''))
         +(j.urgent?'<div style="font-size:10px;font-weight:800;color:#E0392D;">URGENT</div>':'');
@@ -8639,13 +8657,14 @@ function renderPsView(){
     const info = el('<div style="flex:1;min-width:220px;font-size:14px;line-height:1.7;"></div>');
     info.innerHTML = '<b>Client :</b> '+esc(j.client||'—')+(j.cmdRef?' · commande confection <b>'+esc(j.cmdRef)+'</b>':'')+(j.crRef?' · <b style="background:#D9C8FF;border:2px solid #001D51;border-radius:999px;padding:0 8px;">Prototype Créa '+esc(j.crRef)+'</b>':'')
       +'<br><b>Commercial :</b> '+(psCommercialName(j)?'<b style="background:#FFC933;border:2px solid #001D51;border-radius:999px;padding:0 8px;">'+esc(psCommercialName(j))+'</b>':'aucun (client direct)')
-      +'<br><b>Article :</b> '+esc(j.article||'—')+(j.couleurSupport?' · '+esc(j.couleurSupport):'')+' · <b>'+esc(j.quantite||'0')+'</b> pièces'
+      +'<br><b>Article :</b> '+esc(j.article||'—')+(j.couleurSupport?' · '+esc(j.couleurSupport):'')+' · <b>'+esc(j.quantite||'0')+'</b> pièces'+(psQteFaite(j)!==null?' · <b style="color:'+(psQteFaite(j)>=trNum(j.quantite)?'#1E7A34':'#B8860B')+'">'+esc(psQteTxt(j))+'</b>':'')
       +'<br><b>Emplacements :</b><br>'+psZonesText(j)
       +'<br><b>Commandée le :</b> '+fmtDate(j.date)+(j.dateLivraison?' · <b>Livraison :</b> <span style="'+(psRetard(j)?'color:#E0392D;font-weight:800':'')+'">'+fmtDate(j.dateLivraison)+'</span>':'')
       +(j.finPrevue?(()=>{ const dl = psDelai(j); return '<br><b>Fin prévue le :</b> '+fmtDate(j.finPrevue)+' · <b style="color:'+(dl.late?'#E0392D':(dl.done?'#1E7A34':'#001D51'))+'">'+dl.txt+'</b>'; })():'')
       +(j.termineLe?'<br><b>Terminée le :</b> '+fmtDT(j.termineLe):'')
       +(j.envoiLe?'<br><b>Envoyée '+PS_DEST[j.destination]+' le :</b> '+fmtDT(j.envoiLe)+(j.recuLe?' · <b>reçue le</b> '+fmtDT(j.recuLe):' · <span style="color:#E0392D;font-weight:700;">pas encore reçue</span>'):'')
-      +(psMoney()?'<br><b>Prix :</b> '+fmtDA(j.prixUnitaire)+' / pièce'+(trNum(j.fraisFixes)?' + '+fmtDA(j.fraisFixes)+' de frais':'')+' = <b>'+fmtDA(total)+'</b> · payé '+fmtDA(j.paye)+' · <b style="color:'+(total-trNum(j.paye)>0?'#E0392D':'#1E7A34')+'">reste '+fmtDA(total-trNum(j.paye))+'</b>':'')
+      +(psMoney() && !(total>0)?'<br><b>Prix :</b> <span class="ps-noprix">à définir</span> (Modifier → Prix par pièce, ou « Calculer le prix avec les tarifs »)':'')
+      +(psMoney() && total>0?'<br><b>Prix :</b> '+fmtDA(j.prixUnitaire)+' / pièce'+(trNum(j.fraisFixes)?' + '+fmtDA(j.fraisFixes)+' de frais':'')+' = <b>'+fmtDA(total)+'</b> · payé '+fmtDA(j.paye)+' · <b style="color:'+(total-trNum(j.paye)>0?'#E0392D':'#1E7A34')+'">reste '+fmtDA(total-trNum(j.paye))+'</b>':'')
       +(j.satisfaction?'<br><b>Client :</b> <b style="color:'+(j.satisfaction==='oui'?'#1E7A34':'#E0392D')+'">'+(j.satisfaction==='oui'?'satisfait':'pas satisfait')+'</b>'+(j.satisfactionNote?' — '+esc(j.satisfactionNote):'')+' <span style="font-size:12px">('+fmtDT(j.satisfactionLe)+')</span>':'')
       +(j.notes?'<br><b>Notes :</b> '+esc(j.notes):'');
     grid.appendChild(info);
@@ -8900,7 +8919,8 @@ function crMigrateSteps(){
   });
   return n;
 }
-function crSetEtape(x, i){ x.etape = i; x.etapesDates = x.etapesDates || {}; x.etapesDates[i] = psNow(); x.etapesPar = x.etapesPar || {}; x.etapesPar[i] = view.personId; if(i===3){ crSendProto(x); crSendPersoProto(x); } if(i>=5 && crAutoCatalogue(x)) showToast('✓ Ajouté au catalogue produits'); saveState(x.ref+' : '+CR_STEPS[i]+(i===3?' · commercial prévenu':'')); }
+function crSetEtape(x, i){ if(i===5 && !(trNum(x.prixVente)>0)){ const r = prompt('Prix de vente (DA / pièce) avant de valider '+(x.nom||'')+' :', ''); if(r===null) return; if(!(trNum(r)>0)){ alert('Prix de vente invalide.'); return; } x.prixVente = trNum(r); x.prixVenteLe = psNow(); x.prixVentePar = view.personId; }
+  x.etape = i; x.etapesDates = x.etapesDates || {}; x.etapesDates[i] = psNow(); x.etapesPar = x.etapesPar || {}; x.etapesPar[i] = view.personId; if(i===3){ crSendProto(x); crSendPersoProto(x); } if(i>=5 && crAutoCatalogue(x)) showToast('✓ Ajouté au catalogue produits'); saveState(x.ref+' : '+CR_STEPS[i]+(i===3?' · commercial prévenu':'')); }
 // ---- validation du prototype par le commercial ----
 // ---- envoi automatique en Personnalisation (prototype Créa / commande Confection) ----
 function psStaffIds(techs){
@@ -8991,9 +9011,14 @@ function crProtoDecisionBox(x){
   const box = el('<div class="cr-dec"></div>');
   box.appendChild(el('<div style="font-weight:800;margin-bottom:6px;">Ta décision sur le prototype'+(x.proto&&x.proto.tour>1?' (version '+x.proto.tour+')':'')+'</div>'));
   const ta = document.createElement('textarea'); ta.rows = 3; ta.placeholder = 'Retouches à faire (ex : allonger les manches de 2 cm, col plus serré, changer la couleur du logo…)'; box.appendChild(ta);
+  const pw = el('<div class="cr-pv"><label>Prix de vente (DA / pièce) — obligatoire pour valider</label></div>');
+  const pv = document.createElement('input'); pv.type='number'; pv.min='0'; pv.step='any'; pv.inputMode='decimal'; pv.placeholder='ex : 2500'; pv.value = trNum(x.prixVente) ? x.prixVente : '';
+  pw.appendChild(pv);
+  { const k = crCout(x); if(k.total>0 && crMoney()) pw.appendChild(el('<div style="font-size:12px;margin-top:3px;">Coût de revient : '+fmtDA(k.total)+' / pièce</div>')); }
+  box.appendChild(pw);
   const row = el('<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"></div>');
   const ok = el('<button class="btn primary" style="background:#37D6A5;">✓ Valider — aucune retouche</button>');
-  ok.onclick = ()=>{ if(ta.value.trim() && !confirm('Tu as écrit des retouches. Valider quand même sans retouche ?')) return; crProtoDecision(x, true, ''); };
+  ok.onclick = ()=>{ if(!(trNum(pv.value)>0)){ alert('Indique le prix de vente avant de valider.'); pv.focus(); return; } if(ta.value.trim() && !confirm('Tu as écrit des retouches. Valider quand même sans retouche ?')) return; x.prixVente = trNum(pv.value); x.prixVenteLe = psNow(); x.prixVentePar = view.personId; crProtoDecision(x, true, ''); };
   const ko = el('<button class="btn" style="background:#FFE1DE;">✎ Envoyer les retouches</button>');
   ko.onclick = ()=>{ const t = ta.value.trim(); if(!t){ alert('Écris d’abord les retouches à faire.'); ta.focus(); return; } crProtoDecision(x, false, t); };
   row.appendChild(ok); row.appendChild(ko); box.appendChild(row);
@@ -9370,7 +9395,7 @@ function crToCatalogue(x, opts){
   opts = opts || {};
   DATA.catalogue = DATA.catalogue || [];
   const t0 = (x.tissus||[]).find(t=>t.tissu) || {};
-  const entry = {id:'prod_'+Date.now(), article:String(x.nom||'').trim().toUpperCase(), tissu:String(t0.tissu||'').trim().toUpperCase(), tailles:(x.tailles||[]).slice(), photo:(x.images||[])[0]||'', photos:(x.images||[]).slice(0, CAT_MAX_PHOTOS), refPatron:'', consoMoyenne:t0.conso||'', consoUnite:t0.unite||'kg', creeLe:new Date().toISOString(), creaRef:x.ref, patron:x.refPatron||''};
+  const entry = {id:'prod_'+Date.now(), article:String(x.nom||'').trim().toUpperCase(), tissu:String(t0.tissu||'').trim().toUpperCase(), tailles:(x.tailles||[]).slice(), photo:(x.images||[])[0]||'', photos:(x.images||[]).slice(0, CAT_MAX_PHOTOS), prixVente: trNum(x.prixVente)||'', refPatron:'', consoMoyenne:t0.conso||'', consoUnite:t0.unite||'kg', creeLe:new Date().toISOString(), creaRef:x.ref, patron:x.refPatron||''};
   { const ex = x.catalogueId ? (DATA.catalogue||[]).find(p=>p.id===x.catalogueId) : null;
     const libre = r=>r && !(DATA.catalogue||[]).some(p=>p.id!==x.catalogueId && catNormRef(p.refPatron)===catNormRef(r));
     entry.refPatron = (ex && ex.refPatron) ? ex.refPatron : (libre(x.refProduit) ? x.refProduit : (x.refProduit='', nextCatRef()));
@@ -9428,6 +9453,7 @@ function renderCrView(){
     const k = crCout(x);
     const info = el('<div style="font-size:14px;line-height:1.7;"></div>');
     info.innerHTML = '<b>Collection :</b> '+esc(x.collection||'—')+(x.saison?' · '+esc(x.saison):'')+' · <b>Catégorie :</b> '+esc(x.categorie||'—')+' · '+esc(x.cible||'')
+      +(trNum(x.prixVente)>0 && !crMoney()?'<br><b>Prix de vente :</b> '+fmtDA(x.prixVente)+' / pièce':'')
       +'<br><b>Lancée par :</b> '+esc(crPersonName(x.creePar)||'—')+(x.creeLe?' le '+fmtDT(x.creeLe):'')+' · <b>Responsable :</b> '+esc(crPersonName(x.responsable)||'—')+(x.dateObjectif?' · <b>Objectif :</b> <span style="'+(e.i<e.last && x.dateObjectif<todayISO()?'color:#E0392D;font-weight:800':'')+'">'+fmtDate(x.dateObjectif)+'</span>':'')
       +(x.description?'<br><b>Description :</b> '+esc(x.description):'')
       +'<br><b>Matières :</b> '+((x.tissus||[]).filter(t=>t.tissu).map(t=>esc(t.tissu)+(t.couleur?' '+esc(t.couleur):'')+(t.conso?' · '+esc(t.conso)+' '+esc(t.unite||'')+' / pièce':'')).join(' — ')||'—')
@@ -9597,6 +9623,7 @@ function renderCrModal(){
     const old = c.produits.find(x=>x.id===data.id);
     if(old && Number(old.etape)!==data.etape){ data.etapesDates = data.etapesDates || {}; data.etapesDates[data.etape] = psNow(); }
     if(data.etape===3 && (!old || Number(old.etape)!==3)){ crSendProto(data); crSendPersoProto(data); }
+    if(data.etape>=5 && (!old || Number(old.etape)<5) && !(trNum(data.prixVente)>0)){ alert('Indique le prix de vente (partie Coûts) avant de passer le produit à « Validé ».'); return; }
     if(data.etape>=5) crAutoCatalogue(data);
     const i = c.produits.findIndex(x=>x.id===data.id);
     if(i>=0) c.produits[i] = data; else c.produits.push(data);
