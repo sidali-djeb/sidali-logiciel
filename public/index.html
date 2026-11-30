@@ -630,6 +630,13 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 @keyframes updPulse{50%{transform:scale(1.06)}}
 .upd-mini{margin-left:8px;background:#fff;border:2px solid #001D51;border-radius:99px;padding:2px 10px;font:800 11px Arial,sans-serif;color:#001D51;cursor:pointer}
 .sm-panel table.main td:last-child>div{flex-wrap:nowrap!important}.sm-panel table.main td{white-space:nowrap}.sm-panel .table-wrap{overflow-x:auto}
+.save-fail{position:fixed;left:0;right:0;bottom:12px;margin:0 auto;width:fit-content;max-width:calc(100% - 24px);box-sizing:border-box;z-index:210;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;background:#E0392D;color:#fff;border:3px solid #001D51;border-radius:14px;box-shadow:5px 5px 0 #001D51;padding:10px 14px;font:700 14px Arial,sans-serif}
+.save-fail button{background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:10px;padding:6px 12px;font:900 14px Arial,sans-serif;cursor:pointer}
+.save-pending{position:fixed;left:12px;bottom:12px;z-index:205;background:#001D51;color:#FFC933;border-radius:99px;padding:7px 14px;font:800 12px Arial,sans-serif;box-shadow:3px 3px 0 #FFC933}
+.cat-vis{border:2px solid #001D51;border-radius:99px;padding:3px 10px;font:800 11px Arial,sans-serif;cursor:pointer;background:#E6E6E6;color:#555;white-space:nowrap}
+.cat-vis.on{background:#37D6A5;color:#001D51}
+.cat-vis:disabled{cursor:default;opacity:.8}
+.cat-vis-sum{font-size:12px;font-weight:600;color:#4B5B87;margin:0 0 8px}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -1946,8 +1953,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 104 · import clients amélioré';
-const APP_BUILD = 104;
+const APP_VERSION = 'Version 105 · photos à part, Excel avec photos';
+const APP_BUILD = 105;
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -4150,6 +4157,11 @@ function backupPayload(){ return {app:'suivi-production-dj', version:18, exporte
 function exportJSON(){ downloadFile('sauvegarde_djebs_'+todayISO()+'.json', JSON.stringify(backupPayload()), 'application/json'); }
 function csvCell(v){ if(typeof v==='number' && !Number.isInteger(v)) v = String(v).replace('.',','); return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }
 function csvFile(name, header, rows){
+  try{ showToast('⬇ Préparation du fichier Excel…'); }catch(e){}
+  xlsxFile(String(name).replace(/\.csv$/i, '.xlsx'), header, rows).catch(e=>{ console.log('Excel indisponible : export CSV', e && e.message); csvFileRaw(name, header, rows); });
+}
+function csvFileRaw(name, header, rows){
+  rows = rows.map(r=>r.map(v=>(typeof v==='string' && (v.slice(0,11)==='data:image/' || v.slice(0,6)==='dbimg:')) ? '(photo)' : v));
   const lines = [header].concat(rows).map(r=>r.map(csvCell).join(';'));
   downloadFile(name, '﻿'+lines.join('\r\n'), 'text/csv;charset=utf-8');
 }
@@ -4252,11 +4264,11 @@ function mergeData(inc){
 function ioBar(exports, imports){
   const bar = el('<div class="io-bar"><span class="io-lbl">Import / Export :</span></div>');
   (exports||[]).forEach(x=>{
-    const b = el('<button class="btn small"></button>'); b.textContent = '⬇ ' + x.label; b.onclick = x.fn; bar.appendChild(b);
+    const b = el('<button class="btn small"></button>'); b.textContent = '⬇ ' + String(x.label).replace('(Excel / CSV)','(Excel)').replace('(CSV)','(Excel)'); b.onclick = x.fn; bar.appendChild(b);
   });
   (imports||[]).forEach(x=>{
-    const l = el('<label class="btn small" style="display:inline-block;cursor:pointer;"></label>'); l.textContent = '⬆ ' + x.label;
-    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = x.accept || '.csv,text/csv'; inp.style.display = 'none';
+    const l = el('<label class="btn small" style="display:inline-block;cursor:pointer;"></label>'); l.textContent = '⬆ ' + String(x.label).replace('Importer (CSV)','Importer (Excel / CSV)');
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = x.accept || '.xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; inp.style.display = 'none';
     inp.onchange = ()=>{ const f = inp.files[0]; inp.value = ''; if(f) x.onFile(f); };
     l.appendChild(inp); bar.appendChild(l);
   });
@@ -4264,7 +4276,9 @@ function ioBar(exports, imports){
 }
 // lit un CSV et renvoie {keys, rows, col(names...) , get(row,names...)}
 async function readCSVFile(file){
-  const rows = parseCSV(await readFileText(file));
+  const isX = /\.xlsx$/i.test(file.name||'') || /spreadsheetml/.test(file.type||'');
+  if(isX) try{ showToast('⬆ Lecture du fichier Excel…'); }catch(e){}
+  const rows = isX ? await xlsxRows(file) : parseCSV(await readFileText(file));
   if(rows.length < 2) throw new Error('vide');
   const keys = rows[0].map(normKey);
   const idx = names => { for(const n of names){ const i = keys.indexOf(n); if(i>=0) return i; } return -1; };
@@ -4276,6 +4290,293 @@ function openImport(name, headline, preview, applyLabel, apply){
 }
 function importFail(msg){ alert(msg || 'Impossible de lire ce fichier. Utilise un fichier CSV exporté depuis cette même case comme modèle.'); }
 function num(v){ const n = parseFloat(String(v||'').replace(/\s/g,'').replace(',','.')); return isNaN(n) ? null : n; }
+// =====================================================================
+// ---- EXCEL (.xlsx) AVEC PHOTOS : export et import dans toutes les cases ----
+// =====================================================================
+function xlsIsImg(v){ return typeof v==='string' && /^data:image\/(png|jpe?g|gif|webp);base64,/.test(v.slice(0,40)); }
+function downloadBlob(name, blob){ const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 4000); }
+async function xlsToJpeg(url){ if(!/^data:image\/webp/.test(url)) return url; return await new Promise(r=>{ const im = new Image(); im.onload = ()=>{ try{ r(canvasToJpeg(im, 1200, 0.85)); }catch(e){ r(''); } }; im.onerror = ()=>r(''); im.src = url; }); }
+function xlsB64(buf){ const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf); let s = ''; for(let i=0;i<u.length;i+=0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i+0x8000)); return btoa(s); }
+async function xlsShrink(url){ return await new Promise(r=>{ const im = new Image(); im.onload = ()=>{ try{ r((im.width>900 || im.height>900 || url.length>250000) ? canvasToJpeg(im, 900, 0.82) : url); }catch(e){ r(url); } }; im.onerror = ()=>r(''); im.src = url; }); }
+// ---- Fichier Excel (.xlsx) fait maison : aucune bibliothèque externe (marche même hors connexion) ----
+const XZ_CRC = (()=>{ const t = new Uint32Array(256); for(let n=0;n<256;n++){ let c = n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n] = c>>>0; } return t; })();
+function xzCrc(u){ let c = 0xFFFFFFFF; for(let i=0;i<u.length;i++) c = XZ_CRC[(c^u[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function xzEnc(s){ return new TextEncoder().encode(s); }
+function xzZip(files){ // files: [{name, data:Uint8Array}] — méthode « stockée » (sans compression)
+  const parts = [], cen = []; let off = 0;
+  const w16 = (a,v)=>{ a.push(v&255, (v>>>8)&255); }, w32 = (a,v)=>{ a.push(v&255, (v>>>8)&255, (v>>>16)&255, (v>>>24)&255); };
+  files.forEach(f=>{
+    const nm = xzEnc(f.name), crc = xzCrc(f.data), sz = f.data.length;
+    const h = []; w32(h,0x04034b50); w16(h,20); w16(h,0x0800); w16(h,0); w16(h,0); w16(h,0x21); w32(h,crc); w32(h,sz); w32(h,sz); w16(h,nm.length); w16(h,0);
+    parts.push(new Uint8Array(h), nm, f.data);
+    const c = []; w32(c,0x02014b50); w16(c,20); w16(c,20); w16(c,0x0800); w16(c,0); w16(c,0); w16(c,0x21); w32(c,crc); w32(c,sz); w32(c,sz); w16(c,nm.length); w16(c,0); w16(c,0); w16(c,0); w16(c,0); w32(c,0); w32(c,off);
+    cen.push(new Uint8Array(c), nm);
+    off += h.length + nm.length + sz;
+  });
+  const cs = cen.reduce((a,u)=>a+u.length,0);
+  const e = []; w32(e,0x06054b50); w16(e,0); w16(e,0); w16(e,files.length); w16(e,files.length); w32(e,cs); w32(e,off); w16(e,0);
+  return new Blob(parts.concat(cen, [new Uint8Array(e)]), {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+async function xzUnzip(buf){ // -> Map(nom -> Uint8Array)
+  const u = new Uint8Array(buf), dv = new DataView(u.buffer, u.byteOffset, u.byteLength), out = new Map();
+  let eo = -1; for(let i=u.length-22;i>=Math.max(0,u.length-70000);i--){ if(dv.getUint32(i,true)===0x06054b50){ eo = i; break; } }
+  if(eo<0) throw new Error('zip');
+  const n = dv.getUint16(eo+10,true); let p = dv.getUint32(eo+16,true);
+  for(let k=0;k<n;k++){
+    if(dv.getUint32(p,true)!==0x02014b50) break;
+    const meth = dv.getUint16(p+10,true), csz = dv.getUint32(p+20,true), nl = dv.getUint16(p+28,true), xl = dv.getUint16(p+30,true), cl = dv.getUint16(p+32,true), lo = dv.getUint32(p+42,true);
+    const name = new TextDecoder().decode(u.subarray(p+46, p+46+nl));
+    const ds = lo + 30 + dv.getUint16(lo+26,true) + dv.getUint16(lo+28,true);
+    const raw = u.subarray(ds, ds+csz);
+    let data = raw;
+    if(meth===8){ const st = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')); data = new Uint8Array(await new Response(st).arrayBuffer()); }
+    else if(meth!==0) data = null;
+    if(data) out.set(name, data);
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+function xzEsc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''); }
+function xzCol(i){ let s = ''; i++; while(i>0){ const m = (i-1)%26; s = String.fromCharCode(65+m)+s; i = Math.floor((i-1)/26); } return s; }
+function xzB64ToU8(b){ const bin = atob(b); const u = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i); return u; }
+async function xzImgSize(url){ return await new Promise(r=>{ const im = new Image(); im.onload = ()=>r({w:im.naturalWidth||im.width, h:im.naturalHeight||im.height}); im.onerror = ()=>r({w:1, h:1}); im.src = url; }); }
+async function xlsxFile(name, header, rows){
+  const imgs = []; const sheetRows = [];
+  const all = [header].concat(rows);
+  const colW = header.map(h=>Math.max(9, String(h).length+2));
+  for(let ri=0; ri<all.length; ri++){
+    const r = all[ri]; let cells = '', has = false;
+    for(let ci=0; ci<r.length; ci++){
+      let v = r[ci]; const ref = xzCol(ci)+(ri+1); const st = ri===0 ? ' s="1"' : '';
+      if(typeof v==='string' && v.slice(0,6)==='dbimg:') v = '';
+      if(xlsIsImg(v)){
+        let url = await xlsToJpeg(v); const m = /^data:image\/(png|jpe?g|gif);base64,(.*)$/s.exec(url||'');
+        if(m){ const ext = m[1]==='jpg' ? 'jpeg' : m[1]; const sz = await xzImgSize(url); imgs.push({r:ri, c:ci, ext, data:xzB64ToU8(m[2]), w:sz.w, h:sz.h}); has = true; colW[ci] = Math.max(colW[ci]||0, 13); }
+        continue;
+      }
+      if(v==null || v==='') continue;
+      if(typeof v==='number' && isFinite(v)) cells += '<c r="'+ref+'"'+st+'><v>'+v+'</v></c>';
+      else { const t = String(v); cells += '<c r="'+ref+'"'+st+' t="inlineStr"><is><t xml:space="preserve">'+xzEsc(t)+'</t></is></c>'; if(ri<300) colW[ci] = Math.max(colW[ci]||9, Math.min(48, t.length+2)); }
+    }
+    sheetRows.push('<row r="'+(ri+1)+'"'+(has?' ht="62" customHeight="1"':'')+'>'+cells+'</row>');
+  }
+  const cols = '<cols>'+colW.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+(w||10)+'" customWidth="1"/>').join('')+'</cols>';
+  const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>'+cols+'<sheetData>'+sheetRows.join('')+'</sheetData>'+(imgs.length?'<drawing r:id="rId1"/>':'')+'</worksheet>';
+  const files = [];
+  const exts = Array.from(new Set(imgs.map(x=>x.ext)));
+  files.push({name:'[Content_Types].xml', data:xzEnc('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+exts.map(e=>'<Default Extension="'+e+'" ContentType="image/'+e+'"/>').join('')+'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+(imgs.length?'<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>':'')+'</Types>')});
+  files.push({name:'_rels/.rels', data:xzEnc('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')});
+  files.push({name:'xl/workbook.xml', data:xzEnc('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Données" sheetId="1" r:id="rId1"/></sheets></workbook>')});
+  files.push({name:'xl/_rels/workbook.xml.rels', data:xzEnc('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>')});
+  files.push({name:'xl/styles.xml', data:xzEnc('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FF001D51"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFC933"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>')});
+  files.push({name:'xl/worksheets/sheet1.xml', data:xzEnc(sheet)});
+  if(imgs.length){
+    files.push({name:'xl/worksheets/_rels/sheet1.xml.rels', data:xzEnc('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>')});
+    const EMU = 9525; let anchors = '', rels = '';
+    imgs.forEach((im,k)=>{
+      const box = 74; const sc = Math.min(box/im.w, box/im.h); const cx = Math.max(1, Math.round(im.w*sc))*EMU, cy = Math.max(1, Math.round(im.h*sc))*EMU;
+      anchors += '<xdr:oneCellAnchor><xdr:from><xdr:col>'+im.c+'</xdr:col><xdr:colOff>38100</xdr:colOff><xdr:row>'+im.r+'</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from><xdr:ext cx="'+cx+'" cy="'+cy+'"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'+(k+2)+'" name="Photo '+(k+1)+'"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId'+(k+1)+'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>';
+      rels += '<Relationship Id="rId'+(k+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image'+(k+1)+'.'+im.ext+'"/>';
+      files.push({name:'xl/media/image'+(k+1)+'.'+im.ext, data:im.data});
+    });
+    files.push({name:'xl/drawings/drawing1.xml', data:xzEnc('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+anchors+'</xdr:wsDr>')});
+    files.push({name:'xl/drawings/_rels/drawing1.xml.rels', data:xzEnc('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+rels+'</Relationships>')});
+  }
+  downloadBlob(name, xzZip(files));
+}
+function xzXml(map, path){ const u = map.get(path); if(!u) return null; return new DOMParser().parseFromString(new TextDecoder().decode(u), 'application/xml'); }
+function xzByTag(doc, tag){ return Array.from(doc.getElementsByTagNameNS('*', tag)); }
+function xzRels(map, path){ const i = path.lastIndexOf('/'); const rp = path.slice(0,i)+'/_rels/'+path.slice(i+1)+'.rels'; const d = xzXml(map, rp); const out = {}; if(!d) return out; xzByTag(d,'Relationship').forEach(r=>{ out[r.getAttribute('Id')] = xzResolve(path.slice(0,i), r.getAttribute('Target')); }); return out; }
+function xzResolve(base, t){ if(t.charAt(0)==='/') return t.slice(1); const p = base.split('/'); t.split('/').forEach(x=>{ if(x==='..') p.pop(); else if(x && x!=='.') p.push(x); }); return p.join('/'); }
+function xzColIdx(ref){ const m = /^([A-Z]+)/.exec(ref||''); if(!m) return -1; let n = 0; for(const ch of m[1]) n = n*26 + (ch.charCodeAt(0)-64); return n-1; }
+function xzSerialDate(v){ const n = Number(v); if(!isFinite(n) || n<1 || n>80000) return String(v); const d = new Date(Date.UTC(1899,11,30) + Math.round(n*86400000)); return d.toISOString().slice(0,10); }
+async function xlsxRows(file){
+  const map = await xzUnzip(await file.arrayBuffer());
+  const wb = xzXml(map, 'xl/workbook.xml'); if(!wb) throw new Error('xlsx');
+  const wrels = xzRels(map, 'xl/workbook.xml');
+  const sh = xzByTag(wb, 'sheet')[0]; if(!sh) return [];
+  const rid = sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id') || sh.getAttribute('r:id');
+  const spath = wrels[rid] || 'xl/worksheets/sheet1.xml';
+  const sst = []; { const d = xzXml(map, 'xl/sharedStrings.xml'); if(d) xzByTag(d,'si').forEach(si=>sst.push(xzByTag(si,'t').map(t=>t.textContent).join(''))); }
+  const dateXf = new Set(); { const d = xzXml(map, 'xl/styles.xml'); if(d){ const custom = {}; xzByTag(d,'numFmt').forEach(n=>{ custom[n.getAttribute('numFmtId')] = n.getAttribute('formatCode')||''; }); const cx = xzByTag(d,'cellXfs')[0]; if(cx) Array.from(cx.children).forEach((xf,i)=>{ const id = Number(xf.getAttribute('numFmtId')||0); const code = custom[id]||''; if((id>=14 && id<=22) || (id>=45 && id<=47) || (code && /[dy]/i.test(code.replace(/"[^"]*"|\[[^\]]*\]/g,'')) && !/h|s/i.test(code.replace(/"[^"]*"|\[[^\]]*\]/g,'')))) dateXf.add(i); }); } }
+  const sd = xzXml(map, spath); if(!sd) return [];
+  const rows = [];
+  xzByTag(sd, 'row').forEach(rw=>{
+    const rn = Number(rw.getAttribute('r'))-1; const arr = [];
+    Array.from(rw.children).forEach((c, k)=>{
+      if(c.localName!=='c') return;
+      const ci = c.getAttribute('r') ? xzColIdx(c.getAttribute('r')) : k; const t = c.getAttribute('t'); const s = Number(c.getAttribute('s')||0);
+      const vEl = xzByTag(c,'v')[0]; let v = vEl ? vEl.textContent : '';
+      if(t==='s') v = sst[Number(v)]||''; else if(t==='inlineStr') v = xzByTag(c,'t').map(x=>x.textContent).join(''); else if(t==='b') v = v==='1' ? 'oui' : 'non'; else if(t!=='str' && t!=='e' && v!=='' && dateXf.has(s)) v = xzSerialDate(v); else if(t==='e') v = '';
+      arr[ci] = v;
+    });
+    rows[rn>=0 ? rn : rows.length] = arr;
+  });
+  // photos placées dans la feuille
+  const srels = xzRels(map, spath); const dr = xzByTag(sd, 'drawing')[0];
+  if(dr){
+    const dpath = srels[dr.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id') || dr.getAttribute('r:id')];
+    const dd = dpath ? xzXml(map, dpath) : null;
+    if(dd){
+      const drels = xzRels(map, dpath);
+      const anchors = xzByTag(dd,'oneCellAnchor').concat(xzByTag(dd,'twoCellAnchor'), xzByTag(dd,'absoluteAnchor'));
+      for(const an of anchors){
+        const from = xzByTag(an,'from')[0]; if(!from) continue;
+        const r = Number((xzByTag(from,'row')[0]||{}).textContent||0), c = Number((xzByTag(from,'col')[0]||{}).textContent||0);
+        const blip = xzByTag(an,'blip')[0]; if(!blip) continue;
+        const target = drels[blip.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','embed') || blip.getAttribute('r:embed')];
+        const bytes = target && map.get(target); if(!bytes) continue;
+        const ext = (/\.(\w+)$/.exec(target)||[,'jpeg'])[1].toLowerCase(); const mime = ext==='png' ? 'png' : ext==='gif' ? 'gif' : ext==='webp' ? 'webp' : 'jpeg';
+        const url = await xlsShrink('data:image/'+mime+';base64,'+xlsB64(bytes)); if(!url) continue;
+        rows[r] = rows[r] || []; let cc = c; while(rows[r][cc] && String(rows[r][cc]).slice(0,5)==='data:') cc++;
+        rows[r][cc] = url;
+      }
+    }
+  }
+  const out = []; for(let i=0;i<rows.length;i++){ const r = Array.from(rows[i]||[], v=>v==null?'':v); if(r.some(x=>String(x).trim()!=='')) out.push(r); }
+  return out;
+}
+// photos d'une ligne importée : toutes les colonnes « Photo… / Image… / Maquette… »
+function xlsPhotos(d, r){ const out = []; d.keys.forEach((k,i)=>{ if(/^(photo|image|maquette|logo)/.test(k)){ const v = String(r[i]||''); if(v.slice(0,11)==='data:image/') out.push(v); } }); return out; }
+function ioCanImport(dep){ return view.role==='admin' || view.role===dep; }
+
+// ---------------- PERSONNALISATION ----------------
+const PS_H_JOBS = ['Réf','Date','Type','Client','Techniques','Article','Couleur support','Quantité','Prix / pièce (DA)','Frais fixes (DA)','Total (DA)','Payé (DA)','Étape','Livraison prévue','Commande liée','Notes','Maquette 1','Maquette 2','Maquette 3'];
+function psExportJobs(tech){
+  const rows = PS().jobs.filter(j=>!tech || psHas(j, tech)).map(j=>{ const mq = (Array.isArray(j.maquettes) && j.maquettes.length ? j.maquettes : (j.maquette ? [j.maquette] : [])).filter(Boolean);
+    return [j.ref, j.date||'', j.type==='echantillon'?'Échantillon':'Commande', j.client||'', psTechLabel(j), j.article||'', j.couleurSupport||'', trNum(j.quantite)||'', psMoney()?trNum(j.prixUnitaire)||'':'', psMoney()?trNum(j.fraisFixes)||'':'', psMoney()?psTotal(j)||'':'', psMoney()?trNum(j.paye)||'':'', psStepLabel(j, psEtape(j).i), j.dateLivraison||'', j.cmdRef||'', j.notes||'', mq[0]||'', mq[1]||'', mq[2]||'']; });
+  csvFile('personnalisation_commandes_'+todayISO()+'.csv', PS_H_JOBS, rows);
+}
+function psTechFromText(t){ t = normKey(t); const out = []; if(/dtf/.test(t)) out.push('dtf'); if(/brod/.test(t)) out.push('broderie'); if(/seri|serig/.test(t)) out.push('serigraphie'); return out.filter(k=>PS_TECH[k]); }
+function psImportJobs(f){
+  readCSVFile(f).then(d=>{
+    if(d.idx(['client'])<0 || d.idx(['quantite','qte'])<0) throw new Error('col');
+    const p = PS(); const refs = new Set(p.jobs.map(j=>smUp(j.ref))); const list = [], skip = [];
+    d.rows.forEach(r=>{
+      const client = d.get(r,['client']); const q = num(d.get(r,['quantite','qte'])); if(!client){ return; } if(!(q>0)){ skip.push(client+' (quantité)'); return; }
+      const ref = smUp(d.get(r,['ref','reference'])); if(ref && refs.has(ref)){ skip.push(ref+' existe déjà'); return; }
+      const techs = psTechFromText(d.get(r,['techniques','technique'])); const j = psBlankJob(techs[0]||'dtf'); if(techs.length) j.techniques = techs;
+      if(ref){ j.ref = ref; refs.add(ref); } else j.ref = '';
+      j.client = client; j.quantite = q; j.article = d.get(r,['article']); j.couleurSupport = d.get(r,['couleur support','couleur']);
+      j.date = csvDate(d.get(r,['date'])) || todayISO(); j.dateLivraison = csvDate(d.get(r,['livraison prevue','livraison','date de livraison']));
+      j.prixUnitaire = num(d.get(r,['prix piece da','prix piece','prix unitaire','prix']))||''; j.fraisFixes = num(d.get(r,['frais fixes da','frais fixes']))||''; j.paye = num(d.get(r,['paye da','paye']))||'';
+      j.notes = d.get(r,['notes','note']); j.type = /echant/i.test(normKey(d.get(r,['type']))) ? 'echantillon' : 'commande';
+      const mq = xlsPhotos(d, r); if(mq.length){ j.maquettes = mq.slice(0, 6); j.maquette = mq[0]; }
+      j.etapesDates = {0:psNow()};
+      list.push(j);
+    });
+    if(!list.length){ alert('Aucune commande à importer.'+(skip.length?'\n'+skip.slice(0,6).join('\n'):'')); return; }
+    openImport(f.name, list.length+' commande(s) de personnalisation à ajouter'+(skip.length?' · '+skip.length+' ignorée(s)':'')+'.', list.slice(0,8).map(j=>(j.ref||'nouvelle')+' · '+j.client+' · '+psTechLabel(j)+' · '+j.quantite+' pcs'+((j.maquettes||[]).length?' · '+j.maquettes.length+' maquette(s)':'')).concat(skip.slice(0,4).map(t=>'⚠ '+t)), 'Importer les commandes', ()=>{
+      list.forEach(j=>{ if(!j.ref) j.ref = trNextRef('PS', p.jobs, 4); j.id = 'ps_'+Date.now()+'_'+Math.random().toString(36).slice(2,6); p.jobs.push(j); psEnsureClient(j.client); });
+      return list.length+' commande(s) de personnalisation importée(s)';
+    });
+  }).catch(()=>importFail('Fichier non reconnu. Colonnes nécessaires : « Client » et « Quantité » (facultatif : Techniques, Article, Couleur, Prix, Livraison, Maquette en photo).'));
+}
+function psExportClients(){ csvFile('personnalisation_clients_'+todayISO()+'.csv', ['Réf','Nom','Téléphone','Adresse','Wilaya','Commune','Note','Commandes'], PS().clients.map(c=>[c.ref||'', c.nom, c.tel||'', c.adresse||'', c.wilaya||'', c.commune||'', c.note||'', PS().jobs.filter(j=>normName(j.client)===normName(c.nom)).length])); }
+function psImportClients(f){ const a = PS().clients; genericClientImport(f, a, ()=>trNextRef('PC', a, 3), 'pc_', 'Importer les clients'); }
+function psExportConso(){ csvFile('personnalisation_consommables_'+todayISO()+'.csv', ['Réf','Article','Technique','Unité','Couleur','Seuil','Stock'], PS().conso.map(c=>[c.ref||'', c.nom, (PS_TECH[c.technique]||{}).label||c.technique||'', c.unite||'', c.couleur||'', trNum(c.seuil)||'', psConsoStock(c.id)])); }
+function psImportConso(f){
+  readCSVFile(f).then(d=>{
+    if(d.idx(['article','nom'])<0) throw new Error('col');
+    const p = PS(); const have = new Set(p.conso.map(c=>normName(c.nom)+'|'+normName(c.couleur))); const list = [];
+    d.rows.forEach(r=>{ const nom = d.get(r,['article','nom']); if(!nom) return; const coul = d.get(r,['couleur']); const k = normName(nom)+'|'+normName(coul); if(have.has(k)) return; have.add(k);
+      list.push({nom, couleur:coul, technique:(psTechFromText(d.get(r,['technique']))[0]||'dtf'), unite:d.get(r,['unite'])||'m', seuil:num(d.get(r,['seuil']))||'', stock:num(d.get(r,['stock','quantite']))||0}); });
+    if(!list.length){ alert('Aucun nouvel article.'); return; }
+    openImport(f.name, list.length+' article(s) consommable(s) à ajouter.', list.slice(0,8).map(c=>c.nom+(c.couleur?' · '+c.couleur:'')+(c.stock?' · stock '+c.stock+' '+c.unite:'')), 'Importer les articles', ()=>{
+      list.forEach((c,i)=>{ const id = 'cs_'+Date.now()+'_'+i; p.conso.push({id, ref:trNextRef('CS', p.conso, 3), nom:c.nom, technique:c.technique, unite:c.unite, couleur:c.couleur, seuil:c.seuil}); if(c.stock) p.mvtConso.push({id:'mc_'+Date.now()+'_'+i, consoId:id, type:'entree', qte:c.stock, date:todayISO(), note:'import fichier', par:view.personId||''}); });
+      return list.length+' article(s) importé(s)';
+    });
+  }).catch(()=>importFail('Fichier non reconnu. Il faut au moins la colonne « Article » (facultatif : Technique, Unité, Couleur, Seuil, Stock).'));
+}
+function psExportTarifs(){ const t = PS().tarifs||{}; csvFile('personnalisation_tarifs_'+todayISO()+'.csv', ['Tarif','Valeur'], Object.keys(t).map(k=>[k, t[k]])); }
+function psImportTarifs(f){
+  readCSVFile(f).then(d=>{ if(d.idx(['tarif'])<0 || d.idx(['valeur'])<0) throw new Error('col'); const n = {}; d.rows.forEach(r=>{ const k = d.get(r,['tarif']); if(k) n[k] = d.get(r,['valeur']); });
+    if(!Object.keys(n).length){ alert('Aucun tarif.'); return; }
+    openImport(f.name, Object.keys(n).length+' tarif(s) à mettre à jour.', Object.keys(n).map(k=>k+' = '+n[k]), 'Importer les tarifs', ()=>{ PS().tarifs = Object.assign({}, PS().tarifs, n); return 'Tarifs importés'; });
+  }).catch(()=>importFail('Fichier non reconnu. Colonnes : « Tarif » et « Valeur » (exporte d’abord les tarifs pour avoir le modèle).'));
+}
+// import de clients générique (personnalisation, tricotage, confection)
+function genericClientImport(f, arr, refFn, idp, label){
+  readCSVFile(f).then(d=>{
+    const cNom = smCol(d, ['nom','name','client','nom du client','nom client','raison sociale','nom et prenom'], ['nom','name','client']); if(cNom<0) throw new Error('col');
+    const cTel = smCol(d, ['telephone','tel','phone','contact','mobile','gsm'], ['telephone','tel','phone','mobile','contact','gsm']);
+    const have = new Set(arr.map(c=>normName(c.nom))); const list = [];
+    d.rows.forEach(r=>{ const nom = smVal(r, cNom); if(!nom || have.has(normName(nom))) return; have.add(normName(nom));
+      list.push({nom, tel:smVal(r, cTel), adresse:smVal(r, smCol(d,['adresse'],['adresse'])), wilaya:smVal(r, smCol(d,['wilaya','ville'],['wilaya'])), commune:smVal(r, smCol(d,['commune'],['commune'])), note:smVal(r, smCol(d,['note','notes'],null))}); });
+    if(!list.length){ alert('Aucun nouveau client (déjà présents ou vides).'); return; }
+    openImport(f.name, list.length+' client(s) à ajouter.', list.slice(0,8).map(c=>c.nom+(c.tel?' · '+c.tel:'')).concat(list.length>8?['… et '+(list.length-8)+' autre(s)']:[]), label, ()=>{
+      list.forEach((c,i)=>arr.push(Object.assign({id:idp+Date.now()+'_'+i, ref:refFn(), creeLe:new Date().toISOString()}, c)));
+      return list.length+' client(s) importé(s)';
+    });
+  }).catch(()=>importFail('Fichier non reconnu. Il faut au moins une colonne avec le nom du client.'));
+}
+
+// ---------------- TRICOTAGE ----------------
+function trExportFils(){ csvFile('tricotage_fils_'+todayISO()+'.csv', ['Réf','Fil','Couleur','Fournisseur','Seuil (kg)','Stock (kg)','Entrées (kg)','Consommé (kg)'], TR().fils.map(f=>{ const s = trFilStock(f.id); return [f.ref||'', f.nom, f.couleur||'', f.fournisseur||'', trNum(f.seuil)||'', Math.round(s.stock*100)/100, Math.round(s.entree*100)/100, Math.round(s.conso*100)/100]; })); }
+function trImportFils(f){
+  readCSVFile(f).then(d=>{
+    if(d.idx(['fil','nom'])<0) throw new Error('col');
+    const t = TR(); const have = new Set(t.fils.map(x=>normName(x.nom)+'|'+normName(x.couleur))); const list = [];
+    d.rows.forEach(r=>{ const nom = d.get(r,['fil','nom']); if(!nom) return; const coul = d.get(r,['couleur']); const k = normName(nom)+'|'+normName(coul); if(have.has(k)) return; have.add(k); list.push({nom, couleur:coul, fournisseur:d.get(r,['fournisseur']), seuil:num(d.get(r,['seuil kg','seuil']))||'', stock:num(d.get(r,['stock kg','stock','quantite']))||0, prixKg:num(d.get(r,['prix kg da','prix kg','prix']))||''}); });
+    if(!list.length){ alert('Aucun nouveau fil.'); return; }
+    openImport(f.name, list.length+' fil(s) à ajouter.', list.slice(0,8).map(x=>x.nom+(x.couleur?' · '+x.couleur:'')+(x.stock?' · '+x.stock+' kg':'')), 'Importer les fils', ()=>{
+      list.forEach((x,i)=>{ const id = 'fil_'+Date.now()+'_'+i; t.fils.push({id, ref:trNextRef('FL', t.fils, 3), nom:x.nom, couleur:x.couleur, fournisseur:x.fournisseur, seuil:x.seuil}); if(x.stock) t.mvtFil.push({id:'mf_'+Date.now()+'_'+i, filId:id, type:'entree', qte:x.stock, prixKg:x.prixKg, date:todayISO(), note:'stock initial (import)'}); });
+      return list.length+' fil(s) importé(s)';
+    });
+  }).catch(()=>importFail('Fichier non reconnu. Il faut au moins la colonne « Fil » (facultatif : Couleur, Fournisseur, Seuil, Stock, Prix kg).'));
+}
+function trExportProds(){ csvFile('tricotage_lots_'+todayISO()+'.csv', ['Réf','Date','Machine','Tissu','Couleur','Fils utilisés','Produit (kg)','Rouleaux','Statut','Étape','Note'], TR().prods.map(p=>[p.ref||'', p.date||'', p.machine||'', p.tissu||'', p.couleur||'', (p.fils||[]).map(u=>trFilLabel(trFil(u.filId))+' '+trNum(u.qte)+' kg').join(' + '), trNum(p.qteProduite)||'', trNum(p.rouleaux)||'', p.statut||'', trStage(p).label, p.note||''])); }
+function trExportVentes(){ csvFile('tricotage_ventes_'+todayISO()+'.csv', ['Réf','Date','Client','Tissu','Couleur','Quantité (kg)','Prix / kg (DA)','Total (DA)','Payé (DA)','Note'], TR().ventes.map(v=>[v.ref||'', v.date||'', v.client||'', v.tissu||'', v.couleur||'', trNum(v.qte)||'', trMoney()?trNum(v.prixKg)||'':'', trMoney()?trNum(v.qte)*trNum(v.prixKg):'', trMoney()?trNum(v.paye)||'':'', v.note||''])); }
+function trExportStock(){ csvFile('tricotage_stock_tissu_fini_'+todayISO()+'.csv', ['Tissu','Couleur','Stock (kg)'], trFiniStock().map(x=>[x.tissu||'', x.couleur||'', Math.round(trNum(x.stock)*100)/100])); }
+function trExportClients(){ csvFile('tricotage_clients_'+todayISO()+'.csv', ['Réf','Nom','Téléphone','Adresse','Wilaya','Commune','Note'], TR().clients.map(c=>[c.ref||'', c.nom, c.tel||'', c.adresse||'', c.wilaya||'', c.commune||'', c.note||''])); }
+function trImportClients(f){ const a = TR().clients; genericClientImport(f, a, ()=>trNextRef('CT', a, 3), 'ct_', 'Importer les clients'); }
+
+// ---------------- CRÉA ----------------
+const CR_H = ['Réf','Nom','Collection','Saison','Catégorie','Cible','Étape','Réf produit','Couleurs','Tailles','Prix de vente (DA)','Date objectif','Description','Image 1','Image 2','Image 3'];
+function crExportProduits(){ csvFile('crea_produits_'+todayISO()+'.csv', CR_H, CR().produits.map(x=>{ const im = (x.images||[]).filter(Boolean); return [x.ref||'', x.nom||'', x.collection||'', x.saison||'', x.categorie||'', x.cible||'', crEtape(x).label, x.refProduit||'', x.couleurs||'', (x.tailles||[]).join('/'), crMoney()?trNum(x.prixVente)||'':'', x.dateObjectif||'', x.description||'', im[0]||'', im[1]||'', im[2]||'']; })); }
+function crImportProduits(f){
+  readCSVFile(f).then(d=>{
+    if(d.idx(['nom','produit'])<0) throw new Error('col');
+    const c = CR(); const have = new Set(c.produits.map(x=>normName(x.nom))); const list = [];
+    d.rows.forEach(r=>{ const nom = d.get(r,['nom','produit']); if(!nom || have.has(normName(nom))) return; have.add(normName(nom));
+      const x = crBlank(); x.nom = nom; x.collection = d.get(r,['collection']); x.saison = d.get(r,['saison']); x.categorie = d.get(r,['categorie'])||x.categorie; x.cible = d.get(r,['cible'])||x.cible;
+      x.couleurs = d.get(r,['couleurs']); x.tailles = d.get(r,['tailles']).split(/[\/|,;]+/).map(t=>t.trim()).filter(Boolean); x.prixVente = num(d.get(r,['prix de vente da','prix de vente','prix']))||''; x.dateObjectif = csvDate(d.get(r,['date objectif'])); x.description = d.get(r,['description']);
+      const et = normKey(d.get(r,['etape'])); const ei = CR_STEPS.findIndex(s=>normKey(s)===et); if(ei>0 && ei<5){ x.etape = ei; x.etapesDates[ei] = psNow(); }
+      x.images = xlsPhotos(d, r).slice(0, 8); list.push(x); });
+    if(!list.length){ alert('Aucun nouveau produit (déjà présents ou vides).'); return; }
+    openImport(f.name, list.length+' création(s) à ajouter.', list.slice(0,8).map(x=>x.nom+' · '+crEtape(x).label+(x.images.length?' · '+x.images.length+' image(s)':'')), 'Importer les créations', ()=>{
+      list.forEach((x,i)=>{ x.id = 'cr_'+Date.now()+'_'+i; x.ref = trNextRef('CR', c.produits, 3); x.refProduit = nextCatRef(); c.produits.push(x); });
+      return list.length+' création(s) importée(s)';
+    });
+  }).catch(()=>importFail('Fichier non reconnu. Il faut au moins la colonne « Nom » (facultatif : Collection, Catégorie, Couleurs, Tailles, Prix de vente, Image en photo).'));
+}
+function crExportEchant(){ csvFile('crea_echantillons_'+todayISO()+'.csv', ['Réf','Produit','Réf produit','Tissu','Couleur','Quantité','Pour','Client','Statut','Date souhaitée','Notes','Photo 1','Photo 2','Photo 3'], ESL().map(e=>{ const ph = (e.photos||[]).filter(Boolean); return [e.ref||'', e.article||'', e.refProduit||'', e.tissu||'', e.couleur||'', esQte(e), e.pour||'', e.client||'', (ES_STATUTS.find(s=>s[0]===e.statut)||[,e.statut])[1], e.dateSouhaitee||'', e.notes||'', ph[0]||'', ph[1]||'', ph[2]||'']; })); }
+function crImportEchant(f){
+  readCSVFile(f).then(d=>{
+    if(d.idx(['produit','article','ref produit'])<0) throw new Error('col');
+    const L = ESL(); const refs = new Set(L.map(e=>smUp(e.ref))); const list = [], skip = [];
+    d.rows.forEach(r=>{
+      const ref = smUp(d.get(r,['ref'])); if(ref && refs.has(ref)){ skip.push(ref+' existe déjà'); return; }
+      const rp = d.get(r,['ref produit']), art = d.get(r,['produit','article']);
+      const p = (rp && (DATA.catalogue||[]).find(x=>catNormRef(x.refPatron)===catNormRef(rp))) || (art && (DATA.catalogue||[]).find(x=>normName(x.article)===normName(art)));
+      if(!p){ skip.push((art||rp||'?')+' (pas dans le catalogue)'); return; }
+      const e = esBlank(p.id); if(ref){ e.ref = ref; refs.add(ref); }
+      e.couleur = d.get(r,['couleur']); if(d.get(r,['tissu'])) e.tissu = smUp(d.get(r,['tissu'])); e.quantite = num(d.get(r,['quantite','qte']))||1;
+      e.client = d.get(r,['client']); e.pour = e.client ? 'client' : (d.get(r,['pour'])||'client'); e.dateSouhaitee = csvDate(d.get(r,['date souhaitee'])); e.notes = d.get(r,['notes','note']);
+      const st = normKey(d.get(r,['statut'])); const s0 = ES_STATUTS.find(s=>normKey(s[1])===st || s[0]===st); if(s0){ e.statut = s0[0]; e.etapesDates[s0[0]] = psNow(); }
+      e.photos = xlsPhotos(d, r).slice(0, 8); list.push(e);
+    });
+    if(!list.length){ alert('Aucun échantillon à importer.'+(skip.length?'\n'+skip.slice(0,6).join('\n'):'')); return; }
+    openImport(f.name, list.length+' échantillon(s) à ajouter'+(skip.length?' · '+skip.length+' ignoré(s)':'')+'.', list.slice(0,8).map(e=>(e.ref||'nouveau')+' · '+e.article+(e.couleur?' · '+e.couleur:'')+(e.photos.length?' · '+e.photos.length+' photo(s)':'')).concat(skip.slice(0,4).map(t=>'⚠ '+t)), 'Importer les échantillons', ()=>{
+      list.forEach((e,i)=>{ e.id = 'es_'+Date.now()+'_'+i; if(!e.ref) e.ref = trNextRef('ES', L, 4); L.push(e); });
+      return list.length+' échantillon(s) importé(s)';
+    });
+  }).catch(()=>importFail('Fichier non reconnu. Il faut la colonne « Produit » ou « Réf produit » (le produit doit exister dans le catalogue).'));
+}
+
+// ---------------- CONFECTION : clients (import) et tâches (export) ----------------
+function importClientsConfFile(f){ DATA.clients = DATA.clients || []; genericClientImport(f, DATA.clients, ()=>nextClientRef(), 'cl_', 'Importer les clients'); }
+
 const ROLE_FROM_TEXT = {admin:'admin', commercial:'commercial', decoupe:'decoupe', confection:'confection', emballage:'emballage', stock:'stock', crea:'crea', superviseur:'superviseur', tricotage:'tricotage', personnalisation:'personnalisation', acheteur:'acheteur', achat:'acheteur', achats:'acheteur', demarcheur:'acheteur', stockmarket:'stockmarket', magasin:'stockmarket', vendeur:'stockmarket'};
 
 // ----- Commandes -----
@@ -4303,8 +4604,8 @@ function importCommandesFile(f){
 
 // ----- Catalogue produits -----
 function exportCatalogueCSV(){
-  csvFile('catalogue_djebs_'+todayISO()+'.csv', ['Article','Référence patron','Tissu','Conso moyenne','Unité','Tailles (séparées par /)','Date d\'ajout','Dernière modification'],
-    (DATA.catalogue||[]).map(p=>[p.article,p.refPatron||'',p.tissu||'',p.consoMoyenne===undefined?'':p.consoMoyenne,p.consoUnite||'kg',(p.tailles||[]).join('/'),(p.creeLe||'').slice(0,10),(p.modifieLe||'').slice(0,10)]));
+  csvFile('catalogue_djebs_'+todayISO()+'.csv', ['Article','Référence patron','Tissu','Conso moyenne','Unité','Tailles (séparées par /)','Prix de vente (DA)','Visible client','Date d\'ajout','Dernière modification','Photo 1','Photo 2','Photo 3','Photo 4'],
+    (DATA.catalogue||[]).map(p=>{ const ph = catPhotos(p); return [p.article,p.refPatron||'',p.tissu||'',p.consoMoyenne===undefined?'':p.consoMoyenne,p.consoUnite||'kg',(p.tailles||[]).join('/'),trNum(p.prixVente)||'',p.cacheClient?'non':'oui',(p.creeLe||'').slice(0,10),(p.modifieLe||'').slice(0,10),ph[0]||'',ph[1]||'',ph[2]||'',ph[3]||'']; }));
 }
 function importCatalogueFile(f){
   readCSVFile(f).then(d=>{
@@ -4317,12 +4618,13 @@ function importCatalogueFile(f){
       have.add(art.toLowerCase());
       const u = d.get(r,['unite']).toLowerCase();
       const cm = num(d.get(r,['conso moyenne','consommation moyenne']));
-      list.push({id:'prod_'+Date.now()+'_'+i+'_'+Math.random().toString(36).slice(2,5), article:art, tissu:d.get(r,['tissu']), photo:'',
+      const phs = xlsPhotos(d, r).slice(0, CAT_MAX_PHOTOS); const pv = num(d.get(r,['prix de vente da','prix de vente','prix']));
+      list.push({id:'prod_'+Date.now()+'_'+i+'_'+Math.random().toString(36).slice(2,5), article:art, tissu:d.get(r,['tissu']), photo:phs[0]||'', photos:phs, prixVente: pv==null?'':pv, cacheClient: /^(non|no|0|false)$/i.test(d.get(r,['visible client'])) || undefined,
         tailles:d.get(r,['tailles separees par','tailles','tailles separees par '] ).split(/[\/|,;]+/).map(x=>x.trim()).filter(Boolean),
         refPatron:d.get(r,['reference patron','ref patron']), consoMoyenne: cm===null?'':cm, consoUnite: u==='m'?'m':'kg', creeLe:new Date().toISOString(), modifieLe:new Date().toISOString()});
     });
     if(!list.length){ alert('Aucun nouveau produit à importer ('+skipped+' ligne(s) ignorée(s) : vides ou produit déjà existant).'); return; }
-    openImport(f.name, list.length+' produit(s) à ajouter'+(skipped?' · '+skipped+' ignoré(s) (déjà existants ou vides)':'')+'.', list.slice(0,6).map(p=>p.article+(p.refPatron?' · patron '+p.refPatron:'')+(p.tissu?' · '+p.tissu:'')), 'Importer ces produits', ()=>{
+    openImport(f.name, list.length+' produit(s) à ajouter'+(skipped?' · '+skipped+' ignoré(s) (déjà existants ou vides)':'')+'.', list.slice(0,6).map(p=>p.article+(p.refPatron?' · patron '+p.refPatron:'')+(p.tissu?' · '+p.tissu:'')+((p.photos||[]).length?' · '+p.photos.length+' photo(s)':'')+(p.cacheClient?' · masqué client':'')), 'Importer ces produits', ()=>{
       DATA.catalogue = DATA.catalogue || []; list.forEach(p=>{ if(!String(p.refPatron||'').trim() || (DATA.catalogue||[]).some(x=>catNormRef(x.refPatron)===catNormRef(p.refPatron))) p.refPatron = nextCatRef(); DATA.catalogue.push(p); });
       return list.length+' produit(s) importé(s)';
     });
@@ -4968,10 +5270,10 @@ function smIoBar(panel, exps, imps){ if(!smIsAdmin()) return; panel.appendChild(
 function smFournParNom(nom){ const s = SMD(); nom = String(nom||'').trim(); if(!nom) return null; let f = s.fournisseurs.find(x=>normName(x.nom)===normName(nom)); if(!f){ f = {id:smId('smf'), nom, contact:'', tel:'', email:'', ville:'', delai:'', note:'', creeLe:psNow()}; s.fournisseurs.push(f); } return f; }
 
 // ---- Produits & stock : une ligne par variante ----
-const SM_H_PROD = ['Réf produit','Produit','Catégorie','Couleur','Taille','SKU','Prix (DA)','Prix variante (DA)','Coût (DA)','Alerte stock','Fournisseur','Stock','Actif'];
+const SM_H_PROD = ['Réf produit','Produit','Catégorie','Couleur','Taille','SKU','Prix (DA)','Prix variante (DA)','Coût (DA)','Alerte stock','Fournisseur','Stock','Actif','Photo'];
 function smExportProduits(){
   const map = smStockMap(), rows = [];
-  SMD().produits.slice().sort((a,b)=>String(a.ref).localeCompare(String(b.ref))).forEach(p=>smSortVars(p.variantes||[]).forEach(v=>rows.push([p.ref, p.nom, p.categorie||'', v.couleur||'', v.taille||'', v.sku||'', trNum(p.prix)||'', trNum(v.prix)||'', smCout(p,v)||'', trNum(p.seuil)||'', smFournNom(p.fournisseurId), map[v.id]||0, p.actif===false?'non':'oui'])));
+  SMD().produits.slice().sort((a,b)=>String(a.ref).localeCompare(String(b.ref))).forEach(p=>smSortVars(p.variantes||[]).forEach((v,vi)=>rows.push([p.ref, p.nom, p.categorie||'', v.couleur||'', v.taille||'', v.sku||'', trNum(p.prix)||'', trNum(v.prix)||'', smCout(p,v)||'', trNum(p.seuil)||'', smFournNom(p.fournisseurId), map[v.id]||0, p.actif===false?'non':'oui', vi===0 ? (p.photo||'') : ''])));
   csvFile(smFile('produits'), SM_H_PROD, rows);
 }
 function smImportProduits(f){
@@ -5013,6 +5315,7 @@ function smImportProduits(f){
           if(num(val(['alerte stock','seuil']))!=null) p.seuil = smN(val(['alerte stock','seuil']));
           if(val(['fournisseur'])){ const fo = smFournParNom(val(['fournisseur'])); if(fo) p.fournisseurId = fo.id; }
           if(val(['actif'])) p.actif = !/^(non|no|0|false)$/i.test(val(['actif']));
+          { let ph = ''; x.g.rows.some(r=>{ const l = xlsPhotos(d, r); if(l.length){ ph = l[0]; return true; } return false; }); if(ph) p.photo = ph; }
           const pv = r=>num(d.get(r,['prix variante da','prix variante']));
           x.up.forEach(u=>{ const q = pv(u.r); if(q!=null) u.v.prix = q || ''; if(u.st!==''){ const n = Math.floor(smN(u.st)), o = map[u.v.id]||0; if(n!==o) s.mouvements.push({id:smId('mv'), date:psNow(), varId:u.v.id, prodId:p.id, delta:n-o, motif:'ajustement', note:'import fichier', par:view.personId||''}); } });
           x.nv.forEach(n=>{ const v = {id:smId('smv'), couleur:n.co, taille:n.t, sku:n.sku || '', prix: pv(n.r) || ''}; if(!v.sku) v.sku = smGenSku(p, n.co, n.t); p.variantes.push(v); const q = Math.floor(smN(n.st)); if(q) s.mouvements.push({id:smId('mv'), date:psNow(), varId:v.id, prodId:p.id, delta:q, motif:'initial', note:'import fichier', par:view.personId||''}); });
@@ -6556,7 +6859,7 @@ function renderAdminScreen(extra){
     const clAddBtn = el('<button class="btn primary">+ Ajouter un client</button>');
     clAddBtn.onclick = ()=>{ view.clientModal = {mode:'create', data:blankClient(), oldName:''}; render(); };
     clAddRow.appendChild(clAddBtn);
-    if(!isCrea){ clBody.appendChild(clAddRow); clBody.appendChild(ioBar([{label:'Exporter (Excel / CSV)', fn:exportClientsCSV}], [])); }
+    if(!isCrea){ clBody.appendChild(clAddRow); clBody.appendChild(ioBar([{label:'Exporter (Excel / CSV)', fn:exportClientsCSV}], [{label:'Importer des clients', onFile:importClientsConfFile}])); }
     clBody.appendChild(renderClientsPanel());
     panel.appendChild(clBody);
     if(view.clientsDirty){ view.clientsDirty=false; setTimeout(()=>saveState('Clients synchronisés'),0); }
@@ -6969,6 +7272,8 @@ function renderCatalogueTable(){
   [['ref','Référence : du premier au dernier'],['refdesc','Référence : du dernier au premier'],['recent','Les plus récents d\'abord'],['ancien','Les plus anciens d\'abord'],['az','Ordre alphabétique (A → Z)']].forEach(([v,l])=>{ const o=document.createElement('option'); o.value=v; o.textContent=l; if((view.catSort||'ref')===v) o.selected=true; sortSel.appendChild(o); });
   bar.appendChild(q); bar.appendChild(sortSel);
   box.appendChild(bar);
+  { const all = (DATA.catalogue||[]).filter(p=>p && p.article); const nv = all.filter(p=>!p.cacheClient).length;
+    if(all.length) box.appendChild(el('<div class="cat-vis-sum">👁 <b>'+nv+'</b> produit(s) visible(s) dans l\u2019espace client · 🚫 <b>'+(all.length-nv)+'</b> masqué(s). Clique sur « Visible / Masqué » pour changer, ou coche plusieurs produits.</div>')); }
   const bulk = el('<div class="cat-bulk"></div>');
   box.appendChild(bulk);
   const wrap = document.createElement('div'); wrap.className='table-wrap';
@@ -6976,7 +7281,7 @@ function renderCatalogueTable(){
   const thead = document.createElement('thead');
   const headRow = document.createElement('tr');
   const thSel = document.createElement('th'); const allCk = document.createElement('input'); allCk.type='checkbox'; allCk.title='Tout sélectionner'; thSel.appendChild(allCk); headRow.appendChild(thSel);
-  ['Photo','Article','Réf.','Tissu','Conso moyenne','Tailles disponibles','Ajouté le','Modifié le','Actions'].forEach(h=>{
+  ['Photo','Article','Réf.','Tissu','Conso moyenne','Tailles disponibles','Espace client','Ajouté le','Modifié le','Actions'].forEach(h=>{
     const th = document.createElement('th'); th.textContent=h; headRow.appendChild(th);
   });
   thead.appendChild(headRow);
@@ -7017,7 +7322,11 @@ function renderCatalogueTable(){
     del.onclick = ()=>{ if(catDelete(ids)) saveState(ids.length+' produit(s) supprimé(s) du catalogue'); };
     const none = el('<button class="btn small">Annuler</button>');
     none.onclick = ()=>{ view.catSel = {}; fill(); };
-    bulk.appendChild(lbl); bulk.appendChild(dup); bulk.appendChild(del); bulk.appendChild(none);
+    const vOn = el('<button class="btn small">👁 Afficher aux clients</button>');
+    vOn.onclick = ()=>{ ids.forEach(id=>{ const p = catalogueById(id); if(p) delete p.cacheClient; }); view.catSel = {}; saveState(ids.length+' produit(s) visibles dans l\u2019espace client'); };
+    const vOff = el('<button class="btn small">🚫 Masquer aux clients</button>');
+    vOff.onclick = ()=>{ ids.forEach(id=>{ const p = catalogueById(id); if(p) p.cacheClient = true; }); view.catSel = {}; saveState(ids.length+' produit(s) masqués pour les clients'); };
+    bulk.appendChild(lbl); if(!RO_MODE){ bulk.appendChild(vOn); bulk.appendChild(vOff); } bulk.appendChild(dup); bulk.appendChild(del); bulk.appendChild(none);
   }
   function fill(){
     tbody.innerHTML = '';
@@ -7047,6 +7356,11 @@ function renderCatalogueTable(){
       td(catTissus(p).map(t=>t.tissu).join(' + ')||'—');
       td((p.consoMoyenne!==''&&p.consoMoyenne!=null) ? p.consoMoyenne+' '+(p.consoUnite||'kg')+' / pièce' : '—');
       td((p.tailles||[]).join(' / ')||'—');
+      { const cv = document.createElement('td'); const vis = !p.cacheClient;
+        const vb = el('<button class="cat-vis'+(vis?' on':'')+'" title="'+(RO_MODE?'':'Cliquer pour changer')+'">'+(vis?'👁 Visible':'🚫 Masqué')+'</button>');
+        if(RO_MODE) vb.disabled = true;
+        else vb.onclick = ()=>{ p.cacheClient = vis; saveState(p.article+(vis?' masqué pour les clients':' visible dans l\u2019espace client')); };
+        cv.appendChild(vb); tr.appendChild(cv); }
       { const c1 = td(catDate(p.creeLe)); c1.style.whiteSpace='normal'; c1.style.maxWidth='92px'; const c2 = td(catDate(p.modifieLe)); c2.style.whiteSpace='normal'; c2.style.maxWidth='92px'; }
       const act = document.createElement('td'); act.style.whiteSpace='normal'; act.style.minWidth='140px';
       const actSel = document.createElement('select'); actSel.className='cat-act-sel';
@@ -9617,6 +9931,12 @@ function renderTricotage(w, wrap, opts){
 
   const panel = el('<div class="admin-panel"></div>');
   const o = view.trico.open;
+  { const io = o==='fil' ? {e:[{label:'Stock de fil (Excel)', fn:trExportFils}], i:[{label:'Importer des fils', onFile:trImportFils}]}
+      : o==='prod' ? {e:[{label:'Lots de tricotage (Excel)', fn:trExportProds}], i:[]}
+      : o==='stock' ? {e:[{label:'Stock tissu fini (Excel)', fn:trExportStock}], i:[]}
+      : o==='vente' ? {e:[{label:'Ventes (Excel)', fn:trExportVentes}], i:[]}
+      : o==='clients' ? {e:[{label:'Clients (Excel)', fn:trExportClients}], i:[{label:'Importer des clients', onFile:trImportClients}]} : null;
+    if(io) panel.appendChild(ioBar(io.e, ioCanImport('tricotage') ? io.i : [])); }
   if(o==='fil') trPanelFil(panel);
   if(o==='prod') trPanelProd(panel);
   if(o==='fini') trPanelFini(panel);
@@ -10396,6 +10716,12 @@ function renderPerso(w, wrap, opts){
 
   const panel = el('<div class="admin-panel"></div>');
   const o = view.perso.open;
+  { const io = o==='cmd' ? {e:[{label:'Commandes (Excel, avec maquettes)', fn:()=>psExportJobs('')}], i:[{label:'Importer des commandes', onFile:psImportJobs}]}
+      : PS_TECH[o] ? {e:[{label:PS_TECH[o].label+' (Excel, avec maquettes)', fn:()=>psExportJobs(o)}], i:[{label:'Importer des commandes', onFile:psImportJobs}]}
+      : o==='clients' ? {e:[{label:'Clients (Excel)', fn:psExportClients}], i:[{label:'Importer des clients', onFile:psImportClients}]}
+      : o==='conso' ? {e:[{label:'Consommables (Excel)', fn:psExportConso}], i:[{label:'Importer des articles', onFile:psImportConso}]}
+      : (o==='devis' && psMoney()) ? {e:[{label:'Tarifs (Excel)', fn:psExportTarifs}], i:[{label:'Importer les tarifs', onFile:psImportTarifs}]} : null;
+    if(io) panel.appendChild(ioBar(io.e, ioCanImport('personnalisation') ? io.i : [])); }
   if(o==='board') psPanelBoard(panel);
   if(o==='cmd') psPanelJobs(panel, '');
   if(PS_TECH[o]) psPanelJobs(panel, o);
@@ -11175,6 +11501,9 @@ function renderCrea(w, wrap, opts){
   });
   wrap.appendChild(grid);
   const panel = el('<div class="admin-panel"></div>');
+  { const o = view.crea.open; const io = (o==='suivi' || o==='fiches') ? {e:[{label:'Créations (Excel, avec images)', fn:crExportProduits}], i:[{label:'Importer des créations', onFile:crImportProduits}]}
+      : o==='echant' ? {e:[{label:'Échantillons (Excel, avec photos)', fn:crExportEchant}], i:[{label:'Importer des échantillons', onFile:crImportEchant}]} : null;
+    if(io) panel.appendChild(ioBar(io.e, ioCanImport('crea') ? io.i : [])); }
   if(view.crea.open==='suivi') crPanelSuivi(panel);
   if(view.crea.open==='fiches') crPanelFiches(panel);
   if(view.crea.open==='couts') crPanelCouts(panel);
@@ -12302,6 +12631,93 @@ function renderMatModal(){
 let BASE = null;          // copie de ce que la base contenait au dernier chargement / enregistrement
 let REMOTE_REV = null;    // numéro de version connu de la base
 function cloneJSON(x){ return JSON.parse(JSON.stringify(x)); }
+// ---- Photos stockées à part (table app_files) : chaque enregistrement n'envoie plus que les données légères ----
+// Dans l'application les photos restent des images normales (data:…). À l'enregistrement, chaque photo est
+// envoyée une seule fois dans app_files et remplacée par une petite référence « dbimg:<id> » dans app_data.
+const IMG_CACHE = new Map();      // id -> image
+const IMG_REV = new Map();        // image -> id
+const IMG_ON_SERVER = new Set();  // ids déjà présents dans app_files
+let IMG_STORE_OK = null;          // false = table absente : on garde l'ancien fonctionnement
+const IMG_MIN = 3000;
+function imgHash(s){
+  let h1 = 0x811c9dc5, h2 = 0x9e3779b1;
+  for(let i=0;i<s.length;i++){ const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822519); }
+  return 'im'+(h1>>>0).toString(36)+(h2>>>0).toString(36)+s.length.toString(36);
+}
+function imgIsData(v){ return typeof v==='string' && v.length>IMG_MIN && v.charCodeAt(0)===100 && v.slice(0,5)==='data:'; }
+function imgOut(v, found){
+  if(typeof v==='string'){
+    if(!imgIsData(v)) return v;
+    let id = IMG_REV.get(v); if(!id){ id = imgHash(v); IMG_REV.set(v, id); IMG_CACHE.set(id, v); }
+    found.set(id, v); return 'dbimg:'+id;
+  }
+  if(Array.isArray(v)) return v.map(x=>imgOut(x, found));
+  if(v && typeof v==='object'){ const o = {}; for(const k in v) o[k] = imgOut(v[k], found); return o; }
+  return v;
+}
+function imgExternalize(doc){ const found = new Map(), out = {}; Object.keys(doc).forEach(k=>{ out[k] = (k==='settings') ? doc[k] : imgOut(doc[k], found); }); return {doc:out, found}; }
+// true = tout est sur le serveur · false = table absente (ancien mode) · null = erreur réseau (réessayer)
+async function imgUpload(found){
+  const todo = []; found.forEach((v,id)=>{ if(!IMG_ON_SERVER.has(id)) todo.push({id, data:v, bytes:v.length}); });
+  if(!todo.length) return true;
+  const batches = []; let cur = [], size = 0;
+  todo.forEach(x=>{ if(cur.length && size + x.bytes > 1500000){ batches.push(cur); cur = []; size = 0; } cur.push(x); size += x.bytes; });
+  if(cur.length) batches.push(cur);
+  let done = 0;
+  for(const b of batches){
+    let res;
+    try{ res = await fetch(`${SUPABASE_URL}/rest/v1/app_files`, {method:'POST', headers:{'apikey':SUPABASE_KEY, 'Content-Type':'application/json', 'Prefer':'resolution=ignore-duplicates,return=minimal'}, body:JSON.stringify(b)}); }
+    catch(e){ return null; }
+    if(res.status===404 || res.status===401 || res.status===403){ IMG_STORE_OK = false; return false; }
+    if(!res.ok){ const t = await res.text().catch(()=>''); if(/42P01|does not exist|relation/i.test(t)){ IMG_STORE_OK = false; return false; } console.log('Envoi des photos échoué', res.status, t); return null; }
+    b.forEach(x=>IMG_ON_SERVER.add(x.id)); done += b.length;
+    if(batches.length>1) try{ showToast('↑ Envoi des photos : '+done+' / '+todo.length); }catch(e){}
+  }
+  IMG_STORE_OK = true;
+  return true;
+}
+function imgCollect(v, set){
+  if(typeof v==='string'){ if(v.length<90 && v.slice(0,6)==='dbimg:') set.add(v.slice(6)); return; }
+  if(Array.isArray(v)){ v.forEach(x=>imgCollect(x, set)); return; }
+  if(v && typeof v==='object') for(const k in v) imgCollect(v[k], set);
+}
+async function imgFetch(ids){
+  for(let i=0;i<ids.length;i+=40){
+    const part = ids.slice(i, i+40);
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/app_files?select=id,data&id=in.(${part.join(',')})`, {headers:{'apikey':SUPABASE_KEY}});
+    if(!res.ok){ if(res.status===404) IMG_STORE_OK = false; continue; }
+    (await res.json()).forEach(r=>{ IMG_CACHE.set(r.id, r.data); IMG_REV.set(r.data, r.id); IMG_ON_SERVER.add(r.id); });
+  }
+}
+function imgIn(v){
+  if(typeof v==='string'){ if(v.length<90 && v.slice(0,6)==='dbimg:'){ const d = IMG_CACHE.get(v.slice(6)); return d || v; } return v; }
+  if(Array.isArray(v)) return v.map(imgIn);
+  if(v && typeof v==='object'){ const o = {}; for(const k in v) o[k] = imgIn(v[k]); return o; }
+  return v;
+}
+async function imgResolve(doc){
+  if(!doc || typeof doc!=='object') return doc;
+  const s = new Set(); imgCollect(doc, s);
+  if(!s.size) return doc;
+  s.forEach(id=>IMG_ON_SERVER.add(id));
+  const miss = Array.from(s).filter(id=>!IMG_CACHE.has(id));
+  if(miss.length){ try{ await imgFetch(miss); }catch(e){ console.log('Photos non chargées', e && e.message); } }
+  return imgIn(doc);
+}
+// ---- état de l'enregistrement : on prévient si quelque chose n'est pas enregistré ----
+let SAVE_PENDING = 0, SAVE_FAILED = false, SAVE_IND_T = null;
+function saveIndicator(){
+  let b = document.querySelector('.save-fail');
+  if(SAVE_FAILED && !SAVE_PENDING){
+    if(!b){ b = document.createElement('div'); b.className = 'save-fail'; b.innerHTML = '<span>⚠ <b>Tes dernières modifications ne sont pas enregistrées.</b> Ne ferme pas la page.</span>'; const r = document.createElement('button'); r.textContent = '↻ Réessayer'; r.onclick = ()=>{ saveToSupabase().then(ok=>{ if(ok) showToast('✓ Enregistré'); }); }; b.appendChild(r); document.body.appendChild(b); }
+  } else if(b) b.remove();
+  let p = document.querySelector('.save-pending');
+  clearTimeout(SAVE_IND_T);
+  if(SAVE_PENDING){ SAVE_IND_T = setTimeout(()=>{ if(!SAVE_PENDING) return; if(!document.querySelector('.save-pending')){ const x = document.createElement('div'); x.className = 'save-pending'; x.textContent = '⏳ Enregistrement en cours… ne ferme pas la page'; document.body.appendChild(x); } }, 1200); }
+  else if(p) p.remove();
+}
+window.addEventListener('beforeunload', e=>{ if(SAVE_PENDING>0 || SAVE_FAILED){ e.preventDefault(); e.returnValue = 'Des modifications ne sont pas encore enregistrées.'; return e.returnValue; } });
+
 function sameJSON(a,b){ return JSON.stringify(a)===JSON.stringify(b); }
 function isIdArray(a){ return Array.isArray(a) && a.every(x=>x && typeof x==='object' && !Array.isArray(x) && x.id!=null); }
 function isPlainObj(o){ return o && typeof o==='object' && !Array.isArray(o); }
@@ -12377,7 +12793,7 @@ async function fetchRemoteDoc(){
     if(!res.ok) return null;
     const txt = await res.text();
     const rows = JSON.parse(txt);
-    return (rows && rows.length && rows[0].data) ? rows[0].data : null;
+    return (rows && rows.length && rows[0].data) ? await imgResolve(rows[0].data) : null;
   }catch(e){ return null; }
 }
 
@@ -12401,11 +12817,12 @@ async function loadDataFromSupabase(){
     const rows = JSON.parse(txt);
     if(rows && rows.length && rows[0].data){
       // on garde les valeurs par défaut pour toute clé absente de la base
-      DATA = Object.assign({}, DATA, rows[0].data);
-      BASE = JSON.parse(txt)[0].data;
-      REMOTE_REV = Number(rows[0].data._rev||0);
+      const d = await imgResolve(rows[0].data);
+      DATA = Object.assign({}, DATA, d);
+      BASE = cloneJSON(d);
+      REMOTE_REV = Number(d._rev||0);
       LOAD_FAILED = false;
-      verCheck(rows[0].data.appBuild);
+      verCheck(d.appBuild);
     } else if(BASE===null) LOAD_FAILED = true;
   } catch(e){
     clearTimeout(timer);
@@ -12416,12 +12833,18 @@ async function loadDataFromSupabase(){
 
 async function patchIfRev(doc, rev){
   const cond = rev ? `data->>_rev=eq.${rev}` : `data->>_rev=is.null`;
+  let body = doc;
+  if(IMG_STORE_OK!==false){
+    const ex = imgExternalize(doc);
+    if(ex.found.size){ const up = await imgUpload(ex.found); if(up===true) body = ex.doc; else if(up===null) return {ok:false, conflict:false}; }
+    else body = ex.doc;
+  }
   let res;
   try{
     res = await fetch(`${SUPABASE_URL}/rest/v1/app_data?id=eq.main&${cond}&select=id`, {
       method: 'PATCH',
       headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
-      body: JSON.stringify({ data: doc })
+      body: JSON.stringify({ data: body })
     });
   }catch(e){ console.log('Enregistrement Supabase : connexion', e && e.message); return {ok:false, conflict:false}; }
   if(!res.ok){ console.log('Enregistrement Supabase échoué:', res.status, await res.text()); return {ok:false, conflict:false}; }
@@ -12432,7 +12855,8 @@ async function patchIfRev(doc, rev){
 let saveChain = Promise.resolve(true);
 let lastMergeNotice = 0;
 function saveToSupabase(){
-  saveChain = saveChain.then(doSave, doSave);
+  SAVE_PENDING++; saveIndicator();
+  saveChain = saveChain.then(doSave, doSave).then(ok=>{ SAVE_PENDING = Math.max(0, SAVE_PENDING-1); SAVE_FAILED = !ok; saveIndicator(); return ok; });
   return saveChain;
 }
 async function doSave(){
