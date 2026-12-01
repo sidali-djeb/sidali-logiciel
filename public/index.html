@@ -645,6 +645,39 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .es-suite-row span{font-size:12px;color:#4B5B87}
 .es-suite-tag{display:inline-block;margin-top:3px;font-size:11px;font-weight:800;border:1.5px solid #001D51;border-radius:99px;padding:0 7px;background:#FFF6E6}
 .es-suite-tag.wait{background:#FFC933}.es-suite-tag.ok{background:#37D6A5}
+.sav-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.sav-filters{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.sav-f{border:2px solid #001D51;border-radius:99px;background:#fff;padding:5px 12px;font:800 12px Arial,sans-serif;color:#001D51;cursor:pointer}
+.sav-f b{background:#001D51;color:#fff;border-radius:99px;padding:0 6px;margin-left:4px}
+.sav-f.on{background:#FFC933}
+.sav-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.sav-card{background:#fff;border:3px solid #001D51;border-radius:16px;box-shadow:4px 4px 0 #001D51;padding:12px}
+.sav-card.du{box-shadow:4px 4px 0 #FFC933}
+.sav-head{display:flex;justify-content:space-between;gap:8px}
+.sav-head b{font-size:15px;color:#001D51}
+.sav-type{font-size:10px;font-weight:800;border:1.5px solid #001D51;border-radius:99px;padding:0 6px;background:#FFF6E6}
+.sav-client{font-weight:800;font-size:14px;margin-top:2px}
+.sav-sub{font-size:11px;color:#4B5B87;margin-top:2px}
+.sav-right{text-align:right;flex:none;max-width:45%}
+.sav-tag{display:inline-block;border:2px solid #001D51;border-radius:99px;padding:1px 8px;font:800 11px Arial,sans-serif;white-space:nowrap}
+.sav-note{font-size:12px;margin-top:6px;background:#FFF6E6;border-radius:8px;padding:5px 8px}
+.sav-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;border-top:2px dashed #CFD6EA;padding-top:8px}
+.sav-tels{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sav-call,.sav-wa{border:2px solid #001D51;border-radius:10px;padding:4px 9px;font:800 12px Arial,sans-serif;text-decoration:none;color:#001D51;background:#BFD2FF;white-space:nowrap}
+.sav-wa{background:#37D6A5}
+.sav-notel{font-size:12px;color:#E0392D;font-weight:700}
+.sav-modal{max-width:620px}
+.sav-info{background:#FFF6E6;border:2px solid #001D51;border-radius:12px;padding:8px 12px;font-size:13px;margin-bottom:10px;line-height:1.5}
+.sav-res{display:flex;gap:6px;flex-wrap:wrap}
+.sav-res-b{border:2px solid #001D51;border-radius:12px;background:#fff;padding:8px 12px;font:800 13px Arial,sans-serif;color:#001D51;cursor:pointer}
+.sav-res-b.on{box-shadow:3px 3px 0 #001D51}
+.sav-notes{margin-top:10px;background:#FFF6E6;border:2px solid #001D51;border-radius:12px;padding:8px 12px}
+.sav-star-row{display:flex;align-items:center;gap:2px;margin:3px 0}
+.sav-star-row span{width:170px;font-size:13px;font-weight:700}
+.sav-star{border:0;background:none;font-size:24px;color:#CFD6EA;cursor:pointer;padding:0 2px;line-height:1}
+.sav-star.on{color:#FFC933;text-shadow:0 0 1px #001D51}
+.sav-probs{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:520px){.sav-list{grid-template-columns:1fr}.sav-star-row span{width:120px}}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -1961,8 +1994,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.0.3';
-const APP_BUILD = 108;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.1.0';
+const APP_BUILD = 109;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -1999,8 +2032,8 @@ async function verCheckDeploy(){
   }catch(e){}
 }
 try{ const x = new URL(location.href); if(x.searchParams.has('u')){ x.searchParams.delete('u'); history.replaceState(null, '', x.pathname+(x.search||'')+x.hash); } }catch(e){}
-const ROLE_LABEL = {admin:"Admin",commercial:"Commercial",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock",crea:"Créa",superviseur:"Superviseur",tricotage:"Tricotage",personnalisation:"Personnalisation",acheteur:"Acheteur / Démarcheur",stockmarket:"Stock Market (magasin)"};
-const ROLE_OPTIONS = ["admin","commercial","decoupe","confection","emballage","stock","crea","superviseur","tricotage","personnalisation","acheteur","stockmarket"];
+const ROLE_LABEL = {admin:"Admin",commercial:"Commercial",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock",crea:"Créa",superviseur:"Superviseur",tricotage:"Tricotage",personnalisation:"Personnalisation",acheteur:"Acheteur / Démarcheur",stockmarket:"Stock Market (magasin)",apresvente:"Après-vente"};
+const ROLE_OPTIONS = ["admin","commercial","decoupe","confection","emballage","stock","crea","superviseur","tricotage","personnalisation","acheteur","stockmarket","apresvente"];
 
 // Configuration Supabase
 const SUPABASE_URL = 'https://dmpzpcvlscrlefedfung.supabase.co';
@@ -2109,6 +2142,7 @@ function render(){
   else if(view.screen==='perso') app.appendChild(renderStaffDept('personnalisation'));
   else if(view.screen==='achat') app.appendChild(renderAcheteurScreen());
   else if(view.screen==='sm') app.appendChild(renderSmScreen());
+  else if(view.screen==='sav') app.appendChild(renderSavScreen());
   if(hubSp.length>=2 && view.homeDept==='main'){ const wr = app.querySelector('.wrap'); if(wr) wr.insertBefore(hubBackBar(hubSp.find(x=>x.key==='main')), wr.firstChild); }
   HUB_MAIN = false;
   if(view.screen!=='login' && view.personId){ const av = el('<div class="app-ver">'+esc(APP_VERSION)+' </div>'); const ub = el('<button class="upd-mini">↻ Mettre à jour</button>'); ub.onclick = appUpdate; av.appendChild(ub); app.appendChild(av); }
@@ -2137,6 +2171,7 @@ function render(){
   if(view.payModal) app.appendChild(renderPayModal());
   if(view.importModal) app.appendChild(renderImportModal());
   if(view.smModal && smCanAccess()) app.appendChild(renderSmModal());
+  if(view.savModal && savCanAccess()) app.appendChild(renderSavModal());
   if(view.matModal) app.appendChild(renderMatModal());
   if(view.matEdit) app.appendChild(renderMatEdit());
   if(view.todoOpen && view.personId) app.appendChild(renderTodo());
@@ -2655,7 +2690,7 @@ function topbar(title, badgeCount){
   upd.onclick = appUpdate;
   bar.appendChild(upd);
   const out = el('<button class="link">Se déconnecter</button>');
-  out.onclick = ()=>{ stopScanner(); view.scanModal=false; clearSession(); view.homeSpace=null; view.homeDept=undefined; view.smk=null; view.smModal=null; smStopScan(); view.screen='login'; view.role=null; view.personId=null; view.discussionOpen=false; view.todoOpen=false; view.td=null; render(); };
+  out.onclick = ()=>{ stopScanner(); view.scanModal=false; clearSession(); view.homeSpace=null; view.homeDept=undefined; view.sav=null; view.savModal=null; view.smk=null; view.smModal=null; smStopScan(); view.screen='login'; view.role=null; view.personId=null; view.discussionOpen=false; view.todoOpen=false; view.td=null; render(); };
   bar.appendChild(out);
   return bar;
 }
@@ -4586,7 +4621,7 @@ function crImportEchant(f){
 // ---------------- CONFECTION : clients (import) et tâches (export) ----------------
 function importClientsConfFile(f){ DATA.clients = DATA.clients || []; genericClientImport(f, DATA.clients, ()=>nextClientRef(), 'cl_', 'Importer les clients'); }
 
-const ROLE_FROM_TEXT = {admin:'admin', commercial:'commercial', decoupe:'decoupe', confection:'confection', emballage:'emballage', stock:'stock', crea:'crea', superviseur:'superviseur', tricotage:'tricotage', personnalisation:'personnalisation', acheteur:'acheteur', achat:'acheteur', achats:'acheteur', demarcheur:'acheteur', stockmarket:'stockmarket', magasin:'stockmarket', vendeur:'stockmarket'};
+const ROLE_FROM_TEXT = {admin:'admin', commercial:'commercial', decoupe:'decoupe', confection:'confection', emballage:'emballage', stock:'stock', crea:'crea', superviseur:'superviseur', tricotage:'tricotage', personnalisation:'personnalisation', acheteur:'acheteur', achat:'acheteur', achats:'acheteur', demarcheur:'acheteur', stockmarket:'stockmarket', magasin:'stockmarket', vendeur:'stockmarket', apresvente:'apresvente', 'apres vente':'apresvente', sav:'apresvente', 'service apres vente':'apresvente'};
 
 // ----- Commandes -----
 function exportCommandesList(list){
@@ -4823,7 +4858,7 @@ function renderImportModal(){
 }
 
 let RO_MODE = false;
-function screenForRole(r){ return r==='admin' ? 'admin' : r==='commercial' ? 'commercial' : (r==='crea'||r==='superviseur') ? 'crea' : r==='tricotage' ? 'trico' : r==='personnalisation' ? 'perso' : r==='acheteur' ? 'achat' : r==='stockmarket' ? 'sm' : 'dept'; }
+function screenForRole(r){ return r==='admin' ? 'admin' : r==='commercial' ? 'commercial' : (r==='crea'||r==='superviseur') ? 'crea' : r==='tricotage' ? 'trico' : r==='personnalisation' ? 'perso' : r==='acheteur' ? 'achat' : r==='stockmarket' ? 'sm' : r==='apresvente' ? 'sav' : 'dept'; }
 const TRI_TILE_CHOICES = [['fil','Stock de fil'],['prod','Production'],['fini','Finition'],['stock','Stock tissu fini'],['vente','Vente tissu fini'],['clients','Clients'],['eval','Évaluation']];
 const PS_TILE_CHOICES = [['board','Tableau de bord'],['cmd','Commandes'],['dtf','DTF'],['broderie','Broderie'],['serigraphie','Sérigraphie'],['conso','Stock consommables'],['devis','Tarifs & devis (prix)'],['clients','Clients'],['eval','Évaluation']];
 function allowedTri(p){ if(p && Array.isArray(p.triTiles) && p.triTiles.length) return p.triTiles.filter(k=>TRI_TILE_CHOICES.some(t=>t[0]===k)); return (p && p.role==='tricotage') ? ['fil','prod','fini','stock'] : []; }
@@ -4837,6 +4872,228 @@ function appendDeptExtras(wrap){
   if(p.role!=='tricotage' && allowedTri(p).length){ wrap.appendChild(el('<div class="section-title" style="margin:14px 0 8px;">Tricotage</div>')); renderTricotage(null, wrap, {allowed:allowedTri(p), embedded:true}); }
   if(p.role!=='crea' && allowedCr(p).length){ wrap.appendChild(el('<div class="section-title" style="margin:14px 0 8px;">Créa</div>')); renderCrea(null, wrap, {allowed:allowedCr(p), embedded:true}); }
   if(p.role!=='personnalisation' && allowedPs(p).length){ wrap.appendChild(el('<div class="section-title" style="margin:14px 0 8px;">Personnalisation</div>')); renderPerso(null, wrap, {allowed:allowedPs(p), embedded:true}); }
+}
+// =====================================================================
+// ---- Département APRÈS-VENTE : on appelle chaque client après sa commande (satisfait ou non) ----
+// =====================================================================
+const SAV_RES = {
+  satisfait:['Satisfait','#37D6A5','😊'], pas_satisfait:['Pas satisfait','#FF5A4D','😞'],
+  rappeler:['À rappeler','#FFC933','🔁'], injoignable:['Ne répond pas','#BFD2FF','📵'], faux_numero:['Numéro faux / éteint','#E6E6E6','❌']
+};
+const SAV_PROBS = [['qualite','Qualité / finition'],['taille','Taille / mesures'],['couleur','Couleur / tissu'],['quantite','Pièces manquantes'],['retard','Retard de livraison'],['emballage','Emballage / colis abîmé'],['service','Accueil / commercial'],['prix','Prix / paiement'],['autre','Autre']];
+const SAV_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/><path d="M15 3.5a5.5 5.5 0 0 1 5.5 5.5M15 7a2 2 0 0 1 2 2"/></svg>';
+function SAV(){ DATA.apresVente = DATA.apresVente || {}; const s = DATA.apresVente; if(!Array.isArray(s.appels)) s.appels = []; if(!s.tels || typeof s.tels!=='object') s.tels = {}; return s; }
+function savCanAccess(){ return view.role==='admin' || view.role==='apresvente'; }
+// commandes à suivre : confection (JB) et personnalisation (PS)
+function savItems(){
+  const out = [];
+  (DATA.commandes||[]).forEach(c=>{ const e = orderEtat(c); if(e.key==='annulee') return;
+    out.push({k:'cmd:'+c.id, type:'cmd', id:c.id, ref:c.reference||'', client:c.client||'', article:c.article||'', qte:Number(c.quantite)||0, commercialId:c.commercialId||'', date:(c.stock && c.stock.dateReception) || c.dateLivraisonPrevue || c.dateCommande || '', fini:e.key==='recue', etat:e.label}); });
+  PS().jobs.forEach(j=>{ if(j.type==='echantillon') return;
+    out.push({k:'ps:'+j.id, type:'ps', id:j.id, ref:j.ref||'', client:j.client||'', article:[j.article, psTechLabel(j)].filter(Boolean).join(' · '), qte:trNum(j.quantite), commercialId:j.commercialId||'', date: j.envoiLe ? String(j.envoiLe).slice(0,10) : (j.termineLe ? String(j.termineLe).slice(0,10) : (j.dateLivraison||j.date||'')), fini:psDone(j), etat:psStepLabel(j, psEtape(j).i)}); });
+  return out;
+}
+function savAppels(k){ return SAV().appels.filter(a=>a.k===k).sort((a,b)=>String(a.date).localeCompare(String(b.date))); }
+function savLast(k){ const l = savAppels(k); return l.length ? l[l.length-1] : null; }
+function savEtat(it){ const a = savLast(it.k); if(!a) return it.fini ? 'aappeler' : 'pasfini'; if(a.resultat==='rappeler' || a.resultat==='injoignable') return 'rappeler'; return a.resultat; }
+function savRappelDu(it){ const a = savLast(it.k); return !!(a && (a.resultat==='rappeler' || a.resultat==='injoignable') && (!a.rappelLe || a.rappelLe<=todayISO())); }
+// téléphone du client (fiche client confection / personnalisation, ou numéro noté par l'Après-vente)
+function savTel(it){
+  const k = normName(it.client); const s = SAV().tels[k]; if(s) return s;
+  const lists = it.type==='ps' ? [PS().clients, DATA.clients||[]] : [DATA.clients||[], PS().clients];
+  for(const L of lists){ const c = (L||[]).find(x=>normName(x.nom)===k && String(x.tel||'').trim()); if(c) return c.tel; }
+  return '';
+}
+function savTels(t){
+  const out = [];
+  String(t||'').split(/[\/,;|]+/).forEach(part=>{
+    let d = part.replace(/[^\d+]/g,''); const plus = d.charAt(0)==='+'; d = d.replace(/\+/g,'');
+    while(d.length>=19 && d.charAt(0)==='0'){ out.push(d.slice(0,10)); d = d.slice(10); }   // deux numéros collés
+    if(d.length>=9) out.push((plus?'+':'')+d);
+  });
+  return out;
+}
+function savWa(t){ let d = String(t||'').replace(/\D/g,''); if(d.indexOf('00')===0) d = d.slice(2); if(d.charAt(0)==='0') d = '213'+d.slice(1); else if(d.length===9) d = '213'+d; return 'https://wa.me/'+d; }
+function savTelBtns(tel){
+  const box = el('<div class="sav-tels"></div>');
+  const l = savTels(tel);
+  if(!l.length){ box.appendChild(el('<span class="sav-notel">Pas de numéro</span>')); return box; }
+  l.forEach(t=>{ box.appendChild(el('<a class="sav-call" href="tel:'+esc(t)+'">📞 '+esc(t)+'</a>')); box.appendChild(el('<a class="sav-wa" href="'+esc(savWa(t))+'" target="_blank" rel="noopener">WhatsApp</a>')); });
+  return box;
+}
+function savStats(list){
+  let sat = 0, pas = 0, n = {q:0,d:0,s:0}, sum = {q:0,d:0,s:0}; const probs = {};
+  list.forEach(it=>{ const a = savLast(it.k); if(!a) return;
+    if(a.resultat==='satisfait') sat++; else if(a.resultat==='pas_satisfait'){ pas++; (a.probs||[]).forEach(p=>{ probs[p] = (probs[p]||0)+1; }); }
+    const nt = a.notes||{}; [['q','qualite'],['d','delai'],['s','service']].forEach(([x,k])=>{ if(trNum(nt[k])>0){ n[x]++; sum[x] += trNum(nt[k]); } }); });
+  return {sat, pas, taux: (sat+pas) ? Math.round(100*sat/(sat+pas)) : null, moy:{q:n.q?sum.q/n.q:null, d:n.d?sum.d/n.d:null, s:n.s?sum.s/n.s:null}, probs};
+}
+function renderSavScreen(){
+  const w = el('<div></div>');
+  w.appendChild(topbar('Espace Après-vente'));
+  const wrap = el('<div class="wrap"></div>');
+  renderApresVente(null, wrap, {embedded:true});
+  w.appendChild(wrap);
+  return w;
+}
+function renderApresVente(w, wrap, opts){
+  opts = opts || {};
+  const adm = view.role==='admin';
+  view.sav = view.sav || {f:'aappeler', q:'', type:'', com:'', tab:'appels'};
+  const st = view.sav;
+  if(!opts.embedded){
+    const bar = el('<div class="dept-bar"></div>');
+    const back = el('<button class="btn small">← Départements</button>');
+    back.onclick = ()=>{ view.adminDept = null; view.sav = null; try{ localStorage.removeItem('dj_dept'); }catch(e){} render(); };
+    bar.appendChild(back); bar.appendChild(el('<div class="dept-title">Département Après-vente</div>')); wrap.appendChild(bar);
+  }
+  const all = savItems();
+  const cnt = {aappeler:0, rappeler:0, satisfait:0, pas_satisfait:0, faux_numero:0, pasfini:0};
+  all.forEach(it=>{ const e = savEtat(it); if(cnt[e]!=null) cnt[e]++; });
+  const du = all.filter(savRappelDu).length;
+  const today = SAV().appels.filter(a=>String(a.date).slice(0,10)===todayISO());
+  const mois = todayISO().slice(0,7);
+  const stM = savStats(all.filter(it=>{ const a = savLast(it.k); return a && String(a.date).slice(0,7)===mois; }));
+  const kpi = el('<div class="kpi-row"></div>');
+  kpi.appendChild(el('<div class="kpi'+(cnt.aappeler?' alert':'')+'"><div class="num">'+cnt.aappeler+'</div><div class="label">Clients à appeler</div></div>'));
+  kpi.appendChild(el('<div class="kpi"><div class="num">'+du+'</div><div class="label">À rappeler aujourd’hui</div></div>'));
+  kpi.appendChild(el('<div class="kpi"><div class="num">'+(stM.taux==null?'—':stM.taux+' %')+'</div><div class="label">Satisfaction ce mois-ci</div></div>'));
+  kpi.appendChild(el('<div class="kpi'+(stM.pas?' alert':'')+'"><div class="num">'+stM.pas+'</div><div class="label">Pas satisfaits ce mois-ci</div></div>'));
+  kpi.appendChild(el('<div class="kpi"><div class="num">'+today.length+'</div><div class="label">Appels aujourd’hui'+(adm?'':' (toi : '+today.filter(a=>a.par===view.personId).length+')')+'</div></div>'));
+  wrap.appendChild(kpi);
+  const tabs = el('<div class="sav-tabs"></div>');
+  [['appels','📞 Appels clients'],['stats','📊 Satisfaction']].forEach(([k,l])=>{ const b = el('<button class="ps-type-b'+(st.tab===k?' on':'')+'">'+l+'</button>'); b.onclick = ()=>{ st.tab = k; render(); }; tabs.appendChild(b); });
+  wrap.appendChild(tabs);
+  if(adm || view.role==='apresvente') wrap.appendChild(ioBar([{label:'Appels et satisfaction (Excel)', fn:savExport}], []));
+  if(st.tab==='stats'){ savStatsPanel(wrap, all); if(w && !opts.embedded) w.appendChild(wrap); return w; }
+  const fl = el('<div class="sav-filters"></div>');
+  [['aappeler','À appeler', cnt.aappeler],['rappeler','À rappeler', cnt.rappeler],['pas_satisfait','Pas satisfaits', cnt.pas_satisfait],['satisfait','Satisfaits', cnt.satisfait],['faux_numero','Numéro faux', cnt.faux_numero],['pasfini','Pas encore livrées', cnt.pasfini],['tout','Toutes', all.length]].forEach(([k,l,n])=>{
+    const b = el('<button class="sav-f'+(st.f===k?' on':'')+'" data-f="'+k+'">'+l+' <b>'+n+'</b></button>'); b.onclick = ()=>{ st.f = k; render(); }; fl.appendChild(b); });
+  wrap.appendChild(fl);
+  const bar = el('<div class="cat-bar"></div>');
+  const qi = document.createElement('input'); qi.placeholder = 'Rechercher : référence, client, téléphone…'; qi.value = st.q; bar.appendChild(qi);
+  const ts = document.createElement('select'); [['','Confection + Personnalisation'],['cmd','Confection (JB)'],['ps','Personnalisation (PS)']].forEach(([v,l])=>{ const o = document.createElement('option'); o.value = v; o.textContent = l; if(v===st.type) o.selected = true; ts.appendChild(o); }); ts.onchange = ()=>{ st.type = ts.value; render(); }; bar.appendChild(ts);
+  if(adm){ const cs = document.createElement('select'); [['','Tous les commerciaux']].concat((DATA.people||[]).filter(p=>p.role==='commercial').map(p=>[p.id, p.name])).forEach(([v,l])=>{ const o = document.createElement('option'); o.value = v; o.textContent = l; if(v===st.com) o.selected = true; cs.appendChild(o); }); cs.onchange = ()=>{ st.com = cs.value; render(); }; bar.appendChild(cs); }
+  wrap.appendChild(bar);
+  const holder = el('<div class="sav-list"></div>'); wrap.appendChild(holder);
+  const draw = ()=>{
+    holder.innerHTML = '';
+    const q = String(st.q||'').toLowerCase().trim();
+    let list = all.filter(it=>(!st.type || it.type===st.type) && (!st.com || it.commercialId===st.com));
+    if(st.f!=='tout') list = list.filter(it=>savEtat(it)===st.f);
+    if(q) list = list.filter(it=>[it.ref, it.client, it.article, savTel(it)].join(' ').toLowerCase().indexOf(q)>=0);
+    if(st.f==='rappeler') list.sort((a,b)=>String((savLast(a.k)||{}).rappelLe||'').localeCompare(String((savLast(b.k)||{}).rappelLe||'')));
+    else list.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+    if(!list.length){ holder.appendChild(el('<div class="empty-msg">'+(st.f==='aappeler' ? 'Aucun client à appeler pour le moment. Bravo !' : 'Aucune commande ici.')+'</div>')); return; }
+    list.slice(0, 150).forEach(it=>{
+      const a = savLast(it.k), e = savEtat(it), tel = savTel(it);
+      const card = el('<div class="sav-card'+(savRappelDu(it)?' du':'')+'"></div>');
+      card.appendChild(el('<div class="sav-head"><div><b>'+esc(it.ref)+'</b> <span class="sav-type">'+(it.type==='ps'?'Personnalisation':'Confection')+'</span><div class="sav-client">'+esc(it.client||'—')+'</div><div class="sav-sub">'+esc(it.article||'')+(it.qte?' · '+it.qte+' pcs':'')+(it.commercialId?' · '+esc(crPersonName(it.commercialId)):'')+'</div><div class="sav-sub">'+esc(it.etat)+(it.date?' · '+fmtDate(it.date):'')+'</div></div></div>'));
+      const tagE = e==='aappeler' ? '<span class="sav-tag" style="background:#FFF6E6">À appeler</span>' : e==='pasfini' ? '<span class="sav-tag" style="background:#eee">Pas encore livrée</span>' : '<span class="sav-tag" style="background:'+SAV_RES[a.resultat][1]+'">'+SAV_RES[a.resultat][2]+' '+SAV_RES[a.resultat][0]+'</span>';
+      card.querySelector('.sav-head').appendChild(el('<div class="sav-right">'+tagE+(a?'<div class="sav-sub">'+esc(fmtDT(a.date))+' · '+esc(crPersonName(a.par)||'')+(a.rappelLe && (a.resultat==='rappeler'||a.resultat==='injoignable')?'<br>rappeler le <b>'+esc(fmtDate(a.rappelLe))+'</b>':'')+'</div>':'')+(savAppels(it.k).length>1?'<div class="sav-sub">'+savAppels(it.k).length+' appels</div>':'')+'</div>'));
+      if(a && a.note) card.appendChild(el('<div class="sav-note">🗒 '+esc(a.note)+'</div>'));
+      if(a && a.resultat==='pas_satisfait' && (a.probs||[]).length) card.appendChild(el('<div class="sav-note" style="color:#B3261E">⚠ '+a.probs.map(p=>esc((SAV_PROBS.find(x=>x[0]===p)||[p,p])[1])).join(' · ')+(a.rcRef?' · réclamation '+esc(a.rcRef):'')+'</div>'));
+      const row = el('<div class="sav-actions"></div>');
+      row.appendChild(savTelBtns(tel));
+      const nb = el('<button class="btn primary small sav-noter">✍ Noter l’appel</button>'); nb.onclick = ()=>{ view.savModal = {k:it.k, d:{resultat:'', notes:{qualite:0, delai:0, service:0}, probs:[], note:'', rappelLe:'', tel:tel}}; render(); };
+      row.appendChild(nb);
+      card.appendChild(row);
+      holder.appendChild(card);
+    });
+    if(list.length>150) holder.appendChild(el('<div class="sm-hint">'+list.length+' commandes · les 150 premières sont affichées : utilise la recherche.</div>'));
+  };
+  draw();
+  qi.oninput = ()=>{ st.q = qi.value; draw(); };
+  if(w && !opts.embedded) w.appendChild(wrap);
+  return w;
+}
+function savStatsPanel(wrap, all){
+  const st = savStats(all);
+  const k = el('<div class="sm-mini big"></div>');
+  const star = v=>v==null ? '—' : (Math.round(v*10)/10)+' / 5';
+  [[st.taux==null?'—':st.taux+' %','Clients satisfaits'],[st.sat,'Satisfaits'],[st.pas,'Pas satisfaits'],[star(st.moy.q),'Note qualité'],[star(st.moy.d),'Note délai'],[star(st.moy.s),'Note service']].forEach(([v,l])=>k.appendChild(el('<div><b>'+v+'</b><span>'+l+'</span></div>')));
+  wrap.appendChild(k);
+  const pb = trSection(wrap, 'Problèmes signalés par les clients');
+  const pr = SAV_PROBS.map(p=>({l:p[1], v:st.probs[p[0]]||0})).filter(x=>x.v).sort((a,b)=>b.v-a.v);
+  if(pr.length) pb.appendChild(smBars(pr, v=>v+' fois')); else trEmpty(pb, 'Aucun problème signalé.');
+  const cb = trSection(wrap, 'Satisfaction par commercial');
+  const coms = (DATA.people||[]).filter(p=>p.role==='commercial');
+  const rows = coms.map(p=>{ const s = savStats(all.filter(it=>it.commercialId===p.id)); return [esc(p.name), s.sat, s.pas, s.taux==null?'—':'<b>'+s.taux+' %</b>', star(s.moy.q), star(s.moy.d), star(s.moy.s)]; });
+  if(rows.length) cb.appendChild(trTable(['Commercial','Satisfaits','Pas satisfaits','Taux','Qualité','Délai','Service'], rows)); else trEmpty(cb, 'Aucun commercial.');
+  const eb = trSection(wrap, 'Appels par employé');
+  const by = {}; SAV().appels.forEach(a=>{ const m = String(a.date).slice(0,7); const key = a.par||''; by[key] = by[key] || {tot:0, mois:0, sat:0}; by[key].tot++; if(m===todayISO().slice(0,7)) by[key].mois++; if(a.resultat==='satisfait') by[key].sat++; });
+  const er = Object.keys(by).map(id=>[esc(crPersonName(id)||'—'), by[id].mois, by[id].tot]);
+  if(er.length) eb.appendChild(trTable(['Employé','Appels ce mois-ci','Appels au total'], er)); else trEmpty(eb, 'Aucun appel pour le moment.');
+}
+function savExport(){
+  const items = {}; savItems().forEach(it=>{ items[it.k] = it; });
+  const rows = SAV().appels.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(a=>{ const it = items[a.k] || {}; const nt = a.notes||{};
+    return [String(a.date).slice(0,16).replace('T',' '), a.ref||it.ref||'', it.type==='ps'?'Personnalisation':'Confection', a.client||it.client||'', a.tel||'', crPersonName(it.commercialId)||'', (SAV_RES[a.resultat]||[a.resultat])[0], trNum(nt.qualite)||'', trNum(nt.delai)||'', trNum(nt.service)||'', (a.probs||[]).map(p=>(SAV_PROBS.find(x=>x[0]===p)||[p,p])[1]).join(', '), a.note||'', a.rappelLe||'', a.rcRef||'', crPersonName(a.par)||'']; });
+  csvFile('apres_vente_appels_'+todayISO()+'.csv', ['Date','Commande','Type','Client','Téléphone','Commercial','Résultat','Note qualité','Note délai','Note service','Problèmes','Commentaire','Rappeler le','Réclamation','Appelé par'], rows);
+}
+function renderSavModal(){
+  const M = view.savModal; const it = savItems().find(x=>x.k===M.k); const d = M.d;
+  const overlay = el('<div class="modal-overlay"></div>'); const m = el('<div class="modal sav-modal"></div>'); overlay.appendChild(m);
+  if(!it){ view.savModal = null; return el('<div></div>'); }
+  m.appendChild(el('<h2>Appel client · '+esc(it.ref)+'</h2>'));
+  m.appendChild(el('<div class="sav-info"><b>'+esc(it.client||'—')+'</b><br>'+esc(it.article||'')+(it.qte?' · '+it.qte+' pièces':'')+(it.commercialId?'<br>Commercial : '+esc(crPersonName(it.commercialId)):'')+'<br>'+esc(it.etat)+(it.date?' · '+fmtDate(it.date):'')+'</div>'));
+  const tw = el('<div class="frow"></div>'); const tl = el('<div><label>Téléphone du client</label></div>'); const ti = document.createElement('input'); ti.type = 'tel'; ti.placeholder = '05 / 06 / 07…'; ti.value = d.tel||''; ti.className = 'sav-tel-in'; tl.appendChild(ti); tw.appendChild(tl); m.appendChild(tw);
+  const tb = el('<div></div>'); m.appendChild(tb); const drawTel = ()=>{ tb.innerHTML = ''; tb.appendChild(savTelBtns(d.tel)); }; ti.oninput = ()=>{ d.tel = ti.value; drawTel(); }; drawTel();
+  m.appendChild(el('<label style="display:block;margin:12px 0 6px;font-weight:800;">Résultat de l’appel *</label>'));
+  const rr = el('<div class="sav-res"></div>');
+  Object.keys(SAV_RES).forEach(k=>{ const b = el('<button type="button" class="sav-res-b'+(d.resultat===k?' on':'')+'" data-res="'+k+'" style="'+(d.resultat===k?'background:'+SAV_RES[k][1]:'')+'">'+SAV_RES[k][2]+' '+SAV_RES[k][0]+'</button>'); b.onclick = ()=>{ d.resultat = k; render(); }; rr.appendChild(b); });
+  m.appendChild(rr);
+  if(d.resultat==='satisfait' || d.resultat==='pas_satisfait'){
+    const nb = el('<div class="sav-notes"></div>');
+    [['qualite','Qualité des pièces'],['delai','Respect du délai'],['service','Service / commercial']].forEach(([k,l])=>{
+      const r = el('<div class="sav-star-row"><span>'+l+'</span></div>');
+      for(let i=1;i<=5;i++){ const s = el('<button type="button" class="sav-star'+(trNum(d.notes[k])>=i?' on':'')+'" data-k="'+k+'" data-v="'+i+'">★</button>'); s.onclick = ()=>{ d.notes[k] = i; render(); }; r.appendChild(s); }
+      nb.appendChild(r); });
+    m.appendChild(nb);
+  }
+  if(d.resultat==='pas_satisfait'){
+    m.appendChild(el('<label style="display:block;margin:10px 0 6px;font-weight:800;">Quel est le problème ? *</label>'));
+    const pw = el('<div class="sav-probs"></div>');
+    SAV_PROBS.forEach(([k,l])=>{ const on = d.probs.indexOf(k)>=0; const lb = el('<label class="ps-tchk" style="background:'+(on?'#FFD5D0':'#fff')+'"><input type="checkbox" data-prob="'+k+'"'+(on?' checked':'')+'> '+l+'</label>'); lb.querySelector('input').onchange = (e)=>{ if(e.target.checked){ if(d.probs.indexOf(k)<0) d.probs.push(k); } else d.probs = d.probs.filter(x=>x!==k); lb.style.background = e.target.checked ? '#FFD5D0' : '#fff'; }; pw.appendChild(lb); });
+    m.appendChild(pw);
+    m.appendChild(el('<div class="sm-hint">Une réclamation est créée automatiquement et l’admin est prévenu.</div>'));
+  }
+  if(d.resultat==='rappeler' || d.resultat==='injoignable'){
+    const rw = el('<div class="frow"></div>'); const rl = el('<div><label>Rappeler le</label></div>'); const ri = document.createElement('input'); ri.type = 'date'; ri.value = d.rappelLe || (d.resultat==='injoignable' ? new Date(Date.now()+86400000).toISOString().slice(0,10) : ''); d.rappelLe = ri.value; ri.oninput = ()=>{ d.rappelLe = ri.value; }; rl.appendChild(ri); rw.appendChild(rl); m.appendChild(rw);
+  }
+  const nw = el('<div style="margin-top:10px;"><label>Ce que dit le client</label></div>'); const na = document.createElement('textarea'); na.rows = 3; na.value = d.note||''; na.placeholder = 'ex : très content du sweat, il recommande dans 2 semaines'; na.className = 'sav-note-in'; na.oninput = ()=>{ d.note = na.value; }; nw.appendChild(na); m.appendChild(nw);
+  const hist = savAppels(it.k);
+  if(hist.length){ m.appendChild(el('<h3 class="sm-h3">Appels précédents</h3>')); m.appendChild(trTable(['Date','Résultat','Note','Par'], hist.slice().reverse().map(a=>[esc(fmtDT(a.date)), (SAV_RES[a.resultat]||['?'])[2]+' '+esc((SAV_RES[a.resultat]||[a.resultat])[0]), esc(a.note||''), esc(crPersonName(a.par)||'')]))); }
+  const act = el('<div class="actions"></div>');
+  const cancel = el('<button class="btn">Annuler</button>'); cancel.onclick = ()=>{ view.savModal = null; render(); }; act.appendChild(cancel);
+  const ok = el('<button class="btn primary">Enregistrer l’appel</button>');
+  ok.onclick = ()=>{
+    if(!d.resultat){ alert('Choisis le résultat de l’appel.'); return; }
+    if(d.resultat==='pas_satisfait' && !d.probs.length && !String(d.note||'').trim()){ alert('Indique le problème (coche une case ou écris ce que dit le client).'); return; }
+    const S = SAV(); const tel = String(d.tel||'').trim();
+    if(tel && tel!==savTel(it)){
+      const L = it.type==='ps' ? PS().clients : (DATA.clients||[]); const c = L.find(x=>normName(x.nom)===normName(it.client));
+      if(c && !String(c.tel||'').trim()) c.tel = tel; else S.tels[normName(it.client)] = tel;
+    }
+    const ap = {id:'sav_'+Date.now()+Math.floor(Math.random()*1000), k:it.k, type:it.type, refId:it.id, ref:it.ref, client:it.client, tel, date:psNow(), par:view.personId||'', resultat:d.resultat,
+      notes:(d.resultat==='satisfait'||d.resultat==='pas_satisfait') ? {qualite:trNum(d.notes.qualite)||'', delai:trNum(d.notes.delai)||'', service:trNum(d.notes.service)||''} : {}, probs:d.resultat==='pas_satisfait' ? d.probs.slice() : [], note:String(d.note||'').trim(), rappelLe:(d.resultat==='rappeler'||d.resultat==='injoignable') ? (d.rappelLe||'') : ''};
+    if(d.resultat==='pas_satisfait'){
+      DATA.reclamations = Array.isArray(DATA.reclamations) ? DATA.reclamations : [];
+      const ref = trNextRef('RC', DATA.reclamations, 4);
+      const ptxt = ap.probs.map(p=>(SAV_PROBS.find(x=>x[0]===p)||[p,p])[1]).join(', ');
+      DATA.reclamations.push({id:'rc_'+Date.now()+Math.floor(Math.random()*1000), ref, date:psNow(), commandeId: it.type==='cmd' ? it.id : '', commandeRef:it.ref, statut:'nouvelle', reponse:'', motif: ap.probs.indexOf('retard')>=0 && ap.probs.length===1 ? 'retard' : 'qualite', nom:it.client, prenom:'', tel, email:'', note:'Appel après-vente : '+(ptxt||'pas satisfait')+(ap.note?' — '+ap.note:''), source:'apresvente', savId:ap.id});
+      ap.rcRef = ref;
+      DATA.messages = DATA.messages || [];
+      DATA.messages.push({id:'msg_'+Date.now()+'_sav'+Math.random().toString(36).slice(2,6), author:'Après-vente', role:'system', personId:'system', alert:true, text:'📞 Client pas satisfait — '+it.ref+' · '+it.client+(tel?' · '+tel:'')+' : '+(ptxt||'')+(ap.note?' — '+ap.note:'')+' (réclamation '+ref+')', ts:new Date().toISOString()});
+      if(DATA.messages.length>200) DATA.messages = DATA.messages.slice(-200);
+    }
+    S.appels.push(ap);
+    view.savModal = null;
+    saveState('Appel enregistré : '+it.ref+' · '+SAV_RES[d.resultat][0]+(ap.rcRef?' · réclamation '+ap.rcRef+' envoyée à l’admin':''));
+  };
+  act.appendChild(ok); m.appendChild(act);
+  overlay.onclick = e=>{ if(e.target===overlay){ view.savModal = null; render(); } };
+  return overlay;
 }
 // ---- Accueil de chaque compte : ses départements, selon ses accès (comme l'accueil admin) ----
 let HUB_MAIN = false;
@@ -4853,6 +5110,7 @@ function staffMainSpace(p){
   if(r==='personnalisation') return {name:'Département Personnalisation', sub:'DTF · Broderie · Sérigraphie', bg:'#FF5A4D', color:'#fff', ic:PS_ICON};
   if(r==='acheteur') return {name:'Achats / Démarches', sub:'Mes achats à faire', bg:'#FFF6E6', ic:ICONS.paiements};
   if(r==='stockmarket') return {name:'Département Stock Market', sub:'Comptoir · stock · ventes', bg:'#001D51', color:'#fff', ic:SM_ICON};
+  if(r==='apresvente'){ const n = savItems().filter(it=>savEtat(it)==='aappeler').length; return {name:'Département Après-vente', sub:'Appeler les clients après leur commande<br><b>'+n+' à appeler</b>', bg:'#37D6A5', ic:SAV_ICON, badge:n||null}; }
   return {name:'Mon espace', sub:'', bg:'#FFC933', ic:ICONS.equipe};
 }
 function staffSpaces(p){
@@ -6635,7 +6893,8 @@ function renderAdminScreen(extra){
   const isAdminHub = !extra && !isCrea;
   if(isAdminHub && view.adminDept===undefined){ try{ view.adminDept = localStorage.getItem('dj_dept') || null; }catch(e){ view.adminDept = null; } }
   if(isAdminHub && view.adminDept==='sm' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderStockMarket(w, wrap); }
-  if(isAdminHub && view.adminDept && view.adminDept!=='confection' && view.adminDept!=='sm' && !deptList().some(d=>d.id===view.adminDept)) view.adminDept = null;
+  if(isAdminHub && view.adminDept==='sav' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderApresVente(w, wrap); }
+  if(isAdminHub && view.adminDept && view.adminDept!=='confection' && view.adminDept!=='sm' && view.adminDept!=='sav' && !deptList().some(d=>d.id===view.adminDept)) view.adminDept = null;
   if(isAdminHub && view.adminDept==='tricotage' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderTricotage(w, wrap); }
   if(isAdminHub && view.adminDept==='personnalisation' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderPerso(w, wrap); }
   if(isAdminHub && view.adminDept==='crea' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderCrea(w, wrap); }
@@ -6748,6 +7007,13 @@ function renderAdminScreen(extra){
       tx9.appendChild(el('<div class="dept-name">Département Stock Market</div>'));
       tx9.appendChild(el('<div class="dept-sub" style="color:#fff;opacity:.85;">Magasin '+esc(SMD().reglages.nom)+'<br>Comptoir · stock · ventes · fidélité'+(smArrivagesEnAttente().length?'<br><b style="color:#FFC933">'+smArrivagesEnAttente().length+' arrivage(s) à entrer</b>':'')+'</div>'));
       t9.appendChild(tx9);
+      { const n10 = savItems().filter(it=>savEtat(it)==='aappeler').length, pas10 = savItems().filter(it=>savEtat(it)==='pas_satisfait').length;
+        const t10 = el('<button class="dept-tile" style="background:#37D6A5;"></button>');
+        t10.appendChild(el('<div class="dept-ic">'+SAV_ICON+'</div>'));
+        t10.appendChild(el('<div><div class="dept-name">Département Après-vente</div><div class="dept-sub">Appels clients : satisfait ou pas<br>'+(n10?'<b>'+n10+' à appeler</b>':'Rien à appeler')+(pas10?' · <b>'+pas10+' pas satisfait(s)</b>':'')+'</div></div>'));
+        if(n10) t10.appendChild(el('<div class="icon-tile-badge">'+n10+'</div>'));
+        t10.onclick = ()=>{ view.adminDept = 'sav'; view.adminOpen = {}; view.sav = null; try{ localStorage.setItem('dj_dept','sav'); }catch(e){} render(); };
+        grid.appendChild(t10); }
       t9.onclick = ()=>{ view.adminDept = 'sm'; view.adminOpen = {}; view.smk = {open:''}; try{ localStorage.setItem('dj_dept','sm'); }catch(e){} render(); };
       grid.appendChild(t9);
     }
@@ -13062,7 +13328,7 @@ async function saveState(toastMsg){
 // Rafraîchissement automatique : si quelqu'un d'autre a modifié les données, on les récupère.
 let refreshBusy = false;
 function userIsEditing(){
-  if(view.modal||view.matModal||view.matEdit||view.tricoModal||view.psModal||view.crModal||(view.todoOpen && view.td && view.td.sel)||view.personModal||view.catalogueModal||view.clientModal||view.payModal||view.settingsModal||view.importModal||view.scanModal||view.smModal) return true;
+  if(view.modal||view.matModal||view.matEdit||view.tricoModal||view.psModal||view.crModal||(view.todoOpen && view.td && view.td.sel)||view.personModal||view.catalogueModal||view.clientModal||view.payModal||view.settingsModal||view.importModal||view.scanModal||view.smModal||view.savModal) return true;
   const a = document.activeElement;
   return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
