@@ -1961,8 +1961,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.0.2';
-const APP_BUILD = 107;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.0.3';
+const APP_BUILD = 108;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -10722,7 +10722,7 @@ function renderPerso(w, wrap, opts){
   kpi.appendChild(el('<div class="kpi"><div class="num">'+enCours.length+'</div><div class="label">En cours</div></div>'));
   kpi.appendChild(el('<div class="kpi'+(retard?' alert':'')+'"><div class="num">'+retard+'</div><div class="label">En retard</div></div>'));
   kpi.appendChild(el('<div class="kpi"><div class="num">'+aLivrer+'</div><div class="label">Prêtes à envoyer</div></div>'));
-  if(psMoney()){ kpi.appendChild(el('<div class="kpi"><div class="num" style="font-size:18px;">'+fmtDA(caMois)+'</div><div class="label">CA du mois</div></div>'));
+  if(view.role==='admin'){ kpi.appendChild(el('<div class="kpi"><div class="num" style="font-size:18px;">'+fmtDA(caMois)+'</div><div class="label">CA du mois</div></div>'));
   kpi.appendChild(el('<div class="kpi'+(reste>0?' alert':'')+'"><div class="num" style="font-size:18px;">'+fmtDA(reste)+'</div><div class="label">Reste à encaisser</div></div>')); }
   if(!opts.embedded || opts.main) wrap.appendChild(kpi);
 
