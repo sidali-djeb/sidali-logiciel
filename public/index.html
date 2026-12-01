@@ -678,6 +678,13 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .sav-star.on{color:#FFC933;text-shadow:0 0 1px #001D51}
 .sav-probs{display:flex;gap:6px;flex-wrap:wrap}
 @media(max-width:520px){.sav-list{grid-template-columns:1fr}.sav-star-row span{width:120px}}
+.cli-contact input[data-k=clientTel],.cli-contact input[data-k=clientEmail]{background:#FFF1C9}
+.cli-hint{font-size:11px;font-weight:700;color:#B3261E;margin:-4px 0 10px}
+.cli-src{display:inline-block;border:1.5px solid #001D51;border-radius:99px;padding:0 7px;font:800 10px Arial,sans-serif;margin:1px 0}
+.cli-miss{color:#E0392D;font-weight:800;font-size:12px}
+.cli-tel{color:#001D51;font-weight:700;text-decoration:none}
+.cli-name{border:0;background:none;padding:0;text-align:left;cursor:pointer;color:#001D51;font:inherit}
+.cli-name:hover b{text-decoration:underline}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -1994,8 +2001,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.1.0';
-const APP_BUILD = 109;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.2.0';
+const APP_BUILD = 110;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2172,6 +2179,7 @@ function render(){
   if(view.importModal) app.appendChild(renderImportModal());
   if(view.smModal && smCanAccess()) app.appendChild(renderSmModal());
   if(view.savModal && savCanAccess()) app.appendChild(renderSavModal());
+  if(view.cliModal && cliCanAccess()) app.appendChild(renderCliModal());
   if(view.matModal) app.appendChild(renderMatModal());
   if(view.matEdit) app.appendChild(renderMatEdit());
   if(view.todoOpen && view.personId) app.appendChild(renderTodo());
@@ -2385,7 +2393,7 @@ function renderClientCommande(){
   const form = el('<div class="reclam-form"></div>');
   const fld = (label, key, opt)=>{ opt = opt||{}; const w = el('<div class="rf"><label>'+label+'</label></div>'); const i = document.createElement(opt.area?'textarea':'input'); if(opt.area) i.rows = 3; else i.type = opt.type||'text'; if(opt.ph) i.placeholder = opt.ph; if(opt.max) i.maxLength = opt.max; i.value = f[key]||''; i.oninput = ()=>{ f[key] = i.value; }; i.setAttribute('data-cd', key); w.appendChild(i); return w; };
   const r1 = el('<div class="rf-row"></div>'); r1.appendChild(fld('Nom *','nom',{max:60})); r1.appendChild(fld('Prénom *','prenom',{max:60})); form.appendChild(r1);
-  const r2 = el('<div class="rf-row"></div>'); r2.appendChild(fld('Téléphone *','tel',{type:'tel', ph:'ex : 0555 12 34 56', max:20})); r2.appendChild(fld('Email','email',{type:'email', ph:'facultatif', max:80})); form.appendChild(r2);
+  const r2 = el('<div class="rf-row"></div>'); r2.appendChild(fld('Téléphone *','tel',{type:'tel', ph:'ex : 0555 12 34 56', max:20})); r2.appendChild(fld('Email *','email',{type:'email', ph:'ex : nom@gmail.com', max:80})); form.appendChild(r2);
   const r3 = el('<div class="rf-row"></div>'); r3.appendChild(fld('Boutique / société','boutique',{ph:'facultatif', max:80})); r3.appendChild(fld('Ville / wilaya','ville',{max:60})); form.appendChild(r3);
   const r4 = el('<div class="rf-row"></div>'); r4.appendChild(fld('Date de livraison souhaitée','date',{type:'date'})); r4.appendChild(el('<div></div>')); form.appendChild(r4);
   form.appendChild(fld('Précisions (logo, personnalisation, emballage…)','note',{area:true, max:1000}));
@@ -2398,7 +2406,7 @@ function renderClientCommande(){
     else if(f.lignes.some(l=>Object.keys(l.tailles||{}).length && !String(l.couleur||'').trim())) msg = 'Indiquez la couleur de chaque ligne.';
     else if(!v('nom') || !v('prenom')) msg = 'Indiquez votre nom et votre prénom.';
     else if(v('tel').replace(/[^0-9]/g,'').length<9) msg = 'Indiquez un numéro de téléphone valide.';
-    else if(v('email') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('email'))) msg = 'L’adresse email n’est pas valide.';
+    else if(!cliMailOk(v('email'))) msg = 'Indiquez une adresse email valide (obligatoire).';
     if(msg){ err.textContent = msg; return; }
     if(f.hp){ view.cdSent = {ref:'JB', qte:t}; render(); return; }
     let last = 0; try{ last = Number(localStorage.getItem('dj_cmd_last')||0); }catch(e){}
@@ -2441,7 +2449,7 @@ function dmCreerCommande(d){
   c.lignes = (d.lignes||[]).map(l=>({couleur:l.couleur, tailles:Object.assign({}, l.tailles)})); if(!c.lignes.length) c.lignes = [{couleur:'', tailles:{}}];
   c.quantite = d.quantite; c.client = d.boutique || (d.prenom+' '+d.nom).trim(); c.dateLivraisonPrevue = d.dateSouhaitee || '';
   c.notes = 'Demande client '+d.ref+' (site) · '+d.prenom+' '+d.nom+' · '+d.tel+(d.email?' · '+d.email:'')+(d.ville?' · '+d.ville:'')+(d.note?' · '+d.note:'');
-  c.demandeId = d.id; cmdPrefillTissus(c, p);
+  c.demandeId = d.id; c.clientTel = d.tel || ''; c.clientEmail = d.email || ''; cmdPrefillTissus(c, p);
   view.dmOpen = false; view.modal = {mode:'create', data:c}; render();
 }
 function renderDemandesPanel(target){
@@ -5095,6 +5103,174 @@ function renderSavModal(){
   overlay.onclick = e=>{ if(e.target===overlay){ view.savModal = null; render(); } };
   return overlay;
 }
+// =====================================================================
+// ---- CLIENTS : tous les clients de la plateforme au même endroit + téléphone et email obligatoires ----
+// =====================================================================
+function cliMailOk(m){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(m||'').trim()); }
+function cliTelOk(t){ return savTels(t).length>0; }
+function cliTelKey(t){ const l = savTels(t); if(!l.length) return ''; let d = l[0].replace(/\D/g,''); if(d.indexOf('213')===0) d = '0'+d.slice(3); return d; }
+function cliSources(){
+  const out = [];
+  (DATA.clients||[]).forEach(c=>out.push({src:'conf', rec:c, nom:c.nom, tel:c.tel, email:c.email, wilaya:c.wilaya, commune:c.commune, adresse:c.adresse}));
+  PS().clients.forEach(c=>out.push({src:'ps', rec:c, nom:c.nom, tel:c.tel, email:c.email, wilaya:c.wilaya, commune:c.commune, adresse:c.adresse}));
+  TR().clients.forEach(c=>out.push({src:'tr', rec:c, nom:c.nom, tel:c.tel, email:c.email, wilaya:c.wilaya, commune:c.commune, adresse:c.adresse}));
+  SMD().clients.forEach(c=>out.push({src:'sm', rec:c, nom:c.nom, tel:c.tel, email:c.email, wilaya:c.wilaya, commune:c.commune, adresse:c.adresse}));
+  (DATA.demandes||[]).forEach(d=>out.push({src:'site', rec:d, nom:d.boutique || ((d.prenom||'')+' '+(d.nom||'')).trim(), tel:d.tel, email:d.email, wilaya:d.ville}));
+  return out.filter(x=>String(x.nom||'').trim());
+}
+const CLI_SRC = {conf:['Confection','#FFC933'], ps:['Personnalisation','#FF5A4D'], tr:['Tricotage','#37D6A5'], sm:['Magasin','#BFD2FF'], site:['Site web','#E9D5B0']};
+// coordonnées connues d'un client (toutes les fiches qui portent ce nom)
+function cliLookup(nom){
+  const k = normName(nom); if(!k) return null; let tel = '', email = '';
+  cliSources().forEach(x=>{ if(normName(x.nom)!==k) return; if(!tel && cliTelOk(x.tel)) tel = String(x.tel).trim(); if(!email && cliMailOk(x.email)) email = String(x.email).trim(); });
+  if(!tel){ const s = SAV().tels[k]; if(s) tel = s; }
+  return (tel || email) ? {tel, email} : null;
+}
+function cliCheck(data){
+  if(!cliTelOk(data.clientTel)) return 'Le téléphone du client est obligatoire (ex : 0555 12 34 56). Sans téléphone, la commande n’est pas acceptée.';
+  if(!cliMailOk(data.clientEmail)) return 'L’email du client est obligatoire (ex : nom@gmail.com). Sans email, la commande n’est pas acceptée.';
+  return '';
+}
+function cliPrefill(data){ if(!data) return; if((!data.clientTel || !data.clientEmail) && data.client){ const c = cliLookup(data.client); if(c){ if(!data.clientTel) data.clientTel = c.tel; if(!data.clientEmail) data.clientEmail = c.email; } } }
+// enregistre téléphone et email sur la fiche client du département
+function cliStore(arr, nom, tel, email, mk){
+  const k = normName(nom); if(!k) return;
+  let c = arr.find(x=>normName(x.nom)===k);
+  if(!c){ c = mk(); c.nom = String(nom).trim(); arr.push(c); }
+  if(tel) c.tel = String(tel).trim(); if(email) c.email = String(email).trim();
+}
+function cliStoreConf(nom, tel, email){ DATA.clients = DATA.clients || []; cliStore(DATA.clients, nom, tel, email, ()=>blankClient()); }
+function cliStorePs(nom, tel, email){ const a = PS().clients; cliStore(a, nom, tel, email, ()=>({id:'pc_'+Date.now()+Math.floor(Math.random()*1000), ref:trNextRef('PC', a, 3), nom:'', tel:'', adresse:'', wilaya:'', commune:'', note:'', creeLe:new Date().toISOString()})); }
+function cliStoreTr(nom, tel, email){ const a = TR().clients; cliStore(a, nom, tel, email, ()=>({id:'ct_'+Date.now()+Math.floor(Math.random()*1000), ref:trNextRef('CT', a, 3), nom:'', tel:'', adresse:'', wilaya:'', commune:'', note:'', creeLe:new Date().toISOString()})); }
+// remplit téléphone / email quand on choisit un client connu
+function cliAutoFill(m, data){
+  const ci = m.querySelector('input[data-k=client]'), ti = m.querySelector('input[data-k=clientTel]'), ei = m.querySelector('input[data-k=clientEmail]');
+  if(!ci || !ti || !ei) return;
+  const fill = ()=>{ const c = cliLookup(ci.value); if(!c) return; if(!ti.value.trim() && c.tel){ ti.value = c.tel; data.clientTel = c.tel; } if(!ei.value.trim() && c.email){ ei.value = c.email; data.clientEmail = c.email; } };
+  ci.addEventListener('change', fill); ci.addEventListener('blur', fill);
+}
+// ---- annuaire unique : on regroupe les fiches qui ont le même nom ou le même téléphone ----
+function cliAll(){
+  const groups = [], byName = new Map(), byTel = new Map();
+  cliSources().forEach(x=>{
+    const nk = normName(x.nom), tk = cliTelKey(x.tel);
+    let g = byName.get(nk) || (tk && byTel.get(tk));
+    if(!g){ g = {id:'g'+groups.length, noms:new Set(), tels:new Set(), emails:new Set(), src:new Set(), recs:[], wilaya:'', commune:'', adresse:''}; groups.push(g); }
+    g.noms.add(String(x.nom).trim()); if(cliTelOk(x.tel)) savTels(x.tel).forEach(t=>g.tels.add(t)); if(cliMailOk(x.email)) g.emails.add(String(x.email).trim().toLowerCase());
+    g.src.add(x.src); g.recs.push(x); if(!g.wilaya && x.wilaya) g.wilaya = x.wilaya; if(!g.commune && x.commune) g.commune = x.commune; if(!g.adresse && x.adresse) g.adresse = x.adresse;
+    byName.set(nk, g); if(tk) byTel.set(tk, g);
+  });
+  const sav = SAV().tels;
+  groups.forEach(g=>{
+    const keys = new Set(Array.from(g.noms).map(normName));
+    keys.forEach(k=>{ if(sav[k]) savTels(sav[k]).forEach(t=>g.tels.add(t)); });
+    g.nom = Array.from(g.noms)[0];
+    g.cmds = (DATA.commandes||[]).filter(c=>keys.has(normName(c.client)));
+    g.ps = PS().jobs.filter(j=>keys.has(normName(j.client)));
+    g.tr = TR().ventes.filter(v=>keys.has(normName(v.client)));
+    const smIds = new Set(g.recs.filter(r=>r.src==='sm').map(r=>r.rec.id)); g.sm = smVentes().filter(v=>smIds.has(v.clientId));
+    g.dm = g.recs.filter(r=>r.src==='site').map(r=>r.rec);
+    g.ca = g.cmds.reduce((a,c)=>a+trNum((c.paiement||{}).total),0) + g.ps.reduce((a,j)=>a+psTotal(j),0) + g.tr.reduce((a,v)=>a+trNum(v.qte)*trNum(v.prixKg),0) + g.sm.reduce((a,v)=>a+trNum(v.total),0);
+    const dates = [].concat(g.cmds.map(c=>c.dateCommande), g.ps.map(j=>j.date), g.tr.map(v=>v.date), g.sm.map(v=>String(v.date).slice(0,10)), g.dm.map(d=>String(d.date).slice(0,10))).filter(Boolean).sort();
+    g.last = dates.length ? dates[dates.length-1] : '';
+    g.nb = g.cmds.length + g.ps.length + g.tr.length + g.sm.length;
+    g.complet = g.tels.size>0 && g.emails.size>0;
+  });
+  return groups;
+}
+function cliCanAccess(){ return view.role==='admin'; }
+function renderClientsDept(w, wrap){
+  const adm = view.role==='admin';
+  view.cli = view.cli || {q:'', src:'', manque:false};
+  const st = view.cli;
+  const bar0 = el('<div class="dept-bar"></div>');
+  const back = el('<button class="btn small">← Départements</button>');
+  back.onclick = ()=>{ view.adminDept = null; view.cli = null; try{ localStorage.removeItem('dj_dept'); }catch(e){} render(); };
+  bar0.appendChild(back); bar0.appendChild(el('<div class="dept-title">Département Clients · tous les clients de la plateforme</div>')); wrap.appendChild(bar0);
+  const all = cliAll();
+  const kpi = el('<div class="kpi-row"></div>');
+  const noTel = all.filter(g=>!g.tels.size).length, noMail = all.filter(g=>!g.emails.size).length;
+  kpi.appendChild(el('<div class="kpi"><div class="num">'+all.length+'</div><div class="label">Clients</div></div>'));
+  kpi.appendChild(el('<div class="kpi"><div class="num">'+all.filter(g=>g.complet).length+'</div><div class="label">Fiches complètes (tél. + email)</div></div>'));
+  kpi.appendChild(el('<div class="kpi'+(noTel?' alert':'')+'"><div class="num">'+noTel+'</div><div class="label">Sans téléphone</div></div>'));
+  kpi.appendChild(el('<div class="kpi'+(noMail?' alert':'')+'"><div class="num">'+noMail+'</div><div class="label">Sans email</div></div>'));
+  kpi.appendChild(el('<div class="kpi"><div class="num">'+all.filter(g=>g.last && g.last.slice(0,7)===todayISO().slice(0,7)).length+'</div><div class="label">Actifs ce mois-ci</div></div>'));
+  wrap.appendChild(kpi);
+  wrap.appendChild(ioBar([{label:'Tous les clients (Excel)', fn:()=>cliExport(all)}], [{label:'Importer des clients', onFile:importClientsConfFile}]));
+  const fl = el('<div class="sav-filters"></div>');
+  [['','Tous', all.length]].concat(Object.keys(CLI_SRC).map(k=>[k, CLI_SRC[k][0], all.filter(g=>g.src.has(k)).length])).forEach(([k,l,n])=>{ const b = el('<button class="sav-f'+(st.src===k?' on':'')+'" data-src="'+k+'">'+l+' <b>'+n+'</b></button>'); b.onclick = ()=>{ st.src = k; render(); }; fl.appendChild(b); });
+  const mq = el('<button class="sav-f'+(st.manque?' on':'')+'" data-manque="1" style="'+(st.manque?'background:#FF5A4D;color:#fff':'')+'">⚠ Infos manquantes <b>'+all.filter(g=>!g.complet).length+'</b></button>'); mq.onclick = ()=>{ st.manque = !st.manque; render(); }; fl.appendChild(mq);
+  wrap.appendChild(fl);
+  const bar = el('<div class="cat-bar"></div>');
+  const qi = document.createElement('input'); qi.placeholder = 'Rechercher : nom, téléphone, email, wilaya…'; qi.value = st.q; bar.appendChild(qi);
+  const nb = el('<button class="btn primary">+ Nouveau client</button>'); nb.onclick = ()=>{ view.clientModal = {mode:'create', data:blankClient()}; render(); }; bar.appendChild(nb);
+  wrap.appendChild(bar);
+  const body = trSection(wrap, 'Annuaire des clients');
+  const holder = el('<div></div>'); body.appendChild(holder);
+  const draw = ()=>{
+    holder.innerHTML = '';
+    const q = String(st.q||'').toLowerCase().trim(), qd = q.replace(/\D/g,'');
+    let list = all.filter(g=>(!st.src || g.src.has(st.src)) && (!st.manque || !g.complet));
+    if(q) list = list.filter(g=>[Array.from(g.noms).join(' '), Array.from(g.emails).join(' '), g.wilaya, g.commune].join(' ').toLowerCase().indexOf(q)>=0 || (qd.length>=4 && Array.from(g.tels).some(t=>t.replace(/\D/g,'').indexOf(qd)>=0)));
+    list.sort((a,b)=>String(b.last||'').localeCompare(String(a.last||'')) || String(a.nom).localeCompare(String(b.nom)));
+    if(!list.length){ trEmpty(holder, 'Aucun client.'); return; }
+    const head = ['Client','Téléphone','Email','Wilaya','Départements','Commandes'].concat(adm?['Chiffre d’affaires']:[]).concat(['Dernière commande','']);
+    holder.appendChild(trTable(head, list.slice(0, 400).map(g=>{
+      const open = ()=>{ view.cliModal = {g:g.nom, d:{tel:Array.from(g.tels).join(' / '), email:Array.from(g.emails)[0]||'', wilaya:g.wilaya||'', commune:g.commune||'', adresse:g.adresse||''}}; render(); };
+      const nm = el('<button class="cli-name"><b>'+esc(g.nom)+'</b>'+(g.noms.size>1?'<br><small>aussi : '+esc(Array.from(g.noms).slice(1).join(', '))+'</small>':'')+'</button>'); nm.onclick = open;
+      const r = [nm,
+        g.tels.size ? Array.from(g.tels).map(t=>'<a class="cli-tel" href="tel:'+esc(t)+'">'+esc(t)+'</a>').join('<br>') : '<span class="cli-miss">manque</span>',
+        g.emails.size ? Array.from(g.emails).map(esc).join('<br>') : '<span class="cli-miss">manque</span>',
+        esc([g.wilaya, g.commune].filter(Boolean).join(' · ')||'—'),
+        Array.from(g.src).map(k=>'<span class="cli-src" style="background:'+CLI_SRC[k][1]+'">'+CLI_SRC[k][0]+'</span>').join(' '),
+        g.nb ? [g.cmds.length?g.cmds.length+' JB':'', g.ps.length?g.ps.length+' PS':'', g.tr.length?g.tr.length+' tissu':'', g.sm.length?g.sm.length+' magasin':''].filter(Boolean).join(' · ') : (g.dm.length?g.dm.length+' demande(s) site':'—')];
+      if(adm) r.push(g.ca ? fmtDA(g.ca) : '—');
+      r.push(g.last ? esc(fmtDate(g.last)) : '—');
+      r.push(trActions([trBtn(g.complet?'Fiche':'Compléter', open, !g.complet)]));
+      return r;
+    })));
+    if(list.length>400) holder.appendChild(el('<div class="sm-hint">'+list.length+' clients · les 400 premiers sont affichés : utilise la recherche.</div>'));
+  };
+  draw();
+  qi.oninput = ()=>{ st.q = qi.value; draw(); };
+  if(w) w.appendChild(wrap);
+  return w;
+}
+function cliExport(all){
+  csvFile('clients_plateforme_'+todayISO()+'.csv', ['Client','Autres noms','Téléphone','Email','Wilaya','Commune','Adresse','Départements','Commandes confection','Commandes perso','Ventes tissu','Achats magasin','Demandes site','Chiffre d’affaires (DA)','Dernière commande'],
+    all.map(g=>[g.nom, Array.from(g.noms).slice(1).join(', '), Array.from(g.tels).join(' / '), Array.from(g.emails).join(' / '), g.wilaya||'', g.commune||'', g.adresse||'', Array.from(g.src).map(k=>CLI_SRC[k][0]).join(', '), g.cmds.length, g.ps.length, g.tr.length, g.sm.length, g.dm.length, view.role==='admin'?g.ca:'', g.last||'']));
+}
+function renderCliModal(){
+  const M = view.cliModal; const g = cliAll().find(x=>x.noms.has(M.g)); if(!g){ view.cliModal = null; return el('<div></div>'); }
+  const d = M.d, adm = view.role==='admin';
+  const overlay = el('<div class="modal-overlay"></div>'); const m = el('<div class="modal" style="max-width:820px;"></div>'); overlay.appendChild(m);
+  m.appendChild(el('<h2>Client · '+esc(g.nom)+'</h2>'));
+  m.appendChild(el('<div class="sav-info">'+Array.from(g.src).map(k=>'<span class="cli-src" style="background:'+CLI_SRC[k][1]+'">'+CLI_SRC[k][0]+'</span>').join(' ')+(g.noms.size>1?'<br>Noms utilisés : '+esc(Array.from(g.noms).join(', ')):'')+'<br>'+g.nb+' commande(s)'+(adm && g.ca?' · '+fmtDA(g.ca):'')+(g.last?' · dernière le '+fmtDate(g.last):'')+'</div>'));
+  const fr = el('<div class="sm-form"></div>');
+  const fi = (l,k,type,ph)=>{ const w0 = el('<div><label>'+l+'</label></div>'); const i = document.createElement('input'); i.type = type||'text'; if(ph) i.placeholder = ph; i.value = d[k]||''; i.setAttribute('data-k', k); i.oninput = ()=>{ d[k] = i.value; }; w0.appendChild(i); fr.appendChild(w0); };
+  fi('Téléphone *','tel','tel','0555 12 34 56'); fi('Email *','email','email','nom@gmail.com'); fi('Wilaya','wilaya'); fi('Commune','commune'); fi('Adresse','adresse');
+  m.appendChild(fr);
+  const rows = [].concat(g.cmds.map(c=>[esc(c.reference), 'Confection', esc(c.article||''), esc(c.quantite||''), esc(orderEtat(c).label), c.dateCommande?fmtDate(c.dateCommande):'—']),
+    g.ps.map(j=>[esc(j.ref), 'Personnalisation', esc(psTechLabel(j)), esc(j.quantite||''), esc(psStepLabel(j, psEtape(j).i)), j.date?fmtDate(j.date):'—']),
+    g.tr.map(v=>[esc(v.ref), 'Vente tissu', esc((v.tissu||'')+' '+(v.couleur||'')), esc(v.qte||'')+' kg', '—', v.date?fmtDate(v.date):'—']),
+    g.sm.map(v=>[esc(v.ref), 'Magasin', esc((v.lignes||[]).length+' article(s)'), '', fmtDA(v.total), fmtDate(String(v.date).slice(0,10))]),
+    g.dm.map(x=>[esc(x.ref), 'Demande site', esc(x.article||''), esc(x.quantite||''), esc(DM_STATUTS[x.statut]||x.statut||''), fmtDate(String(x.date).slice(0,10))]));
+  m.appendChild(el('<h3 class="sm-h3">Commandes</h3>'));
+  if(rows.length) m.appendChild(trTable(['Réf','Département','Article','Qté','État','Date'], rows)); else m.appendChild(el('<div class="empty-msg">Aucune commande.</div>'));
+  const act = el('<div class="actions"></div>');
+  const cancel = el('<button class="btn">Fermer</button>'); cancel.onclick = ()=>{ view.cliModal = null; render(); }; act.appendChild(cancel);
+  const ok = el('<button class="btn primary">Enregistrer</button>');
+  ok.onclick = ()=>{
+    if(!cliTelOk(d.tel)){ alert('Indique un téléphone valide.'); return; }
+    if(!cliMailOk(d.email)){ alert('Indique un email valide.'); return; }
+    g.recs.forEach(x=>{ if(x.src==='site') return; const r = x.rec; r.tel = String(d.tel).trim(); r.email = String(d.email).trim(); ['wilaya','commune','adresse'].forEach(k=>{ if(String(d[k]||'').trim()) r[k] = String(d[k]).trim(); }); });
+    if(!g.recs.some(x=>x.src==='conf')) cliStoreConf(g.nom, d.tel, d.email);
+    view.cliModal = null; saveState('Client mis à jour : '+g.nom);
+  };
+  act.appendChild(ok); m.appendChild(act);
+  overlay.onclick = e=>{ if(e.target===overlay){ view.cliModal = null; render(); } };
+  return overlay;
+}
 // ---- Accueil de chaque compte : ses départements, selon ses accès (comme l'accueil admin) ----
 let HUB_MAIN = false;
 function staffMainSpace(p){
@@ -6062,9 +6238,12 @@ function smPanelComptoir(panel){
 function smQuickClient(){
   const s = SMD();
   const nom = prompt('Nom du client :', ''); if(nom===null || !nom.trim()) return null;
-  const tel = prompt('Téléphone (facultatif) :', ''); if(tel===null) return null;
+  const tel = prompt('Téléphone du client (obligatoire) :', ''); if(tel===null) return null;
+  if(!cliTelOk(tel)){ alert('Téléphone obligatoire.'); return null; }
+  const email = prompt('Email du client (obligatoire) :', ''); if(email===null) return null;
+  if(!cliMailOk(email)){ alert('Email obligatoire (ex : nom@gmail.com).'); return null; }
   if(tel.trim() && s.clients.some(c=>smUp(c.tel)===smUp(tel))){ alert('Ce numéro existe déjà dans les clients.'); return null; }
-  const c = {id:smId('smc'), ref:trNextRef('CL', s.clients, 4), nom:nom.trim(), tel:tel.trim(), email:'', adresse:'', ajustPts:0, creeLe:psNow()};
+  const c = {id:smId('smc'), ref:trNextRef('CL', s.clients, 4), nom:nom.trim(), tel:tel.trim(), email:email.trim(), adresse:'', ajustPts:0, creeLe:psNow()};
   s.clients.push(c);
   return c;
 }
@@ -6766,7 +6945,7 @@ function renderSmModal(){
     const d = M.data; const isF = M.type==='fourn';
     m.appendChild(el('<h2>'+(M.mode==='create' ? (isF?'Nouveau fournisseur':'Nouveau client '+esc(d.ref)) : (isF?'Fournisseur ':'Client ')+esc(d.nom))+'</h2>'));
     let r = frow(); field(r, 'Nom *', d, 'nom'); if(isF) field(r, 'Contact', d, 'contact');
-    r = frow(); field(r, 'Téléphone', d, 'tel'); field(r, 'Email', d, 'email', {type:'email'});
+    r = frow(); field(r, isF?'Téléphone':'Téléphone *', d, 'tel'); field(r, isF?'Email':'Email *', d, 'email', {type:'email'});
     r = frow(); if(isF){ field(r, 'Ville', d, 'ville'); field(r, 'Délai de livraison (jours)', d, 'delai', {type:'number'}); } else { field(r, 'Wilaya', d, 'wilaya'); field(r, 'Commune', d, 'commune'); }
     if(!isF){ r = frow(); field(r, 'Adresse', d, 'adresse'); field(r, 'Solde / crédit (DA)', d, 'solde', {type:'number'}); field(r, 'Code client (ancien logiciel)', d, 'codeExt'); }
     r = frow(); if(isF) field(r, 'Note', d, 'note');
@@ -6775,6 +6954,8 @@ function renderSmModal(){
     ok.onclick = ()=>{
       d.nom = String(d.nom||'').trim(); if(!d.nom){ alert('Indique le nom.'); return; }
       const arr = isF ? s.fournisseurs : s.clients;
+      if(!isF && !cliTelOk(d.tel)){ alert('Le téléphone du client est obligatoire.'); return; }
+      if(!isF && !cliMailOk(d.email)){ alert('L’email du client est obligatoire (ex : nom@gmail.com).'); return; }
       if(!isF && String(d.tel||'').trim()){ const o = s.clients.find(c=>c.id!==d.id && smUp(c.tel)===smUp(d.tel)); if(o && !confirm('Ce numéro existe déjà pour '+o.nom+' ('+(o.ref||'')+'). Enregistrer quand même ?')) return; }
       const i = arr.findIndex(x=>x.id===d.id); if(i>=0) arr[i] = d; else { d.creeLe = psNow(); arr.push(d); }
       view.smModal = null; saveState((isF?'Fournisseur':'Client')+' enregistré : '+d.nom);
@@ -6894,7 +7075,8 @@ function renderAdminScreen(extra){
   if(isAdminHub && view.adminDept===undefined){ try{ view.adminDept = localStorage.getItem('dj_dept') || null; }catch(e){ view.adminDept = null; } }
   if(isAdminHub && view.adminDept==='sm' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderStockMarket(w, wrap); }
   if(isAdminHub && view.adminDept==='sav' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderApresVente(w, wrap); }
-  if(isAdminHub && view.adminDept && view.adminDept!=='confection' && view.adminDept!=='sm' && view.adminDept!=='sav' && !deptList().some(d=>d.id===view.adminDept)) view.adminDept = null;
+  if(isAdminHub && view.adminDept==='cli' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderClientsDept(w, wrap); }
+  if(isAdminHub && view.adminDept && view.adminDept!=='confection' && view.adminDept!=='sm' && view.adminDept!=='sav' && view.adminDept!=='cli' && !deptList().some(d=>d.id===view.adminDept)) view.adminDept = null;
   if(isAdminHub && view.adminDept==='tricotage' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderTricotage(w, wrap); }
   if(isAdminHub && view.adminDept==='personnalisation' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderPerso(w, wrap); }
   if(isAdminHub && view.adminDept==='crea' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderCrea(w, wrap); }
@@ -7014,6 +7196,12 @@ function renderAdminScreen(extra){
         if(n10) t10.appendChild(el('<div class="icon-tile-badge">'+n10+'</div>'));
         t10.onclick = ()=>{ view.adminDept = 'sav'; view.adminOpen = {}; view.sav = null; try{ localStorage.setItem('dj_dept','sav'); }catch(e){} render(); };
         grid.appendChild(t10); }
+      { const ca = cliAll(); const nm = ca.filter(g=>!g.complet).length;
+        const t11 = el('<button class="dept-tile" style="background:#E9D5B0;"></button>');
+        t11.appendChild(el('<div class="dept-ic">'+(ICONS.clients||HOME_IC.client)+'</div>'));
+        t11.appendChild(el('<div><div class="dept-name">Département Clients</div><div class="dept-sub">Tous les clients de la plateforme<br><b>'+ca.length+' client(s)</b>'+(nm?' · <b>'+nm+' sans tél. ou email</b>':'')+'</div></div>'));
+        t11.onclick = ()=>{ view.adminDept = 'cli'; view.adminOpen = {}; view.cli = null; try{ localStorage.setItem('dj_dept','cli'); }catch(e){} render(); };
+        grid.appendChild(t11); }
       t9.onclick = ()=>{ view.adminDept = 'sm'; view.adminOpen = {}; view.smk = {open:''}; try{ localStorage.setItem('dj_dept','sm'); }catch(e){} render(); };
       grid.appendChild(t9);
     }
@@ -9409,7 +9597,7 @@ function renderClientModal(){
     inp.value = value||''; inp.oninput = ()=>onchange(inp.value); w.appendChild(inp); return w;
   }
   frow([ field('Nom du client *', data.nom, v=>data.nom=v, 'text', 'ex : Boutique Amel') ]);
-  frow([ field('Téléphone', data.tel, v=>data.tel=v, 'tel', 'ex : 0555 12 34 56') ]);
+  frow([ field('Téléphone *', data.tel, v=>data.tel=v, 'tel', 'ex : 0555 12 34 56'), field('Email *', data.email, v=>data.email=v, 'email', 'ex : nom@gmail.com') ]);
   frow([ field('Adresse', data.adresse, v=>data.adresse=v, 'text', 'N°, rue, quartier…') ]);
   const wWrap = el('<div></div>'); wWrap.appendChild(el('<label>Wilaya</label>'));
   const wSel = document.createElement('select');
@@ -9435,8 +9623,10 @@ function renderClientModal(){
   save.onclick = ()=>{
     const nom = String(data.nom||'').trim();
     if(!nom){ alert('Le nom du client est obligatoire.'); return; }
+    if(!cliTelOk(data.tel)){ alert('Le téléphone du client est obligatoire.'); return; }
+    if(!cliMailOk(data.email)){ alert('L’email du client est obligatoire (ex : nom@gmail.com).'); return; }
     if((DATA.clients||[]).some(c=>c.id!==data.id && normName(c.nom)===normName(nom))){ alert('Un client avec ce nom existe déjà.'); return; }
-    data.nom = nom; data.tel = String(data.tel||'').trim(); data.adresse = String(data.adresse||'').trim(); data.commune = String(data.commune||'').trim();
+    data.nom = nom; data.tel = String(data.tel||'').trim(); data.email = String(data.email||'').trim(); data.adresse = String(data.adresse||'').trim(); data.commune = String(data.commune||'').trim();
     DATA.clients = DATA.clients || [];
     if(mode==='create'){
       DATA.clients.push(data);
@@ -9643,8 +9833,13 @@ function renderModal(){
   m.appendChild(el('<div class="grp-head" style="background:#001D51">Identité article / commande</div>'));
   frow([
     field(mode==='create' ? 'Référence (automatique, modifiable)' : 'Référence', data.reference, v=>data.reference=v),
-    comboField('Client', data.client, clientNames(), v=>data.client=v, 'Nouveau client…')
+    comboField('Client *', data.client, clientNames(), v=>{ data.client=v; const c = cliLookup(v); if(c){ const ti = m.querySelector('input[data-k=clientTel]'), ei = m.querySelector('input[data-k=clientEmail]'); if(ti && !ti.value.trim() && c.tel){ ti.value = c.tel; data.clientTel = c.tel; } if(ei && !ei.value.trim() && c.email){ ei.value = c.email; data.clientEmail = c.email; } } }, 'Nouveau client…')
   ]);
+  { cliPrefill(data);
+    const cr = el('<div class="frow cli-contact"></div>');
+    [['Téléphone du client *','clientTel','tel','0555 12 34 56'],['Email du client *','clientEmail','email','nom@gmail.com']].forEach(([l,k,t,ph])=>{ const w0 = el('<div><label>'+l+'</label></div>'); const i = document.createElement('input'); i.type = t; i.placeholder = ph; i.value = data[k]||''; i.setAttribute('data-k', k); i.oninput = ()=>{ data[k] = i.value; }; w0.appendChild(i); cr.appendChild(w0); });
+    m.appendChild(cr);
+    if(!data.pourSM) m.appendChild(el('<div class="cli-hint">Téléphone et email obligatoires : sans eux, la commande n’est pas acceptée.</div>')); }
   // Commercial responsable du suivi de cette commande
   const comWrap = el('<div></div>');
   comWrap.appendChild(el('<label>Commercial responsable (suit la commande)</label>'));
@@ -9918,6 +10113,9 @@ function renderModal(){
     try{ data.consoPrevue = consoPrevueCmd(data).map(r=>({couleur:r.couleur, tissu:r.tissu, pieces:r.pieces, total:r.total, unite:r.unite})); }catch(e){}
     { const mq = foCheck(); if(mq.length && !confirm('Attention : il manque '+mq.map(x=>fmtQ(x.manque)+' '+x.f.unite+' de '+x.f.nom).join(', ')+'.\nEnregistrer quand même la commande ?')) return; }
     if(mode==='create' && !data.commercialId){ alert('Choisis le commercial responsable de cette commande.'); return; }
+    if(!String(data.client||'').trim() && !data.pourSM){ alert('Indique le client.'); return; }
+    if(!data.pourSM && (mode==='create' || String(data.clientTel||'').trim() || String(data.clientEmail||'').trim())){ const er = cliCheck(data); if(er){ alert(er); return; } }
+    if(String(data.client||'').trim() && (data.clientTel || data.clientEmail)) cliStoreConf(data.client, cliTelOk(data.clientTel) ? data.clientTel : '', cliMailOk(data.clientEmail) ? data.clientEmail : '');
     data.client = String(data.client||'').trim(); data.article = String(data.article||'').trim();
     data.tissusSup = (Array.isArray(data.tissusSup) ? data.tissusSup : []).filter(t=>t && t.tissu);
     data.lignes = data.lignes.filter((l,i)=>l.couleur || Object.keys(l.tailles||{}).length || data.lignes.length===1);
@@ -10545,6 +10743,7 @@ function renderTricoModal(){
     const upd = ()=>{ const tt = trNum(data.qte)*trNum(data.prixKg); const b = trBenef(data); totalBox.innerHTML = 'Total : '+fmtDA(tt)+'  ·  Reste : '+fmtDA(tt-trNum(data.paye))+'<br><span style="color:'+(b.benef>=0?'#1E7A34':'#E0392D')+'">Bénéfice : '+fmtDA(b.benef)+' · marge '+b.marge.toFixed(1)+' %</span>'; };
     const autoCout = ()=>{ if(!data._coutManuel){ const c = trCoutMoyenFini(data.tissu, data.couleur); data.coutKg = c ? Math.round(c*100)/100 : ''; const ci = m.querySelector('input[data-k=coutKg]'); if(ci) ci.value = data.coutKg; } upd(); };
     frow([field('Date','date',{type:'date'}), field('Client *','client',{list:'dl-tr-clients'})]);
+    cliPrefill(data); frow([field('Téléphone du client *','clientTel',{type:'tel', ph:'0555 12 34 56'}), field('Email du client *','clientEmail',{type:'email', ph:'nom@gmail.com'})]);
     frow([field('Tissu *','tissu',{list:'dl-tr-tissus', onchange:autoCout}), field('Couleur','couleur',{onchange:autoCout})]);
     frow([field('Quantité (kg) *','qte',{type:'number', onchange:upd}), field('Prix de vente / kg (DA)','prixKg',{type:'number', onchange:upd})]);
     frow([field('Coût de revient / kg (DA)','coutKg',{type:'number', onchange:()=>{ data._coutManuel = true; upd(); }}), field('Montant payé (DA)','paye',{type:'number', onchange:upd})]);
@@ -10606,7 +10805,9 @@ function renderTricoModal(){
       data.tissu=String(data.tissu).trim().toUpperCase(); data.couleur=String(data.couleur||'').trim().toUpperCase();
       const dispo = (trFiniStock().find(x=>trFiniKey(x.tissu,x.couleur)===trFiniKey(data.tissu,data.couleur))||{stock:0}).stock + (mode==='edit' ? trNum((t.ventes.find(x=>x.id===data.id)||{}).qte) : 0);
       if(trNum(data.qte) > dispo && !confirm('Attention : stock disponible '+trKg(dispo)+' seulement pour '+data.tissu+(data.couleur?' '+data.couleur:'')+'. Continuer ?')) return;
+      if(mode==='create' || String(data.clientTel||'').trim() || String(data.clientEmail||'').trim()){ const er = cliCheck(data); if(er){ alert(er); return; } }
       data.client = String(data.client).trim(); trEnsureClient(data.client);
+      cliStoreTr(data.client, cliTelOk(data.clientTel) ? data.clientTel : '', cliMailOk(data.clientEmail) ? data.clientEmail : '');
     }
     delete data._coutManuel;
     const arr = t[lists[type]];
@@ -10757,7 +10958,7 @@ function psAValiderPour(){ return PS().jobs.filter(j=>psAValider(j) && (view.rol
 function psLancerCommande(j){
   const s = psSuite(j); if(!s) return;
   const n = psBlankJob(psTechs(j)[0]);
-  ['client','article','couleurSupport','tissu','cmdId','cmdRef','commercialId'].forEach(k=>{ if(j[k]!=null) n[k] = j[k]; });
+  ['client','clientTel','clientEmail','article','couleurSupport','tissu','cmdId','cmdRef','commercialId'].forEach(k=>{ if(j[k]!=null) n[k] = j[k]; });
   n.techniques = psTechs(j).slice(); n.technique = n.techniques[0];
   n.zones = JSON.parse(JSON.stringify(j.zones||[])); n.tissusSup = JSON.parse(JSON.stringify(j.tissusSup||[]));
   n.maquettes = (j.maquettes||[]).slice(); n.maquette = j.maquette || n.maquettes[0] || '';
@@ -11385,6 +11586,7 @@ function renderPsModal(){
         lb.appendChild(cb); lb.appendChild(document.createTextNode(' '+PS_TECH[k].label)); row.appendChild(lb);
       });
       tw.appendChild(row); frow([tw, field('Client *','client',{list:'dl-ps-clients'})]); }
+    if(!data.cmdId && data.auto!=='echantillon' && data.auto!=='crea'){ cliPrefill(data); frow([field('Téléphone du client *','clientTel',{type:'tel', ph:'0555 12 34 56'}), field('Email du client *','clientEmail',{type:'email', ph:'nom@gmail.com'})]); }
     frow([field('Article / support','article',{list:'dl-ps-articles', ph:'ex : T-shirt, Hoodie, Casquette'})]);
     // tissu du support + sa couleur, et autres tissus (comme dans les commandes)
     { const tlist = Object.keys((DATA.lists||{}).tissus||{}).sort();
@@ -11534,6 +11736,7 @@ function renderPsModal(){
     if(type==='job'){
       if(!String(data.client||'').trim()){ alert('Indique le client.'); return; }
       if(!(trNum(data.quantite)>0)){ alert('Indique la quantité.'); return; }
+      if(!data.cmdId && data.auto!=='echantillon' && data.auto!=='crea' && (mode==='create' || String(data.clientTel||'').trim() || String(data.clientEmail||'').trim())){ const er = cliCheck(data); if(er){ alert(er); return; } }
       if(psSuite(data) && !data.suite.jobId && !(trNum(data.suite.quantite)>0)){ alert('Indique la quantité de la commande à lancer après l\u2019échantillon (ou choisis « S\u2019arrêter à l\u2019échantillon »).'); return; }
       if(data.type!=='echantillon') delete data.suite; else if(data.suite && data.suite.mode!=='commande') data.suite = {mode:'stop'}; else if(data.suite && data.suite.refuse){ delete data.suite.refuse; delete data.suite.refusePar; }
       data.client = String(data.client).trim(); data.techniques = psTechs(data); data.technique = data.techniques[0]; data.etape = Math.min(Number(data.etape)||0, psSteps(data).length-2);
@@ -11542,6 +11745,7 @@ function renderPsModal(){
       data.zones = (data.zones||[]).filter(z=>z.zone); data.tissusSup = (data.tissusSup||[]).filter(t=>t && t.tissu);
       if(mode==='create' && !data.etapesDates[0]){ data.etapesDates[0] = psNow(); }
       psEnsureClient(data.client);
+      if(data.clientTel || data.clientEmail) cliStorePs(data.client, cliTelOk(data.clientTel) ? data.clientTel : '', cliMailOk(data.clientEmail) ? data.clientEmail : '');
     }
     if(type==='conso' && !String(data.nom||'').trim()){ alert('Le nom de l\'article est obligatoire.'); return; }
     if(type==='mvt' && !(trNum(data.qte)>0)){ alert('Indique une quantité.'); return; }
@@ -13328,7 +13532,7 @@ async function saveState(toastMsg){
 // Rafraîchissement automatique : si quelqu'un d'autre a modifié les données, on les récupère.
 let refreshBusy = false;
 function userIsEditing(){
-  if(view.modal||view.matModal||view.matEdit||view.tricoModal||view.psModal||view.crModal||(view.todoOpen && view.td && view.td.sel)||view.personModal||view.catalogueModal||view.clientModal||view.payModal||view.settingsModal||view.importModal||view.scanModal||view.smModal||view.savModal) return true;
+  if(view.modal||view.matModal||view.matEdit||view.tricoModal||view.psModal||view.crModal||(view.todoOpen && view.td && view.td.sel)||view.personModal||view.catalogueModal||view.clientModal||view.payModal||view.settingsModal||view.importModal||view.scanModal||view.smModal||view.savModal||view.cliModal) return true;
   const a = document.activeElement;
   return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
