@@ -691,6 +691,17 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .djc-welcome{background:#001D51!important;color:#fff;font-size:15px}.djc-welcome span{font-size:12px;opacity:.85}
 .smk-tarifs{display:flex;align-items:center;gap:6px;margin:4px 0 8px;flex-wrap:wrap}.smk-tarifs label{font-weight:800;font-size:12px;margin-right:2px}
 .smk-tarifs button{border:2px solid #001D51;background:#fff;color:#001D51;border-radius:99px;padding:4px 12px;font-weight:800;font-size:12px;cursor:pointer}.smk-tarifs button.on{background:#001D51;color:#FFC933}
+.ps-rep-tag{display:inline-block;margin-top:3px;background:#FF5A4D;color:#fff;border:2px solid #001D51;border-radius:99px;padding:0 7px;font-size:10px;font-weight:900}
+.ps-rep-title{background:#FF5A4D!important;color:#fff!important}
+.ps-rep-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:2px solid #001D51;border-radius:12px;background:#fff;padding:8px 10px;margin-bottom:6px;font-size:13px;line-height:1.5}
+.ps-rep-main{display:flex;gap:10px;align-items:flex-start;flex:1;min-width:240px}.ps-rep-img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:2px solid #001D51;cursor:zoom-in}
+.ps-rep-st{display:inline-block;border:2px solid #001D51;border-radius:99px;padding:0 8px;font-size:11px;font-weight:900}
+.ps-rep-q{color:#E0392D}.ps-rep-note{font-style:italic}.ps-rep-ko{color:#E0392D;font-weight:700}.ps-rep-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ps-rep-wait{font-size:12px;font-weight:800;color:#8a6d00}
+.ps-rep-h{font-weight:900;font-size:16px;margin:18px 0 6px;color:#E0392D}.ps-rep-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.ps-prob-sub{font-size:13px;margin:-4px 0 10px;opacity:.85}.ps-prob-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.ps-prob-modal label{display:block;font-weight:800;font-size:12px;margin-bottom:3px}.ps-prob-modal input,.ps-prob-modal select,.ps-prob-modal textarea{width:100%;box-sizing:border-box}
+.ps-prob-note,.ps-prob-photo{margin-top:10px}.ps-prob-photo img{display:block;max-width:160px;border-radius:10px;border:2px solid #001D51;margin:4px 0}
+.ps-prob-btn{border-color:#E0392D!important;color:#E0392D!important}.ps-my-rep{margin-top:8px;font-size:13px;font-weight:700;color:#1E7A34}.ps-my-rep.bad{color:#E0392D}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -2007,8 +2018,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.5.0';
-const APP_BUILD = 115;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.6.1';
+const APP_BUILD = 117;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2170,8 +2181,9 @@ function render(){
   if(view.tricoModal) app.appendChild(renderTricoModal());
   if(view.tricoLotView) app.appendChild(renderTricoLotView());
   if(view.psModal) app.appendChild(renderPsModal());
-  if(view.psView && !view.psModal && !view.psSend) app.appendChild(renderPsView());
+  if(view.psView && !view.psModal && !view.psSend && !view.psProb) app.appendChild(renderPsView());
   if(view.psSend) app.appendChild(renderPsSend());
+  if(view.psProb) app.appendChild(renderPsProbModal());
   if(view.rcOpen && view.role==='admin' && !view.orderView) app.appendChild(renderReclamModal());
   if(view.dmOpen && (view.role==='admin' || view.role==='commercial') && !view.modal) app.appendChild(renderDemandesModal());
   if(view.esModal) app.appendChild(renderEsModal());
@@ -7179,7 +7191,7 @@ function renderStaffDept(dep){
   w.appendChild(wrap);
   return w;
 }
-const ROLE_TILES = {crea:['conso','catalogue','listes'], superviseur:['commandes']};
+const ROLE_TILES = {crea:['commandes','conso','catalogue','listes'], superviseur:['commandes']};
 const TILE_CHOICES = [['commandes','Commandes (lecture seule)'],['stats','Statistiques'],['delai','Calculateur de délai'],['conso','Consommation tissu'],['recherche','Recherche par référence'],['clients','Clients (lecture seule)'],['paiements','Paiements (lecture seule)'],['catalogue','Catalogue produits'],['listes','Matières premières']];
 function allowedTiles(p){
   const def = ROLE_TILES[p && p.role] || [];
@@ -9549,7 +9561,7 @@ function renderTable(onlyMine){
     const vb = document.createElement('button'); vb.className='btn small primary'; vb.textContent='Afficher'; vb.style.marginRight='6px';
     vb.onclick = ()=>{ view.orderView = c.id; render(); };
     editTd.appendChild(vb);
-    if(!RO_MODE){
+    if(!RO_MODE || view.role==='crea'){
       const b = document.createElement('button'); b.className='btn small'; b.textContent='Modifier';
       b.onclick = ()=>{ view.modal = {mode:'edit', data:JSON.parse(JSON.stringify(c))}; render(); };
       editTd.appendChild(b);
@@ -11050,6 +11062,10 @@ const PS_DEST = {commercial:'au commercial', emballage:'à l\'emballage'};
 function psStepLabel(j, i){ const st = psSteps(j); if(i===st.length-1 && j.destination) return 'Envoyée '+PS_DEST[j.destination]; return st[i]; }
 function psSetEtape(j, i){
   const last = psSteps(j).length-1;
+  if(i>=last-1 && psRepOpen(j).length){ const n = psRepQteOpen(j), nc = psRepOpen(j).filter(r=>r.statut==='refait').length;
+    const msg = j.ref+' : '+n+' pièce(s) ratée(s) pas encore '+(nc===psRepOpen(j).length?'contrôlée(s)':'refaite(s) / contrôlée(s)')+'.';
+    if(view.role!=='admin'){ alert('Impossible de terminer. '+msg+' Refais-les puis fais valider le contrôle.'); render(); return; }
+    if(!confirm(msg+' Terminer quand même (admin) ?')){ render(); return; } }
   { const f = psQteFaite(j), q = trNum(j.quantite); if(i>=last-1 && f!==null && q && f<q && !confirm('Seulement '+f+' / '+q+' pièces faites pour '+j.ref+'. La marquer quand même comme terminée ?')) { render(); return; } }
   if(i>=last){ view.psSend = j.id; render(); return; }       // l'envoi demande de choisir commercial ou emballage
   j.etape = i; j.etapesDates = j.etapesDates || {}; j.etapesDates[i] = psNow();
@@ -11198,6 +11214,7 @@ function psPanelEval(panel){
     body.appendChild(el('<div style="font-weight:800;margin:14px 0 6px;">À améliorer ('+pb.length+')</div>'));
     body.appendChild(trTable(['Réf.','Client','Technique','Délai','Satisfaction','Remarque'], pb.map(j=>{ const dl = psDelai(j); return ['<b>'+esc(j.ref)+'</b>', esc(j.client||''), psTechLabel(j), dl?'<span style="color:'+(dl.late?'#E0392D':'#1E7A34')+'">'+dl.txt+'</span>':'—', j.satisfaction==='non'?'<b style="color:#E0392D">Pas satisfait</b>':(j.satisfaction==='oui'?'<span style="color:#1E7A34">Satisfait</span>':'—'), esc(j.satisfactionNote||'')]; })));
   }
+  psRepStats(body, view.perso.evalPer);
 }
 function psMyEval(wrap){
   const me = currentPerson(); if(!me) return;
@@ -11206,6 +11223,8 @@ function psMyEval(wrap){
   const b = el('<div class="section-body"></div>');
   if(!st.fin) b.appendChild(el('<div class="empty-msg" style="text-align:left;">Pas encore de commande terminée : ton évaluation apparaîtra ici (délai et satisfaction client).</div>'));
   else b.appendChild(psEvalCard(st));
+  { const lim = new Date(Date.now()-30*86400000).toISOString(); let n = 0, q = 0; PS().jobs.forEach(j=>psReps(j).forEach(r=>{ if(r.resp===me.id && String(r.date)>=lim){ n++; q += trNum(r.qte); } }));
+    b.appendChild(el('<div class="ps-my-rep'+(q?' bad':'')+'">'+(q?'⚠ Pièces ratées (30 derniers jours) : <b>'+q+'</b> ('+n+' problème(s))':'✓ Aucune pièce ratée sur les 30 derniers jours')+'</div>')); }
   wrap.appendChild(b);
 }
 // commercial : satisfaction des commandes reçues
@@ -11391,8 +11410,147 @@ function renderPerso(w, wrap, opts){
 }
 
 // ---- Commandes de personnalisation (toutes, ou par technique) ----
+// ---- Personnalisation : pièces ratées → à refaire → contrôle ----
+const PS_PROB_CAUSES = ['Mauvaise impression','Mauvais placement / décalé','Brûlé / trop pressé','Mal pressé / se décolle','Mauvaise couleur','Erreur de fichier / maquette','Mauvaise taille du logo','Broderie ratée / fil cassé','Vêtement abîmé / taché','Autre'];
+const PS_REP_ST = {arefaire:['À refaire','#FF5A4D','#fff'], refait:['Refait · à contrôler','#FFC933','#001D51'], controle:['Contrôlé OK','#37D6A5','#001D51']};
+function psReps(j){ return (j && Array.isArray(j.reprises)) ? j.reprises : []; }
+function psRepOpen(j){ return psReps(j).filter(r=>r.statut!=='controle'); }
+function psRepQteOpen(j){ return psRepOpen(j).reduce((a,r)=>a+trNum(r.qte),0); }
+function psCanControl(){ const p = currentPerson(); return view.role==='admin' || (p && p.role==='superviseur') || allowedPs(p).indexOf('eval')>=0; }
+function psPName(id){ const p = (DATA.people||[]).find(x=>x.id===id); return p ? p.name : '—'; }
+function psRepTech(j, r){ return (r && r.tech && PS_TECH[r.tech]) ? r.tech : psTechs(j)[0]; }
+function psRepStaff(){
+  const l = (DATA.people||[]).filter(p=>p.active!==false && p.role!=='admin' && (p.role==='personnalisation' || (Array.isArray(p.psTiles) && p.psTiles.length)));
+  const me = currentPerson(); if(me && !l.some(p=>p.id===me.id)) l.unshift(me);
+  return l;
+}
+function psRepNotify(j, txt){
+  const me = currentPerson(); DATA.messages = DATA.messages || [];
+  const ids = (DATA.people||[]).filter(p=>p.active!==false && p.role==='admin').map(p=>p.id);
+  const com = psCommercialId(j); if(com && ids.indexOf(com)<0) ids.push(com);
+  ids.filter(id=>id!==view.personId).forEach((id,k)=>DATA.messages.push({id:'msg_'+Date.now()+'_rp'+k+'_'+Math.random().toString(36).slice(2,6), author:(me?me.name:'Djeb’s Pilot'), role:view.role, personId:view.personId||'system', to:id, psId:j.id, text:txt, ts:new Date().toISOString()}));
+  if(DATA.messages.length>200) DATA.messages = DATA.messages.slice(-200);
+}
+function psProbOpen(j){
+  const defs = psStepDefs(j); const e = psEtape(j);
+  view.psProb = {jobId:j.id, data:{qte:'', etapeKey:(defs[Math.min(e.i, e.last-2)]||defs[0]).key, cause:'', note:'', photo:'', resp:view.personId||''}};
+  render();
+}
+function renderPsProbModal(){
+  const M = view.psProb; const j = psJob(M.jobId); const d = M.data;
+  const overlay = el('<div class="modal-overlay"></div>'); const m = el('<div class="modal ps-prob-modal"></div>'); overlay.appendChild(m);
+  const close = ()=>{ view.psProb = null; render(); };
+  if(!j){ m.appendChild(el('<h2>Commande introuvable</h2>')); const a = el('<div class="actions"></div>'); const c = el('<button class="btn">Fermer</button>'); c.onclick = close; a.appendChild(c); m.appendChild(a); return overlay; }
+  m.appendChild(el('<h2>⚠ Signaler un problème · '+esc(j.ref)+'</h2>'));
+  m.appendChild(el('<div class="ps-prob-sub">'+esc(j.client||'')+(j.article?' · '+esc(j.article):'')+' · '+esc(psTechLabel(j))+' · '+esc(j.quantite||'?')+' pcs. Les pièces ratées passent en « à refaire », puis un responsable contrôle avant de terminer la commande.</div>'));
+  const g = el('<div class="ps-prob-grid"></div>'); m.appendChild(g);
+  const box = (lab)=>{ const w = el('<div><label>'+lab+'</label></div>'); g.appendChild(w); return w; };
+  { const w = box('Nombre de pièces ratées *'); const i = document.createElement('input'); i.type='number'; i.min='1'; i.inputMode='numeric'; i.setAttribute('data-k','qte'); i.value = d.qte; i.oninput = ()=>{ d.qte = i.value; }; w.appendChild(i); }
+  { const w = box('À quelle étape ?'); const s = document.createElement('select'); s.setAttribute('data-k','etape'); psStepDefs(j).slice(0, -2).forEach(x=>{ const o = document.createElement('option'); o.value = x.key; o.textContent = x.label; if(x.key===d.etapeKey) o.selected = true; s.appendChild(o); }); s.onchange = ()=>{ d.etapeKey = s.value; }; w.appendChild(s); }
+  { const w = box('Cause *'); const s = document.createElement('select'); s.setAttribute('data-k','cause'); [''].concat(PS_PROB_CAUSES).forEach(c=>{ const o = document.createElement('option'); o.value = c; o.textContent = c || '— Choisir —'; if(c===d.cause) o.selected = true; s.appendChild(o); }); s.onchange = ()=>{ d.cause = s.value; }; w.appendChild(s); }
+  { const w = box('Qui a fait l’erreur ?'); const s = document.createElement('select'); s.setAttribute('data-k','resp'); [['','Je ne sais pas']].concat(psRepStaff().map(p=>[p.id, p.name+(p.id===view.personId?' (moi)':'')])).concat([['ext','Fournisseur / client (fichier, vêtement…)']]).forEach(([k,l])=>{ const o = document.createElement('option'); o.value = k; o.textContent = l; if(k===d.resp) o.selected = true; s.appendChild(o); }); s.onchange = ()=>{ d.resp = s.value; }; w.appendChild(s); }
+  { const w = el('<div class="ps-prob-note"><label>Note : explique ce qui s’est passé *</label></div>'); const t = document.createElement('textarea'); t.rows = 3; t.setAttribute('data-k','note'); t.placeholder = 'ex : le film DTF a mal accroché sur 3 pièces, logo décollé au lavage test'; t.value = d.note; t.oninput = ()=>{ d.note = t.value; }; w.appendChild(t); m.appendChild(w); }
+  { const w = el('<div class="ps-prob-photo"><label>Photo du problème (facultatif)</label></div>'); if(d.photo) w.appendChild(el('<img src="'+d.photo+'" alt="">'));
+    const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.onchange = async ()=>{ const f = (fi.files||[])[0]; if(!f) return; try{ d.photo = await resizeImageFileJpeg(f, 900, 0.8); render(); }catch(e){ alert('Photo illisible.'); } }; w.appendChild(fi); m.appendChild(w); }
+  const a = el('<div class="actions"></div>'); m.appendChild(a);
+  const c = el('<button class="btn">Annuler</button>'); c.onclick = close; a.appendChild(c);
+  const ok = el('<button class="btn primary ps-prob-ok">Enregistrer · à refaire</button>'); a.appendChild(ok);
+  ok.onclick = ()=>{
+    const q = Math.floor(trNum(d.qte));
+    if(!(q>0)){ alert('Indique le nombre de pièces ratées.'); return; }
+    if(trNum(j.quantite) && q>trNum(j.quantite) && !confirm(q+' pièces ratées alors que la commande est de '+j.quantite+'. Continuer ?')) return;
+    if(!d.cause){ alert('Choisis la cause du problème.'); return; }
+    if(String(d.note||'').trim().length<4){ alert('Écris une note pour expliquer ce qui s’est passé.'); return; }
+    const def = psStepDefs(j).find(x=>x.key===d.etapeKey) || psStepDefs(j)[0];
+    const tech = def.key.indexOf('|')>0 ? def.key.split('|')[0] : (psTechs(j).length===1 ? psTechs(j)[0] : '');
+    const r = {id:'rp_'+Date.now()+'_'+Math.random().toString(36).slice(2,5), date:psNow(), par:view.personId||'', resp:d.resp||'', qte:q, etape:def.label, etapeKey:def.key, tech, cause:d.cause, note:String(d.note).trim(), photo:d.photo||'', statut:'arefaire', essais:1};
+    j.reprises = psReps(j).concat([r]);
+    if(psQteFaite(j)!==null) j.qteFaite = Math.max(0, psQteFaite(j) - q);
+    const e = psEtape(j);
+    if(psDone(j) && !psLivre(j)){ j.etape = Math.max(0, e.last-2); j.termineLe = ''; j.termineePar = ''; }
+    psRepNotify(j, '⚠ Personnalisation '+j.ref+' ('+(tech?PS_TECH[tech].label:psTechLabel(j))+') : '+q+' pièce(s) ratée(s) à refaire · '+r.cause+' · « '+r.note+' »'+(r.resp && r.resp!=='ext'?' · erreur : '+psPName(r.resp):''));
+    view.psProb = null;
+    saveState(j.ref+' : '+q+' pièce(s) à refaire');
+  };
+  return overlay;
+}
+function psRepSet(j, r, st){
+  if(st==='refait'){ r.statut = 'refait'; r.refaitLe = psNow(); r.refaitPar = view.personId||''; saveState(j.ref+' : '+r.qte+' pièce(s) refaite(s), à contrôler'); return; }
+  if(st==='controle'){ r.statut = 'controle'; r.controleLe = psNow(); r.controlePar = view.personId||'';
+    if(psQteFaite(j)!==null){ const qq = trNum(j.quantite); j.qteFaite = psQteFaite(j) + trNum(r.qte); if(qq && j.qteFaite>qq) j.qteFaite = qq; }
+    saveState(j.ref+' : reprise contrôlée OK'); return; }
+  if(st==='arefaire'){ const n = prompt('Pourquoi ce n’est pas bon ? (la reprise repart « à refaire »)', ''); if(n===null) return;
+    r.statut = 'arefaire'; r.essais = (r.essais||1)+1; r.controleNote = String(n||'').trim(); r.controleKoLe = psNow(); r.controleKoPar = view.personId||'';
+    saveState(j.ref+' : reprise refusée au contrôle'); }
+}
+function psRepRow(j, r, compact){
+  const st = PS_REP_ST[r.statut] || PS_REP_ST.arefaire; const t = psRepTech(j, r);
+  const row = el('<div class="ps-rep-row"></div>');
+  row.appendChild(el('<div class="ps-rep-main">'+(r.photo?'<img src="'+r.photo+'" alt="" class="ps-rep-img">':'')
+    +'<div><b>'+esc(j.ref)+'</b> · '+esc(j.client||'')+(j.article?' · '+esc(j.article):'')+' <span class="pill" style="background:'+PS_TECH[t].color+';color:#001D51;">'+esc(r.tech?PS_TECH[r.tech].label:psTechLabel(j))+'</span>'
+    +' <span class="ps-rep-st" style="background:'+st[1]+';color:'+st[2]+'">'+st[0]+'</span>'
+    +'<br><b class="ps-rep-q">'+esc(r.qte)+' pièce(s)</b> · étape <b>'+esc(r.etape||'')+'</b> · '+esc(r.cause||'')+(r.essais>1?' · <b style="color:#E0392D">'+r.essais+'e essai</b>':'')
+    +'<br><span class="ps-rep-note">« '+esc(r.note||'')+' »</span>'
+    +(r.controleNote && r.statut!=='controle'?'<br><span class="ps-rep-ko">Contrôle refusé : '+esc(r.controleNote)+'</span>':'')
+    +'<br><small>Signalé par '+esc(psPName(r.par))+' le '+fmtDT(r.date)+(r.resp?' · erreur : <b>'+(r.resp==='ext'?'fournisseur / client':esc(psPName(r.resp)))+'</b>':'')
+    +(r.refaitLe?' · refait par '+esc(psPName(r.refaitPar))+' le '+fmtDT(r.refaitLe):'')+(r.controleLe?' · contrôlé par '+esc(psPName(r.controlePar))+' le '+fmtDT(r.controleLe):'')+'</small></div></div>'));
+  if(r.photo){ const im = row.querySelector('.ps-rep-img'); if(im) im.onclick = ()=>psOpenImg(r.photo); }
+  const a = el('<div class="ps-rep-act"></div>');
+  if(r.statut==='arefaire'){ const b = el('<button class="btn primary ps-rep-refait">✓ Refait</button>'); b.onclick = ()=>psRepSet(j, r, 'refait'); a.appendChild(b); }
+  if(r.statut==='refait'){
+    if(psCanControl()){ const ok = el('<button class="btn primary ps-rep-ok">✓ Contrôle OK</button>'); ok.onclick = ()=>psRepSet(j, r, 'controle'); a.appendChild(ok);
+      const ko = el('<button class="btn ps-rep-ko-btn">✕ Pas bon, à refaire</button>'); ko.onclick = ()=>psRepSet(j, r, 'arefaire'); a.appendChild(ko); }
+    else a.appendChild(el('<span class="ps-rep-wait">En attente du contrôle</span>'));
+  }
+  if(!compact){ const v = el('<button class="btn">Afficher</button>'); v.onclick = ()=>{ view.psView = j.id; render(); }; a.appendChild(v); }
+  row.appendChild(a);
+  return row;
+}
+function psRepBlock(target, tech){
+  const items = []; PS().jobs.forEach(j=>{ if(tech && !psHas(j, tech)) return; psRepOpen(j).forEach(r=>{ if(tech && r.tech && r.tech!==tech) return; items.push({j, r}); }); });
+  if(!items.length) return;
+  const qte = items.reduce((a,x)=>a+trNum(x.r.qte),0), ctl = items.filter(x=>x.r.statut==='refait').length;
+  target.appendChild(el('<div class="section-title ps-rep-title">⚠ Pièces à refaire : '+qte+' pièce(s) · '+items.length+' problème(s)'+(ctl?' · '+ctl+' à contrôler':'')+'</div>'));
+  const body = el('<div class="section-body ps-rep-body"></div>'); target.appendChild(body);
+  items.sort((a,b)=>(a.r.statut==='refait'?0:1)-(b.r.statut==='refait'?0:1) || String(a.r.date).localeCompare(String(b.r.date))).forEach(x=>body.appendChild(psRepRow(x.j, x.r)));
+}
+function psRepAll(period){
+  const lim = period==='tout' ? '' : new Date(Date.now() - Number(period)*86400000).toISOString();
+  const out = []; PS().jobs.forEach(j=>psReps(j).forEach(r=>{ if(!lim || String(r.date)>=lim) out.push({j, r}); }));
+  return out.sort((a,b)=>String(b.r.date).localeCompare(String(a.r.date)));
+}
+function psRepExport(){
+  csvFile('personnalisation_problemes_'+todayISO()+'.csv', ['Date','Réf','Client','Article','Technique','Étape','Pièces ratées','Cause','Note','Erreur de','Signalé par','Statut','Essais','Refait le','Contrôlé le','Contrôlé par'].concat(psMoney()?['Valeur (DA)']:[]),
+    psRepAll('tout').map(({j,r})=>[String(r.date).slice(0,16).replace('T',' '), j.ref, j.client||'', j.article||'', r.tech?PS_TECH[r.tech].label:psTechLabel(j), r.etape||'', r.qte, r.cause||'', r.note||'', r.resp==='ext'?'Fournisseur / client':(r.resp?psPName(r.resp):''), psPName(r.par), (PS_REP_ST[r.statut]||PS_REP_ST.arefaire)[0], r.essais||1, r.refaitLe?fmtDT(r.refaitLe):'', r.controleLe?fmtDT(r.controleLe):'', r.controlePar?psPName(r.controlePar):''].concat(psMoney()?[trNum(r.qte)*trNum(j.prixUnitaire)||'']:[])));
+}
+function psRepStats(body, period){
+  const all = psRepAll(period);
+  body.appendChild(el('<div class="ps-rep-h">⚠ Problèmes & pièces ratées</div>'));
+  const io = el('<div style="margin:-2px 0 8px;"></div>'); io.appendChild(trBtn('Exporter les problèmes (Excel)', psRepExport)); body.appendChild(io);
+  if(!all.length){ body.appendChild(el('<div style="font-size:13px;opacity:.7;">Aucune pièce ratée sur la période.</div>')); return; }
+  const pcs = all.reduce((a,x)=>a+trNum(x.r.qte),0);
+  const prod = psPeriodJobs(period).filter(j=>j.termineLe).reduce((a,j)=>a+trNum(j.quantite),0);
+  const ouverts = all.filter(x=>x.r.statut!=='controle').length;
+  const val = all.reduce((a,x)=>a+trNum(x.r.qte)*trNum(x.j.prixUnitaire),0);
+  const g = el('<div class="kpi-row"></div>');
+  g.appendChild(el('<div class="kpi alert"><div class="num" style="font-size:22px;">'+pcs+'</div><div class="label">Pièces ratées ('+all.length+' problème(s))</div></div>'));
+  g.appendChild(el('<div class="kpi"><div class="num" style="font-size:22px;">'+(prod?(Math.round(1000*pcs/prod)/10).toString().replace('.',',')+' %':'—')+'</div><div class="label">Taux de pièces ratées (sur '+prod+' terminées)</div></div>'));
+  g.appendChild(el('<div class="kpi"><div class="num" style="font-size:22px;">'+ouverts+'</div><div class="label">Pas encore contrôlés</div></div>'));
+  if(psMoney()) g.appendChild(el('<div class="kpi"><div class="num" style="font-size:22px;">'+fmtDA(val)+'</div><div class="label">Valeur des pièces ratées (prix de vente)</div></div>'));
+  body.appendChild(g);
+  const grp = (keyFn)=>{ const mp = new Map(); all.forEach(x=>{ const k = keyFn(x); const o = mp.get(k) || {n:0, q:0}; o.n++; o.q += trNum(x.r.qte); mp.set(k, o); }); return Array.from(mp.entries()).sort((a,b)=>b[1].q-a[1].q); };
+  const wrap = el('<div class="ps-rep-tabs"></div>'); body.appendChild(wrap);
+  const tbl = (title, h, rows)=>{ const c = el('<div></div>'); c.appendChild(el('<div style="font-weight:800;margin:8px 0 4px;">'+title+'</div>')); c.appendChild(trTable([h,'Problèmes','Pièces'], rows.map(([k,o])=>['<b>'+esc(k)+'</b>', o.n, '<b>'+o.q+'</b>']))); wrap.appendChild(c); };
+  tbl('Par technique', 'Technique', grp(x=>x.r.tech?PS_TECH[x.r.tech].label:psTechLabel(x.j)));
+  tbl('Par personne (qui a fait l’erreur)', 'Personne', grp(x=>x.r.resp==='ext'?'Fournisseur / client':(x.r.resp?psPName(x.r.resp):'Non indiqué')));
+  tbl('Par cause', 'Cause', grp(x=>x.r.cause||'—'));
+  body.appendChild(el('<div style="font-weight:800;margin:12px 0 4px;">Historique</div>'));
+  const h = el('<div></div>'); body.appendChild(h);
+  all.slice(0, 40).forEach(x=>h.appendChild(psRepRow(x.j, x.r)));
+}
 function psPanelJobs(panel, tech){
   psSuiteBlock(panel);
+  psRepBlock(panel, tech);
   const p = PS();
   const body = trSection(panel, tech ? PS_TECH[tech].label+' — suivi des commandes' : 'Commandes de personnalisation');
   view.perso.filtre = view.perso.filtre || 'encours';
@@ -11430,13 +11588,13 @@ function psPanelJobs(panel, tech){
     if(j.termineLe) selBox.appendChild(el('<div style="font-size:10px;margin-top:3px;">Terminée le '+fmtDT(j.termineLe)+'</div>'));
     if(j.envoiLe) selBox.appendChild(el('<div style="font-size:10px;">Envoyée '+PS_DEST[j.destination]+' le '+fmtDT(j.envoiLe)+(j.recuLe?' · <b>reçue</b> le '+fmtDT(j.recuLe):' · <b style="color:#E0392D">pas encore reçue</b>')+'</div>'));
     const total = psTotal(j), rest = total - trNum(j.paye);
-    return ['<b>'+esc(j.ref)+'</b>'+psEchTag(j,true)+(psSuite(j)?'<br><span class="es-suite-tag'+(j.suite.jobId?' ok':(psAValider(j)?' wait':''))+'">'+(j.suite.jobId?'✓ Commande '+esc(j.suite.jobRef||''):(j.suite.refuse?'Commande non lancée':(psAValider(j)?'⏳ Commande à valider ('+esc(trNum(j.suite.quantite))+' pcs)':'→ puis commande de '+esc(trNum(j.suite.quantite))+' pcs')))+'</span>':'')+(j.urgent?' <span class="pill" style="background:#FF5A4D;color:#fff;padding:1px 6px;border-radius:8px;font-size:10px;">URGENT</span>':'')+(j.cmdRef?'<br><span style="font-size:11px">cmd '+esc(j.cmdRef)+'</span>':''),
+    return ['<b>'+esc(j.ref)+'</b>'+psEchTag(j,true)+(psRepQteOpen(j)?'<br><span class="ps-rep-tag">⚠ '+psRepQteOpen(j)+' à refaire</span>':'')+(psSuite(j)?'<br><span class="es-suite-tag'+(j.suite.jobId?' ok':(psAValider(j)?' wait':''))+'">'+(j.suite.jobId?'✓ Commande '+esc(j.suite.jobRef||''):(j.suite.refuse?'Commande non lancée':(psAValider(j)?'⏳ Commande à valider ('+esc(trNum(j.suite.quantite))+' pcs)':'→ puis commande de '+esc(trNum(j.suite.quantite))+' pcs')))+'</span>':'')+(j.urgent?' <span class="pill" style="background:#FF5A4D;color:#fff;padding:1px 6px;border-radius:8px;font-size:10px;">URGENT</span>':'')+(j.cmdRef?'<br><span style="font-size:11px">cmd '+esc(j.cmdRef)+'</span>':''),
       esc(j.client||'—')+(psCommercialName(j)?'<br>'+psComTag(j,true):''), '<span class="pill" style="background:'+psTechColor(j)+';color:#001D51;">'+psTechLabel(j)+'</span>',
       esc(j.article||'—')+((j.tissu||j.couleurSupport)?'<br><span style="font-size:11px">'+esc([j.tissu, j.couleurSupport].filter(Boolean).join(' '))+((j.tissusSup||[]).length?' + '+(j.tissusSup||[]).map(t=>esc(t.tissu)).join(', '):'')+'</span>':''), esc(j.quantite||'—'), psZonesText(j),
       (()=>{ const dl = psDelai(j); if(!dl) return '—'; return fmtDate(j.finPrevue)+'<br><span style="font-size:11px;font-weight:700;color:'+(dl.late?'#E0392D':(dl.done?'#1E7A34':'#001D51'))+'">'+dl.txt+'</span>'; })(),
       j.dateLivraison ? '<span style="'+(!psDone(j) && j.dateLivraison<todayISO()?'color:#E0392D;font-weight:800':'')+'">'+fmtDate(j.dateLivraison)+'</span>' : '—',
       selBox, !psMoney() ? '—' : !(total>0) ? '<span class="ps-noprix">Prix à définir</span>' : '<b>'+fmtDA(total)+'</b>'+(rest>0?'<br><span style="font-size:11px;color:#E0392D">reste '+fmtDA(rest)+'</span>':'<br><span style="font-size:11px;color:#1E7A34">payé</span>'),
-      trActions([next, trBtn('Afficher', ()=>{ view.psView = j.id; render(); }), trBtn('Modifier', ()=>{ view.psModal = {type:'job', mode:'edit', data:JSON.parse(JSON.stringify(j))}; render(); }), (psAValider(j) && (view.role==='admin' || j.commercialId===view.personId)) ? trBtn('Lancer la commande', ()=>psLancerCommande(j), true) : null])];
+      trActions([next, trBtn('Afficher', ()=>{ view.psView = j.id; render(); }), trBtn('Modifier', ()=>{ view.psModal = {type:'job', mode:'edit', data:JSON.parse(JSON.stringify(j))}; render(); }), trBtn('⚠ Problème', ()=>psProbOpen(j)), (psAValider(j) && (view.role==='admin' || j.commercialId===view.personId)) ? trBtn('Lancer la commande', ()=>psLancerCommande(j), true) : null])];
   })));
 }
 
@@ -11458,6 +11616,7 @@ function psPanelBoard(panel){
   const pcs = actifs.filter(j=>!psDone(j)).reduce((a,j)=>a+trNum(j.quantite),0);
   const g = el('<div class="kpi-row"></div>');
   g.appendChild(el('<div class="kpi'+(enRetard.length?' alert':'')+'"><div class="num">'+enRetard.length+'</div><div class="label">En retard</div></div>'));
+  { const rq = jobs.reduce((a,j)=>a+psRepQteOpen(j),0); g.appendChild(el('<div class="kpi'+(rq?' alert':'')+'"><div class="num">'+rq+'</div><div class="label">Pièces à refaire</div></div>')); }
   g.appendChild(el('<div class="kpi" style="background:#FFC933;"><div class="num">'+auj.length+'</div><div class="label">À finir aujourd\'hui</div></div>'));
   g.appendChild(el('<div class="kpi" style="background:#BFD2FF;"><div class="num">'+semaine.length+'</div><div class="label">À finir dans les 7 jours</div></div>'));
   g.appendChild(el('<div class="kpi"><div class="num">'+pcs+'</div><div class="label">Pièces en production</div></div>'));
@@ -11664,12 +11823,14 @@ function renderPsView(){
     grid.appendChild(info);
     m.appendChild(grid);
     if(psLivre(j) && psCanRate(j)){ const rb = el('<div style="margin-top:12px;border:2px dashed #001D51;border-radius:12px;padding:8px 10px;"><div style="font-weight:700;margin-bottom:6px;">'+(j.satisfaction?'Modifier la satisfaction client':'Le client est-il satisfait ?')+'</div></div>'); rb.appendChild(psRateWidget(j)); m.appendChild(rb); }
+    if(psReps(j).length){ const hw = el('<div class="ps-rep-hist"><div style="font-weight:800;margin:12px 0 4px;">⚠ Problèmes / pièces refaites ('+psReps(j).length+')</div></div>'); psReps(j).slice().reverse().forEach(r=>hw.appendChild(psRepRow(j, r, true))); m.appendChild(hw); }
     { const imgs = psImgs(j); if(imgs.length){ const gw = el('<div style="margin-top:12px;"><div style="font-weight:700;margin-bottom:4px;">Photos / maquettes ('+imgs.length+') <span style="font-size:12px;font-weight:600;opacity:.7;">— clique pour agrandir</span></div></div>'); gw.appendChild(psGallery(imgs, imgs.length>1?150:260)); m.appendChild(gw); } }
   }
   const actions = el('<div class="actions"></div>');
   const cl = el('<button class="btn">Fermer</button>'); cl.onclick = close; actions.appendChild(cl);
   if(j){
     const pr = el('<button class="btn">Imprimer l\'étiquette</button>'); pr.onclick = ()=>psPrintLabel(j); actions.appendChild(pr);
+    const pb = el('<button class="btn ps-prob-btn">⚠ Signaler un problème</button>'); pb.onclick = ()=>psProbOpen(j); actions.appendChild(pb);
     if(view.role==='admin' || view.role==='personnalisation' || allowedPs(currentPerson()).some(k=>k==='cmd'||PS_TECH[k])){
       const e = psEtape(j);
       if(e.i<e.last-1){ const nx = el('<button class="btn primary">Étape suivante : '+esc(psSteps(j)[e.i+1])+'</button>'); nx.onclick = ()=>psSetEtape(j, e.i+1); actions.appendChild(nx); }
@@ -13689,7 +13850,7 @@ async function saveState(toastMsg){
 // Rafraîchissement automatique : si quelqu'un d'autre a modifié les données, on les récupère.
 let refreshBusy = false;
 function userIsEditing(){
-  if(view.modal||view.matModal||view.matEdit||view.tricoModal||view.psModal||view.crModal||(view.todoOpen && view.td && view.td.sel)||view.personModal||view.catalogueModal||view.clientModal||view.payModal||view.settingsModal||view.importModal||view.scanModal||view.smModal||view.savModal||view.cliModal||view.cardModal) return true;
+  if(view.modal||view.matModal||view.matEdit||view.tricoModal||view.psModal||view.crModal||(view.todoOpen && view.td && view.td.sel)||view.personModal||view.catalogueModal||view.clientModal||view.payModal||view.settingsModal||view.importModal||view.scanModal||view.smModal||view.savModal||view.cliModal||view.cardModal||view.psProb) return true;
   const a = document.activeElement;
   return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
