@@ -702,6 +702,14 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .ps-prob-modal label{display:block;font-weight:800;font-size:12px;margin-bottom:3px}.ps-prob-modal input,.ps-prob-modal select,.ps-prob-modal textarea{width:100%;box-sizing:border-box}
 .ps-prob-note,.ps-prob-photo{margin-top:10px}.ps-prob-photo img{display:block;max-width:160px;border-radius:10px;border:2px solid #001D51;margin:4px 0}
 .ps-prob-btn{border-color:#E0392D!important;color:#E0392D!important}.ps-my-rep{margin-top:8px;font-size:13px;font-weight:700;color:#1E7A34}.ps-my-rep.bad{color:#E0392D}
+.bk-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.bk-info{font-size:13px;margin-bottom:8px}.bk-off{border:2px dashed #E0392D;border-radius:12px;padding:10px;color:#E0392D;font-weight:700;background:#fff}
+.bk-ok{border:2px solid #1E7A34;border-radius:12px;padding:10px;color:#1E7A34;font-weight:800;background:#E9FBF3;margin-top:8px}.bk-lab{display:block;font-weight:800;font-size:12px;margin:8px 0 4px}.bk-sel{max-width:100%}
+.bk-miss-h{font-weight:900;color:#E0392D;margin:10px 0 6px}.bk-grp{border:2px solid #001D51;border-radius:12px;background:#fff;padding:8px 10px;margin-bottom:8px}.bk-grp-h{font-weight:900;margin-bottom:6px}
+.bk-item{display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px dashed #ccd3e0;padding:5px 0;font-size:13px}.bk-q{flex:1 1 220px;padding:8px 10px;border:2px solid #001D51;border-radius:10px;background:#FFF6E6;font-weight:600}
+.gl-per{margin:4px 0 10px}.gl-note{font-size:12px;opacity:.75;margin-top:6px}.gl-dot{display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid #001D51;margin-right:6px;vertical-align:middle}
+.gl-chart{display:flex;align-items:flex-end;gap:12px;height:230px;padding:8px 4px 0;border-bottom:2px solid #001D51}.gl-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.gl-stack{width:min(56px,80%);display:flex;flex-direction:column-reverse;gap:2px;border-radius:6px 6px 0 0;overflow:hidden}.gl-stack i{display:block;min-height:3px}.gl-v{font-size:11px;font-weight:800;margin-bottom:3px}.gl-m{font-size:11px;font-weight:700;margin-top:4px}
+.gl-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:8px}.gl-cr-l{font-size:12px}.doc-wa{background:#25D366!important;color:#fff!important}.doc-nos{font-size:12px;margin-top:8px}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -2018,8 +2026,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.6.1';
-const APP_BUILD = 117;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.7.0';
+const APP_BUILD = 118;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -5411,6 +5419,341 @@ function renderCardModal(){
 function cardOpenFor(nom){ view.cardModal = {g:nom}; render(); }
 
 try{ const st0 = document.createElement('style'); st0.textContent = CARD_CSS + '.djc-modal{max-width:820px}.djc-preview{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin:6px 0 14px}.djc-tiers{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;font-weight:700}'; document.head.appendChild(st0); }catch(e){}
+// ================= 1.7.0 : journal, sauvegardes, tableau de bord global, créances, WhatsApp, factures / BL =================
+// ---- Journal des modifications (table app_log ; rien n'est bloqué si elle n'existe pas encore) ----
+let DJ_LOG_OK = true;
+function djLog(msg){
+  if(!DJ_LOG_OK || !msg || !view.personId) return;
+  const me = currentPerson();
+  try{
+    fetch(`${SUPABASE_URL}/rest/v1/app_log`, {method:'POST', headers:{'apikey':SUPABASE_KEY, 'Content-Type':'application/json', 'Prefer':'return=minimal'},
+      body:JSON.stringify({person_id:view.personId, person:(me?me.name:'').slice(0,80), role:view.role||'', msg:String(msg).slice(0,400), ver:APP_VERSION})})
+    .then(r=>{ if(r.status===404 || r.status===401 || r.status===403) DJ_LOG_OK = false; }).catch(()=>{});
+  }catch(e){}
+}
+async function djRpc(fn, args){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {method:'POST', headers:{'apikey':SUPABASE_KEY, 'Content-Type':'application/json'}, body:JSON.stringify(args||{}), cache:'no-store'});
+  if(!r.ok){ const e = new Error('rpc '+fn+' '+r.status); e.status = r.status; throw e; }
+  return r.json();
+}
+
+// ---- Sauvegardes : retrouver ce qui a été supprimé ----
+const BK_COLS = [
+  ['cmd', 'Commandes confection', d=>d.commandes, ()=>{ DATA.commandes = DATA.commandes||[]; return DATA.commandes; }, x=>(x.reference||'')+' · '+(x.client||'')+(x.article?' · '+x.article:'')],
+  ['ps', 'Personnalisation', d=>(d.perso||{}).jobs, ()=>PS().jobs, x=>(x.ref||'')+' · '+(x.client||'')+(x.article?' · '+x.article:'')],
+  ['cat', 'Catalogue produits', d=>d.catalogue, ()=>{ DATA.catalogue = DATA.catalogue||[]; return DATA.catalogue; }, x=>(x.refPatron?x.refPatron+' · ':'')+(x.article||'')],
+  ['cl', 'Clients (confection)', d=>d.clients, ()=>{ DATA.clients = DATA.clients||[]; return DATA.clients; }, x=>(x.ref?x.ref+' · ':'')+(x.nom||'')],
+  ['crp', 'Créa : produits', d=>(d.crea||{}).produits, ()=>{ const c = CR(); c.produits = c.produits||[]; return c.produits; }, x=>(x.ref||'')+' · '+(x.nom||'')],
+  ['cre', 'Créa : échantillons', d=>(d.crea||{}).echantillons, ()=>ESL(), x=>(x.ref||'')+' · '+(x.article||'')+(x.client?' · '+x.client:'')],
+  ['smp', 'Magasin : produits', d=>(d.stockMarket||{}).produits, ()=>SMD().produits, x=>(x.ref||'')+' · '+(x.nom||'')],
+  ['smv', 'Magasin : ventes', d=>(d.stockMarket||{}).ventes, ()=>SMD().ventes, x=>(x.ref||'')+' · '+fmtDA(x.total)+(x.clientNom?' · '+x.clientNom:'')],
+  ['smc', 'Magasin : clients', d=>(d.stockMarket||{}).clients, ()=>SMD().clients, x=>(x.ref?x.ref+' · ':'')+(x.nom||'')],
+  ['trp', 'Tricotage : lots', d=>(d.tricotage||{}).prods, ()=>TR().prods, x=>(x.ref||'')+' · '+(x.tissu||'')+' '+(x.couleur||'')],
+  ['trv', 'Tricotage : ventes', d=>(d.tricotage||{}).ventes, ()=>TR().ventes, x=>(x.ref||'')+' · '+(x.client||'')],
+  ['psc', 'Personnalisation : clients', d=>(d.perso||{}).clients, ()=>PS().clients, x=>(x.ref?x.ref+' · ':'')+(x.nom||'')],
+  ['dm', 'Demandes du site', d=>d.demandes, ()=>{ DATA.demandes = DATA.demandes||[]; return DATA.demandes; }, x=>(x.ref||x.id||'')+' · '+(x.client||x.nom||'')],
+  ['pp', 'Équipe (comptes)', d=>d.people, ()=>{ DATA.people = DATA.people||[]; return DATA.people; }, x=>(x.name||'')+' · '+(ROLE_LABEL[x.role]||x.role||'')]
+];
+function bkMissing(bd){
+  const out = [];
+  BK_COLS.forEach(([k, label, getB, getC, desc])=>{
+    const b = getB(bd); if(!Array.isArray(b) || !b.length) return;
+    let cur = []; try{ cur = getC() || []; }catch(e){ cur = []; }
+    const ids = new Set(cur.map(x=>x && x.id).filter(Boolean));
+    const miss = b.filter(x=>x && x.id && !ids.has(x.id));
+    if(miss.length) out.push({k, label, desc, getC, items:miss});
+  });
+  return out;
+}
+async function bkRestore(group, item){
+  if(!confirm('Remettre « '+group.desc(item)+' » dans la plateforme ?')) return;
+  let it = JSON.parse(JSON.stringify(item));
+  try{ it = await imgResolve(it); }catch(e){}
+  if(group.k==='cmd'){ try{ const d0 = blankCommande(); Object.keys(d0).forEach(k=>{ if(it[k]===undefined || it[k]===null) it[k] = d0[k]; }); }catch(e){} }
+  const arr = group.getC();
+  if(arr.some(x=>x && x.id===it.id)){ showToast('Déjà présent'); return; }
+  arr.push(it);
+  view.bk.restored = (view.bk.restored||0) + 1;
+  saveState(group.label+' restauré : '+group.desc(it));
+}
+function renderSauvegardes(w, wrap){
+  view.bk = view.bk || {tab:'bk'};
+  const st = view.bk;
+  const bar0 = el('<div class="dept-bar"></div>');
+  const back = el('<button class="btn small">← Départements</button>'); back.onclick = ()=>{ view.adminDept = null; view.bk = null; try{ localStorage.removeItem('dj_dept'); }catch(e){} render(); };
+  bar0.appendChild(back); bar0.appendChild(el('<div class="dept-title">Sauvegardes & journal · rien ne se perd</div>')); wrap.appendChild(bar0);
+  const tabs = el('<div class="bk-tabs"></div>');
+  [['bk','🗂 Sauvegardes & corbeille'],['log','📝 Journal des modifications']].forEach(([k,l])=>{ const b = trBtn(l, ()=>{ st.tab = k; render(); }, st.tab===k); tabs.appendChild(b); });
+  wrap.appendChild(tabs);
+  const panel = el('<div class="admin-panel"></div>'); wrap.appendChild(panel);
+  if(st.tab==='log') bkPanelLog(panel); else bkPanelBackups(panel);
+  if(w) w.appendChild(wrap);
+  return w;
+}
+const BK_OFF_MSG = 'Pas encore activé : il faut exécuter une seule fois le fichier « sauvegardes_journal.sql » dans Supabase (SQL Editor).';
+function bkPanelBackups(panel){
+  const st = view.bk;
+  const body = trSection(panel, 'Sauvegardes automatiques');
+  body.appendChild(el('<div class="bk-info">Une copie de toutes les données est faite <b>à chaque enregistrement</b> (gardée 30 jours, une par heure après 2 jours) et une <b>copie complète chaque jour</b> (gardée 60 jours). Choisis une copie pour voir ce qui a été supprimé depuis, et le remettre en un clic.</div>'));
+  const row = el('<div class="add-row" style="display:flex;gap:6px;flex-wrap:wrap;"></div>'); body.appendChild(row);
+  row.appendChild(trBtn('💾 Faire une sauvegarde maintenant', async ()=>{ try{ await djRpc('dj_backup_now'); st.list = null; showToast('✓ Sauvegarde faite'); render(); }catch(e){ alert(e.status===404 ? BK_OFF_MSG : 'Sauvegarde impossible (connexion).'); } }, true));
+  row.appendChild(trBtn('↻ Actualiser', ()=>{ st.list = null; render(); }));
+  const holder = el('<div></div>'); body.appendChild(holder);
+  if(st.list===undefined || st.list===null){
+    holder.appendChild(el('<div class="empty-msg">Chargement des sauvegardes…</div>'));
+    if(!st.loading){ st.loading = true; djRpc('dj_backups_list').then(l=>{ st.list = l||[]; st.err = ''; }).catch(e=>{ st.list = []; st.err = e.status===404 ? BK_OFF_MSG : 'Impossible de charger les sauvegardes (connexion).'; }).finally(()=>{ st.loading = false; if(view.adminDept==='sauv') render(); }); }
+    return;
+  }
+  if(st.err){ holder.appendChild(el('<div class="bk-off">'+esc(st.err)+'</div>')); return; }
+  if(!st.list.length){ trEmpty(holder, 'Aucune sauvegarde pour le moment.'); return; }
+  const sel = document.createElement('select'); sel.className = 'cat-act-sel bk-sel';
+  sel.appendChild(new Option('— Choisir une sauvegarde —', ''));
+  st.list.forEach(b=>{ const o = new Option(fmtDT(b.saved_at)+' · '+(b.kind==='complet'?'complète':'auto')+' · '+b.nb_commandes+' commande(s)', String(b.id)); if(String(b.id)===String(st.sel||'')) o.selected = true; sel.appendChild(o); });
+  sel.onchange = ()=>{ st.sel = sel.value; st.data = null; st.dataErr = ''; render(); };
+  holder.appendChild(el('<label class="bk-lab">'+st.list.length+' sauvegarde(s) disponible(s), de '+fmtDT(st.list[st.list.length-1].saved_at)+' à '+fmtDT(st.list[0].saved_at)+'</label>'));
+  holder.appendChild(sel);
+  if(!st.sel) return;
+  if(!st.data){
+    holder.appendChild(el('<div class="empty-msg">Lecture de la sauvegarde…</div>'));
+    if(!st.dLoading){ st.dLoading = true; djRpc('dj_backup_get', {p_id:Number(st.sel)}).then(d=>{ st.data = d || {}; }).catch(()=>{ st.data = {}; st.dataErr = 'Lecture impossible (connexion).'; }).finally(()=>{ st.dLoading = false; if(view.adminDept==='sauv') render(); }); }
+    return;
+  }
+  if(st.dataErr){ holder.appendChild(el('<div class="bk-off">'+esc(st.dataErr)+'</div>')); return; }
+  const dl = el('<button class="btn small" style="margin:8px 0;">⬇ Télécharger cette sauvegarde (fichier)</button>');
+  dl.onclick = ()=>{ const b = st.list.find(x=>String(x.id)===String(st.sel)); const blob = new Blob([JSON.stringify(st.data)], {type:'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'djebs_pilot_sauvegarde_'+String(b?b.saved_at:'').slice(0,16).replace(/[:T]/g,'-')+'.json'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 2000); };
+  holder.appendChild(dl);
+  const miss = bkMissing(st.data);
+  if(!miss.length){ holder.appendChild(el('<div class="bk-ok">✓ Rien n’a été supprimé depuis cette sauvegarde : tout est encore dans la plateforme.</div>')); return; }
+  holder.appendChild(el('<div class="bk-miss-h">Supprimé depuis cette sauvegarde : '+miss.reduce((a,g)=>a+g.items.length,0)+' élément(s)</div>'));
+  miss.forEach(g=>{
+    const box = el('<div class="bk-grp"><div class="bk-grp-h">'+esc(g.label)+' ('+g.items.length+')</div></div>');
+    g.items.slice(0, 60).forEach(it=>{ const r = el('<div class="bk-item"><span>'+esc(g.desc(it))+'</span></div>'); const b = el('<button class="btn small primary">↩ Restaurer</button>'); b.onclick = ()=>bkRestore(g, it); r.appendChild(b); box.appendChild(r); });
+    if(g.items.length>60) box.appendChild(el('<div style="font-size:12px;opacity:.7;">… et '+(g.items.length-60)+' autre(s)</div>'));
+    holder.appendChild(box);
+  });
+}
+function bkPanelLog(panel){
+  const st = view.bk;
+  const body = trSection(panel, 'Journal des modifications : qui a fait quoi, et quand');
+  const row = el('<div class="add-row" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"></div>'); body.appendChild(row);
+  const q = document.createElement('input'); q.placeholder = 'Rechercher : nom, référence, action…'; q.value = st.lq||''; q.className = 'bk-q'; row.appendChild(q);
+  const ps = document.createElement('select'); ps.className = 'cat-act-sel'; ps.appendChild(new Option('Toute l’équipe', ''));
+  (DATA.people||[]).forEach(p=>{ const o = new Option(p.name, p.id); if(p.id===st.lp) o.selected = true; ps.appendChild(o); }); row.appendChild(ps);
+  row.appendChild(trBtn('↻ Actualiser', ()=>{ st.log = null; render(); }));
+  const holder = el('<div></div>'); body.appendChild(holder);
+  if(!st.log){
+    holder.appendChild(el('<div class="empty-msg">Chargement du journal…</div>'));
+    if(!st.lLoading){ st.lLoading = true; djRpc('dj_log_list', {p_limit:1000}).then(l=>{ st.log = l||[]; st.lErr = ''; }).catch(e=>{ st.log = []; st.lErr = e.status===404 ? BK_OFF_MSG : 'Impossible de charger le journal (connexion).'; }).finally(()=>{ st.lLoading = false; if(view.adminDept==='sauv') render(); }); }
+    return;
+  }
+  if(st.lErr){ holder.appendChild(el('<div class="bk-off">'+esc(st.lErr)+'</div>')); return; }
+  const draw = ()=>{
+    holder.innerHTML = '';
+    const t = normName(st.lq||'');
+    const l = st.log.filter(x=>(!st.lp || x.person_id===st.lp) && (!t || normName([x.person, x.msg, ROLE_LABEL[x.role]||x.role].join(' ')).indexOf(t)>=0));
+    if(!l.length){ trEmpty(holder, st.log.length ? 'Rien ne correspond.' : 'Le journal est vide pour le moment : il se remplit à chaque enregistrement.'); return; }
+    holder.appendChild(trTable(['Date','Personne','Rôle','Action'], l.slice(0, 400).map(x=>[fmtDT(x.ts), '<b>'+esc(x.person||'—')+'</b>', esc(ROLE_LABEL[x.role]||x.role||''), esc(x.msg||'')])));
+    if(l.length>400) holder.appendChild(el('<div style="font-size:12px;opacity:.7;margin-top:6px;">400 premières lignes affichées sur '+l.length+'. Affine la recherche.</div>'));
+  };
+  q.oninput = ()=>{ st.lq = q.value; draw(); };
+  ps.onchange = ()=>{ st.lp = ps.value; draw(); };
+  draw();
+}
+
+// ---- Tableau de bord global (admin) ----
+function glInPer(d, per){ if(!d) return false; return smInPeriod(String(d).length<=10 ? d+'T12:00:00' : d, per); }
+function glStats(per){
+  const r = {};
+  { let ca=0, enc=0, n=0, pcs=0; (DATA.commandes||[]).forEach(c=>{ if(!glInPer(c.dateCommande, per)) return; const p = payInfo(c); n++; pcs += Number(c.quantite)||0; ca += p.total; enc += p.paye; }); r.conf = {label:'Confection', ca, enc, n, pcs, marge:null}; }
+  { let ca=0, enc=0, n=0, pcs=0; PS().jobs.forEach(j=>{ if(!glInPer(j.date, per)) return; const t = psTotal(j); n++; pcs += trNum(j.quantite); ca += t; enc += trNum(j.paye); }); r.ps = {label:'Personnalisation', ca, enc, n, pcs, marge:null}; }
+  { let ca=0, enc=0, n=0, kg=0, mg=0, mk=false; TR().ventes.forEach(v=>{ if(!glInPer(v.date, per)) return; const t = trNum(v.qte)*trNum(v.prixKg); n++; kg += trNum(v.qte); ca += t; enc += trNum(v.paye); try{ const b = trBenef(v); if(b && isFinite(b.benef)){ mg += b.benef; mk = true; } }catch(e){} }); r.tr = {label:'Tricotage (vente tissu)', ca, enc, n, pcs:null, kg, marge: mk?mg:null}; }
+  { let x = null; try{ x = smStats(per); }catch(e){} r.sm = {label:'Magasin (Stock Market)', ca:x?x.ca:0, enc:x?x.ca:0, n:x?x.n:0, pcs:x?x.qte:null, marge:x?x.marge:null, net:x?x.net:null}; }
+  return r;
+}
+function glMonths(n){ const out = []; const d = new Date(); d.setDate(1); for(let i=n-1;i>=0;i--){ const x = new Date(d.getFullYear(), d.getMonth()-i, 1); out.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')); } return out; }
+function glMonthCA(){
+  const ms = glMonths(6), z = ()=>ms.reduce((a,m)=>(a[m]=0,a),{});
+  const conf = z(), ps = z(), tr = z(), sm = z();
+  (DATA.commandes||[]).forEach(c=>{ const m = String(c.dateCommande||'').slice(0,7); if(m in conf) conf[m] += payInfo(c).total; });
+  PS().jobs.forEach(j=>{ const m = String(j.date||'').slice(0,7); if(m in ps) ps[m] += psTotal(j); });
+  TR().ventes.forEach(v=>{ const m = String(v.date||'').slice(0,7); if(m in tr) tr[m] += trNum(v.qte)*trNum(v.prixKg); });
+  try{ smVentes().forEach(v=>{ const m = psLocalDate(v.date).slice(0,7); if(m in sm) sm[m] += trNum(v.total) - trNum(v.avoirRendu); }); }catch(e){}
+  return {ms, conf, ps, tr, sm};
+}
+const GL_COL = {conf:'#FFC933', ps:'#F7B2D3', tr:'#37D6A5', sm:'#7FA7FF'};
+function creances(){
+  const map = new Map();
+  const add = (nom, tel, line)=>{ const k = normName(nom) || '—'; const g = map.get(k) || {nom:nom||'—', tel:'', lines:[], total:0}; if(!g.tel && tel) g.tel = tel; g.lines.push(line); g.total += line.reste; map.set(k, g); };
+  (DATA.commandes||[]).forEach(c=>{ const p = payInfo(c); if(p.reste>0 && orderEtat(c).key!=='annulee') add(c.client, c.clientTel, {dep:'Confection', ref:c.reference, total:p.total, paye:p.paye, reste:p.reste, date:c.dateCommande}); });
+  PS().jobs.forEach(j=>{ const t = psTotal(j), r = t - trNum(j.paye); if(r>0.5 && j.type!=='echantillon') add(j.client, j.clientTel, {dep:'Personnalisation', ref:j.ref, total:t, paye:trNum(j.paye), reste:r, date:j.date}); });
+  TR().ventes.forEach(v=>{ const t = trNum(v.qte)*trNum(v.prixKg), r = t - trNum(v.paye); if(r>0.5) add(v.client, '', {dep:'Tricotage', ref:v.ref, total:t, paye:trNum(v.paye), reste:r, date:v.date}); });
+  try{ SMD().clients.forEach(c=>{ const s = trNum(c.solde); if(s>0) add(c.nom, c.tel, {dep:'Magasin', ref:'Crédit magasin', total:s, paye:0, reste:s, date:''}); }); }catch(e){}
+  const out = Array.from(map.values());
+  out.forEach(g=>{ if(!g.tel){ const l = cliLookup(g.nom); if(l && l.tel) g.tel = l.tel; } g.lines.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))); });
+  return out.sort((a,b)=>b.total-a.total);
+}
+function companyName(){ const s = DATA.settings||{}; return (s.companyName && s.companyName!=='Suivi de production') ? s.companyName : 'DJEB’S'; }
+function waOpen(tel, msg){ if(!tel){ alert('Pas de numéro de téléphone pour ce client.'); return; } window.open(savWa(tel)+'?text='+encodeURIComponent(msg), '_blank'); }
+function creanceMsg(g){ return 'Bonjour '+g.nom+',\nNous vous rappelons qu’il reste '+fmtDA(g.total)+' à régler :\n'+g.lines.map(l=>'• '+l.ref+' ('+l.dep+') : '+fmtDA(l.reste)).join('\n')+'\nMerci de votre confiance.\n'+companyName(); }
+function renderGlobal(w, wrap){
+  view.gl = view.gl || {per:'mois'};
+  const st = view.gl;
+  const bar0 = el('<div class="dept-bar"></div>');
+  const back = el('<button class="btn small">← Départements</button>'); back.onclick = ()=>{ view.adminDept = null; view.gl = null; try{ localStorage.removeItem('dj_dept'); }catch(e){} render(); };
+  bar0.appendChild(back); bar0.appendChild(el('<div class="dept-title">Tableau de bord global · tous les départements</div>')); wrap.appendChild(bar0);
+  const per = document.createElement('select'); per.className = 'cat-act-sel gl-per'; SM_PERIODES.forEach(([k,l])=>{ const o = new Option(l, k); if(k===st.per) o.selected = true; per.appendChild(o); }); per.onchange = ()=>{ st.per = per.value; render(); };
+  wrap.appendChild(per);
+  const x = glStats(st.per); const keys = ['conf','ps','tr','sm'];
+  const T = keys.reduce((a,k)=>{ a.ca += x[k].ca; a.enc += x[k].enc; return a; }, {ca:0, enc:0});
+  const k = el('<div class="kpi-row gl-kpi"></div>');
+  k.appendChild(el('<div class="kpi" style="background:#001D51;color:#fff;"><div class="num" style="font-size:22px;">'+fmtDA(T.ca)+'</div><div class="label" style="color:#fff">Chiffre d’affaires total</div></div>'));
+  k.appendChild(el('<div class="kpi" style="background:#37D6A5;"><div class="num" style="font-size:22px;">'+fmtDA(T.enc)+'</div><div class="label">Encaissé</div></div>'));
+  k.appendChild(el('<div class="kpi'+(T.ca-T.enc>0?' alert':'')+'"><div class="num" style="font-size:22px;">'+fmtDA(Math.max(0, T.ca-T.enc))+'</div><div class="label">Reste à encaisser (période)</div></div>'));
+  const cr = creances(); const crT = cr.reduce((a,g)=>a+g.total,0);
+  k.appendChild(el('<div class="kpi alert"><div class="num" style="font-size:22px;">'+fmtDA(crT)+'</div><div class="label">Créances clients (total) · '+cr.length+' client(s)</div></div>'));
+  wrap.appendChild(k);
+  const p1 = trSection(wrap, 'Par département');
+  p1.appendChild(trTable(['Département','Commandes / ventes','Pièces','Chiffre d’affaires','Encaissé','Reste','Marge connue'], keys.map(kk=>{ const d = x[kk];
+    return ['<span class="gl-dot" style="background:'+GL_COL[kk]+'"></span><b>'+esc(d.label)+'</b>', d.n, d.pcs!=null ? d.pcs : (d.kg ? (Math.round(d.kg*10)/10)+' kg' : '—'), '<b>'+fmtDA(d.ca)+'</b>', fmtDA(d.enc), d.ca-d.enc>0 ? '<b style="color:#E0392D">'+fmtDA(d.ca-d.enc)+'</b>' : '—', d.marge!=null ? '<b style="color:'+(d.marge>=0?'#1E7A34':'#E0392D')+'">'+fmtDA(d.marge)+'</b>'+(kk==='sm' && d.net!=null ? '<br><small>bénéfice net '+fmtDA(d.net)+'</small>' : '') : '—']; }).concat([['<b>TOTAL</b>', '', '', '<b>'+fmtDA(T.ca)+'</b>', '<b>'+fmtDA(T.enc)+'</b>', '<b>'+fmtDA(Math.max(0,T.ca-T.enc))+'</b>', '']])));
+  p1.appendChild(el('<div class="gl-note">Confection et Personnalisation : montant total des commandes passées dans la période (date de commande). Magasin : ventes nettes. La marge n’est affichée que là où le coût est connu.</div>'));
+  // 6 derniers mois
+  const mc = glMonthCA(); const max = Math.max(1, ...mc.ms.map(m=>keys.reduce((a,kk)=>a+mc[kk][m],0)));
+  const p2 = trSection(wrap, 'Chiffre d’affaires des 6 derniers mois');
+  const ch = el('<div class="gl-chart"></div>');
+  mc.ms.forEach(m=>{ const tot = keys.reduce((a,kk)=>a+mc[kk][m],0); const col = el('<div class="gl-col" title="'+esc(m)+' : '+esc(fmtDA(tot))+'"><div class="gl-v">'+(tot?Math.round(tot/1000)+'k':'')+'</div><div class="gl-stack" style="height:'+Math.round(170*tot/max)+'px"></div><div class="gl-m">'+m.slice(5)+'/'+m.slice(2,4)+'</div></div>');
+    const s = col.querySelector('.gl-stack'); keys.forEach(kk=>{ if(mc[kk][m]>0) s.appendChild(el('<i style="flex:'+mc[kk][m]+';background:'+GL_COL[kk]+'" title="'+esc(x[kk].label)+' : '+esc(fmtDA(mc[kk][m]))+'"></i>')); }); ch.appendChild(col); });
+  p2.appendChild(ch);
+  p2.appendChild(el('<div class="gl-leg">'+keys.map(kk=>'<span><span class="gl-dot" style="background:'+GL_COL[kk]+'"></span>'+esc(x[kk].label)+'</span>').join('')+'</div>'));
+  // créances
+  const p3 = trSection(wrap, '💰 Créances clients : argent à recevoir ('+fmtDA(crT)+')');
+  const io = el('<div style="margin-bottom:8px;"></div>'); io.appendChild(trBtn('Exporter les créances (Excel)', ()=>csvFile('creances_clients_'+todayISO()+'.csv', ['Client','Téléphone','Département','Référence','Date','Total (DA)','Payé (DA)','Reste (DA)'], cr.flatMap(g=>g.lines.map(l=>[g.nom, g.tel||'', l.dep, l.ref, l.date||'', l.total, l.paye, l.reste]))))); p3.appendChild(io);
+  if(!cr.length) trEmpty(p3, 'Aucune créance : tous les clients ont payé.');
+  else p3.appendChild(trTable(['Client','Téléphone','Détail','Reste à payer',''], cr.map(g=>[ '<b>'+esc(g.nom)+'</b>', esc(g.tel||'—'), g.lines.map(l=>'<span class="gl-cr-l">'+esc(l.dep)+' · <b>'+esc(l.ref)+'</b> · '+fmtDA(l.reste)+'</span>').join('<br>'), '<b style="color:#E0392D;font-size:15px">'+fmtDA(g.total)+'</b>',
+    trActions([trBtn('📲 Relancer (WhatsApp)', ()=>waOpen(g.tel, creanceMsg(g)), true)]) ])));
+  if(w) w.appendChild(wrap);
+  return w;
+}
+
+// ---- WhatsApp : prévenir le client ----
+function cmdTel(c){ if(c.clientTel) return c.clientTel; const l = cliLookup(c.client); return l ? l.tel : ''; }
+function cmdWaMsg(c){
+  const et = orderEtat(c); const p = payInfo(c);
+  const pret = et.key==='recue' || et.key==='emballee';
+  return 'Bonjour '+(c.client||'')+',\n'+(pret ? 'Bonne nouvelle : votre commande '+c.reference+' ('+(c.article||'')+', '+(c.quantite||'')+' pièces) est prête.' : 'Suivi de votre commande '+c.reference+' ('+(c.article||'')+') : '+et.label+'.')
+    +(p.reste>0 ? '\nReste à régler : '+fmtDA(p.reste)+'.' : '')+'\nSuivre la commande : '+orderUrl(c)+'\nMerci de votre confiance.\n'+companyName();
+}
+function psWaMsg(j){
+  const e = psEtape(j); const r = psTotal(j) - trNum(j.paye);
+  return 'Bonjour '+(j.client||'')+',\n'+(psDone(j) ? 'Votre personnalisation '+j.ref+' ('+psTechLabel(j)+', '+(j.quantite||'')+' pièces) est prête.' : 'Suivi de votre personnalisation '+j.ref+' : étape « '+e.label+' ».')
+    +(psMoney() && r>0.5 ? '\nReste à régler : '+fmtDA(r)+'.' : '')+'\nSuivre : '+psUrl(j)+'\nMerci de votre confiance.\n'+companyName();
+}
+
+// ---- Factures et bons de livraison ----
+function nbLettres(n){
+  n = Math.floor(Math.abs(Number(n)||0));
+  const u = ['zéro','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize','dix-sept','dix-huit','dix-neuf'];
+  const d = ['','dix','vingt','trente','quarante','cinquante','soixante','soixante','quatre-vingt','quatre-vingt'];
+  const s100 = x=>{ if(x<20) return u[x]; const t = Math.floor(x/10), r = x%10;
+    if(t===7 || t===9) return d[t]+(t===7 && r===1 ? ' et ' : '-')+u[10+r];
+    if(t===8) return r ? 'quatre-vingt-'+u[r] : 'quatre-vingts';
+    return d[t]+(r===1 ? ' et un' : (r ? '-'+u[r] : '')); };
+  const s1000 = x=>{ const c = Math.floor(x/100), r = x%100; let o = '';
+    if(c) o = (c>1 ? u[c]+' cent'+(r===0?'s':'') : 'cent');
+    if(r) o += (o?' ':'')+s100(r); return o || 'zéro'; };
+  if(n===0) return 'zéro';
+  const parts = []; const mds = Math.floor(n/1e9), mil = Math.floor(n%1e9/1e6), th = Math.floor(n%1e6/1000), rest = n%1000;
+  if(mds) parts.push(s1000(mds)+' milliard'+(mds>1?'s':''));
+  if(mil) parts.push(s1000(mil)+' million'+(mil>1?'s':''));
+  if(th) parts.push(th===1 ? 'mille' : s1000(th).replace(/cents$/,'cent')+' mille');
+  if(rest) parts.push(s1000(rest));
+  return parts.join(' ');
+}
+function docNumero(obj, type){
+  obj.docs = obj.docs || {};
+  if(obj.docs[type]) return {no:obj.docs[type], nouveau:false};
+  const y = new Date().getFullYear();
+  DATA.compteurs = DATA.compteurs || {}; DATA.compteurs[type] = DATA.compteurs[type] || {};
+  const n = (Number(DATA.compteurs[type][y])||0) + 1; DATA.compteurs[type][y] = n;
+  obj.docs[type] = type+'-'+y+'-'+String(n).padStart(4,'0'); obj.docs[type+'Le'] = psNow();
+  return {no:obj.docs[type], nouveau:true};
+}
+function docHeader(titre, no, date){
+  const s = DATA.settings||{}; const logo = s.logoUrl || DEFAULT_LOGO;
+  const legal = [['NIF', s.nif], ['RC', s.rc], ['NIS', s.nis], ['AI', s.ai]].filter(x=>x[1]).map(x=>x[0]+' : '+esc(x[1])).join(' · ');
+  return '<div class="hd"><div class="co"><img src="'+logo+'" alt=""><div><b>'+esc(companyName())+'</b>'+(s.adresse?'<br>'+esc(s.adresse):'')+(s.telEntreprise?'<br>Tél : '+esc(s.telEntreprise):'')+(s.emailEntreprise?'<br>'+esc(s.emailEntreprise):'')+(legal?'<br><small>'+legal+'</small>':'')+'</div></div>'
+    +'<div class="ti"><h1>'+titre+'</h1><div>N° <b>'+esc(no)+'</b></div><div>Date : '+esc(fmtDate(date))+'</div></div></div>';
+}
+function docClient(nom, tel, extra){
+  const l = cliLookup(nom) || {}; const g = (()=>{ try{ return cliAll().find(x=>normName(x.nom)===normName(nom)); }catch(e){ return null; } })();
+  const w = g ? [g.wilaya, g.commune].filter(Boolean).join(' · ') : '';
+  return '<div class="cl"><div class="lb">Client</div><b>'+esc(nom||'—')+'</b>'+(g && g.cref?' <small>('+esc(g.cref)+')</small>':'')+((tel||l.tel)?'<br>Tél : '+esc(tel||l.tel):'')+(l.email?'<br>'+esc(l.email):'')+(w?'<br>'+esc(w):'')+(extra?'<br>'+extra:'')+'</div>';
+}
+const DOC_CSS = '@page{size:A4;margin:12mm}body{font:12.5px/1.45 Arial,Helvetica,sans-serif;color:#0E1B3D;margin:0}.hd{display:flex;justify-content:space-between;gap:20px;border-bottom:3px solid #001D51;padding-bottom:10px}.co{display:flex;gap:10px}.co img{height:62px;max-width:120px;object-fit:contain}.ti{text-align:right}.ti h1{margin:0 0 4px;font-size:24px;letter-spacing:.06em;color:#001D51}.cl{margin:14px 0;border:1.5px solid #001D51;border-radius:8px;padding:8px 12px;max-width:55%}.lb{font-size:10px;text-transform:uppercase;letter-spacing:.12em;opacity:.7}table{width:100%;border-collapse:collapse;margin-top:8px}th{background:#001D51;color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:.06em;padding:7px;text-align:left}td{border-bottom:1px solid #ccd3e0;padding:7px;vertical-align:top}.r{text-align:right;white-space:nowrap}.tot{margin-left:auto;width:46%;margin-top:10px}.tot td{border:0;padding:4px 7px}.tot .big td{font-size:15px;font-weight:900;border-top:2px solid #001D51}.let{margin-top:14px;font-style:italic}.sig{display:flex;justify-content:space-between;margin-top:40px;gap:30px}.sig div{flex:1;border-top:1px solid #001D51;padding-top:6px;text-align:center;font-size:11px;min-height:60px}.ft{margin-top:24px;font-size:10px;opacity:.7;text-align:center}small{font-size:10px}';
+function docPrint(title, inner){ smPrintHTML('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+DOC_CSS+'</style></head><body>'+inner+'</body></html>'); }
+function docTotaux(totalTTC, paye){
+  const s = DATA.settings||{}; const tva = trNum(s.tva);
+  let rows = '';
+  if(tva>0){ const ht = Math.round(totalTTC/(1+tva/100)*100)/100; rows += '<tr><td>Total HT</td><td class="r">'+fmtDA(ht)+'</td></tr><tr><td>TVA '+tva+' %</td><td class="r">'+fmtDA(Math.round((totalTTC-ht)*100)/100)+'</td></tr><tr class="big"><td>Total TTC</td><td class="r">'+fmtDA(totalTTC)+'</td></tr>'; }
+  else rows += '<tr class="big"><td>Total à payer</td><td class="r">'+fmtDA(totalTTC)+'</td></tr>';
+  if(paye>0) rows += '<tr><td>Déjà payé</td><td class="r">'+fmtDA(paye)+'</td></tr><tr><td><b>Reste à payer</b></td><td class="r"><b>'+fmtDA(Math.max(0,totalTTC-paye))+'</b></td></tr>';
+  return '<table class="tot">'+rows+'</table><div class="let">Arrêtée la présente facture à la somme de : <b>'+nbLettres(totalTTC)+' dinars algériens</b>'+(Math.round(totalTTC*100)%100?' et '+nbLettres(Math.round(totalTTC*100)%100)+' centimes':'')+'.</div>'
+    +(s.rib?'<div style="margin-top:8px"><small>Paiement par virement : RIB '+esc(s.rib)+'</small></div>':'');
+}
+function cmdLignesDoc(c){
+  const ls = (Array.isArray(c.lignes) && c.lignes.some(l=>Object.values(l.tailles||{}).some(v=>Number(v)>0))) ? c.lignes : [{couleur:c.couleur||'', tailles:c.tailles||{}}];
+  return ls.map(l=>{ const t = Object.keys(l.tailles||{}).filter(k=>Number(l.tailles[k])>0); const q = t.reduce((a,k)=>a+Number(l.tailles[k]),0); return {couleur:l.couleur||'', detail:t.map(k=>k+' : '+l.tailles[k]).join(' · '), q}; }).filter(l=>l.q>0);
+}
+function cmdFacture(c){
+  const p = payInfo(c); if(!(p.total>0)){ alert('Indique d’abord le montant total de la commande (Paiement).'); return; }
+  const n = docNumero(c, 'FA'); if(n.nouveau) saveState('Facture '+n.no+' créée pour '+c.reference);
+  let ls = cmdLignesDoc(c); const qt = ls.reduce((a,l)=>a+l.q,0) || Number(c.quantite) || 1;
+  if(!ls.length) ls = [{couleur:c.couleur||'', detail:'', q:qt}];
+  const pu = p.total/qt; let acc = 0;
+  const rows = ls.map((l,i)=>{ const mt = i===ls.length-1 ? Math.round((p.total-acc)*100)/100 : Math.round(l.q*pu*100)/100; acc += mt; return '<tr><td><b>'+esc(c.article||'Article')+'</b>'+(c.tissu?' · '+esc(c.tissu):'')+(l.couleur?' · '+esc(l.couleur):'')+(l.detail?'<br><small>'+esc(l.detail)+'</small>':'')+'</td><td class="r">'+l.q+'</td><td class="r">'+fmtDA(Math.round(pu*100)/100)+'</td><td class="r">'+fmtDA(mt)+'</td></tr>'; }).join('');
+  docPrint(n.no, docHeader('FACTURE', n.no, (c.docs.FALe||psNow()).slice(0,10)) + docClient(c.client, c.clientTel, 'Commande : <b>'+esc(c.reference)+'</b>')
+    + '<table><tr><th>Désignation</th><th class="r">Qté</th><th class="r">Prix unitaire</th><th class="r">Montant</th></tr>'+rows+'</table>' + docTotaux(p.total, p.paye)
+    + '<div class="sig"><div>Le client</div><div>'+esc(companyName())+'<br>cachet et signature</div></div><div class="ft">'+esc(companyName())+' · Djeb’s Pilot</div>');
+}
+function cmdBL(c){
+  const n = docNumero(c, 'BL'); if(n.nouveau) saveState('Bon de livraison '+n.no+' créé pour '+c.reference);
+  let ls = cmdLignesDoc(c); if(!ls.length) ls = [{couleur:c.couleur||'', detail:'', q:Number(c.quantite)||0}];
+  const st = c.stock||{}; const qr = st.quantiteRecue!=='' && st.quantiteRecue!=null ? Number(st.quantiteRecue) : null;
+  docPrint(n.no, docHeader('BON DE LIVRAISON', n.no, todayISO()) + docClient(c.client, c.clientTel, 'Commande : <b>'+esc(c.reference)+'</b>')
+    + '<table><tr><th>Article</th><th>Couleur</th><th>Détail par taille</th><th class="r">Quantité</th></tr>'+ls.map(l=>'<tr><td><b>'+esc(c.article||'')+'</b>'+(c.tissu?'<br><small>'+esc(c.tissu)+'</small>':'')+'</td><td>'+esc(l.couleur||'—')+'</td><td>'+esc(l.detail||'—')+'</td><td class="r"><b>'+l.q+'</b></td></tr>').join('')
+    + '<tr><td colspan="3" class="r"><b>Total pièces</b></td><td class="r"><b>'+ls.reduce((a,l)=>a+l.q,0)+'</b></td></tr></table>'+(qr!==null?'<div style="margin-top:8px">Quantité reçue en stock : <b>'+qr+'</b></div>':'')
+    + '<div class="sig"><div>Livré par</div><div>Reçu par le client<br>(nom, date, signature)</div></div><div class="ft">'+esc(companyName())+' · Djeb’s Pilot</div>');
+}
+function psFacture(j){
+  const t = psTotal(j); if(!(t>0)){ alert('Indique d’abord le prix (Modifier → Prix par pièce).'); return; }
+  const n = docNumero(j, 'FA'); if(n.nouveau) saveState('Facture '+n.no+' créée pour '+j.ref);
+  const rows = '<tr><td><b>Personnalisation '+esc(psTechLabel(j))+'</b>'+(j.article?' · '+esc(j.article):'')+'<br><small>'+esc((j.zones||[]).map(z=>z.zone).filter(Boolean).join(', '))+'</small></td><td class="r">'+trNum(j.quantite)+'</td><td class="r">'+fmtDA(j.prixUnitaire)+'</td><td class="r">'+fmtDA(trNum(j.quantite)*trNum(j.prixUnitaire))+'</td></tr>'
+    + (trNum(j.fraisFixes)?'<tr><td>Frais fixes (écrans, programme, maquette…)</td><td class="r">1</td><td class="r">'+fmtDA(j.fraisFixes)+'</td><td class="r">'+fmtDA(j.fraisFixes)+'</td></tr>':'');
+  docPrint(n.no, docHeader('FACTURE', n.no, (j.docs.FALe||psNow()).slice(0,10)) + docClient(j.client, j.clientTel, 'Référence : <b>'+esc(j.ref)+'</b>')
+    + '<table><tr><th>Désignation</th><th class="r">Qté</th><th class="r">Prix unitaire</th><th class="r">Montant</th></tr>'+rows+'</table>' + docTotaux(t, trNum(j.paye))
+    + '<div class="sig"><div>Le client</div><div>'+esc(companyName())+'<br>cachet et signature</div></div><div class="ft">'+esc(companyName())+' · Djeb’s Pilot</div>');
+}
+function psBL(j){
+  const n = docNumero(j, 'BL'); if(n.nouveau) saveState('Bon de livraison '+n.no+' créé pour '+j.ref);
+  docPrint(n.no, docHeader('BON DE LIVRAISON', n.no, todayISO()) + docClient(j.client, j.clientTel, 'Référence : <b>'+esc(j.ref)+'</b>')
+    + '<table><tr><th>Article</th><th>Personnalisation</th><th>Emplacements</th><th class="r">Quantité</th></tr><tr><td><b>'+esc(j.article||'—')+'</b>'+(j.couleurSupport?'<br><small>'+esc(j.couleurSupport)+'</small>':'')+'</td><td>'+esc(psTechLabel(j))+'</td><td>'+esc((j.zones||[]).map(z=>z.zone).filter(Boolean).join(', ')||'—')+'</td><td class="r"><b>'+(psQteFaite(j)!==null?psQteFaite(j):trNum(j.quantite))+'</b></td></tr></table>'
+    + '<div class="sig"><div>Livré par</div><div>Reçu par le client<br>(nom, date, signature)</div></div><div class="ft">'+esc(companyName())+' · Djeb’s Pilot</div>');
+}
+
+// ---- Application sur téléphone (icône sur l'écran d'accueil) ----
+(function(){
+  try{
+    const add = (tag, attrs)=>{ const e = document.createElement(tag); Object.keys(attrs).forEach(k=>e.setAttribute(k, attrs[k])); document.head.appendChild(e); };
+    if(!document.querySelector('meta[name=theme-color]')) add('meta', {name:'theme-color', content:'#001D51'});
+    add('meta', {name:'mobile-web-app-capable', content:'yes'});
+    add('meta', {name:'apple-mobile-web-app-capable', content:'yes'});
+    add('meta', {name:'apple-mobile-web-app-title', content:'Djeb’s Pilot'});
+    add('link', {rel:'apple-touch-icon', href:DEFAULT_LOGO});
+    if(/^https?:/.test(location.protocol)){
+      const man = {name:'Djeb’s Pilot', short_name:'Djeb’s Pilot', start_url:location.origin+'/', scope:location.origin+'/', display:'standalone', background_color:'#FFF6E6', theme_color:'#001D51', icons:[{src:DEFAULT_LOGO, sizes:'347x300', type:'image/png', purpose:'any'}]};
+      add('link', {rel:'manifest', href:'data:application/manifest+json,'+encodeURIComponent(JSON.stringify(man))});
+    }
+  }catch(e){}
+})();
 // ---- Accueil de chaque compte : ses départements, selon ses accès (comme l'accueil admin) ----
 let HUB_MAIN = false;
 function staffMainSpace(p){
@@ -7231,7 +7574,9 @@ function renderAdminScreen(extra){
   if(isAdminHub && view.adminDept==='sm' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderStockMarket(w, wrap); }
   if(isAdminHub && view.adminDept==='sav' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderApresVente(w, wrap); }
   if(isAdminHub && view.adminDept==='cli' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderClientsDept(w, wrap); }
-  if(isAdminHub && view.adminDept && view.adminDept!=='confection' && view.adminDept!=='sm' && view.adminDept!=='sav' && view.adminDept!=='cli' && !deptList().some(d=>d.id===view.adminDept)) view.adminDept = null;
+  if(isAdminHub && view.adminDept==='glob' && view.role==='admin' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderGlobal(w, wrap); }
+  if(isAdminHub && view.adminDept==='sauv' && view.role==='admin' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderSauvegardes(w, wrap); }
+  if(isAdminHub && view.adminDept && view.adminDept!=='confection' && view.adminDept!=='sm' && view.adminDept!=='sav' && view.adminDept!=='cli' && view.adminDept!=='glob' && view.adminDept!=='sauv' && !deptList().some(d=>d.id===view.adminDept)) view.adminDept = null;
   if(isAdminHub && view.adminDept==='tricotage' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderTricotage(w, wrap); }
   if(isAdminHub && view.adminDept==='personnalisation' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderPerso(w, wrap); }
   if(isAdminHub && view.adminDept==='crea' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderCrea(w, wrap); }
@@ -7357,6 +7702,17 @@ function renderAdminScreen(extra){
         t11.appendChild(el('<div><div class="dept-name">Département Clients</div><div class="dept-sub">Tous les clients de la plateforme<br><b>'+ca.length+' client(s)</b>'+(nm?' · <b>'+nm+' sans tél. ou email</b>':'')+'</div></div>'));
         t11.onclick = ()=>{ view.adminDept = 'cli'; view.adminOpen = {}; view.cli = null; try{ localStorage.setItem('dj_dept','cli'); }catch(e){} render(); };
         grid.appendChild(t11); }
+      { const cr = creances(); const crT = cr.reduce((a,g)=>a+g.total,0);
+        const t12 = el('<button class="dept-tile" style="background:#FFC933;"></button>');
+        t12.appendChild(el('<div class="dept-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>'));
+        t12.appendChild(el('<div><div class="dept-name">Tableau de bord global</div><div class="dept-sub">Chiffre d’affaires de tous les départements<br>'+(crT>0?'<b>'+fmtDA(crT)+' à encaisser</b>':'Aucune créance')+'</div></div>'));
+        t12.onclick = ()=>{ view.adminDept = 'glob'; view.adminOpen = {}; view.gl = null; try{ localStorage.setItem('dj_dept','glob'); }catch(e){} render(); };
+        grid.appendChild(t12);
+        const t13 = el('<button class="dept-tile" style="background:#D9C8FF;"></button>');
+        t13.appendChild(el('<div class="dept-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3Z"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></div>'));
+        t13.appendChild(el('<div><div class="dept-name">Sauvegardes & journal</div><div class="dept-sub">Retrouver ce qui a été supprimé<br>Qui a modifié quoi, et quand</div></div>'));
+        t13.onclick = ()=>{ view.adminDept = 'sauv'; view.adminOpen = {}; view.bk = null; try{ localStorage.setItem('dj_dept','sauv'); }catch(e){} render(); };
+        grid.appendChild(t13); }
       t9.onclick = ()=>{ view.adminDept = 'sm'; view.adminOpen = {}; view.smk = {open:''}; try{ localStorage.setItem('dj_dept','sm'); }catch(e){} render(); };
       grid.appendChild(t9);
     }
@@ -8287,6 +8643,12 @@ function renderSettingsModal(){
   frow([
     field('Nom de l\'entreprise', settings.companyName, v=>{settings.companyName=v; DATA.settings=settings;}, 'text')
   ]);
+  m.appendChild(el('<div style="font-weight:800;margin:10px 0 4px;">Informations pour les factures et bons de livraison</div>'));
+  frow([ field('Adresse', settings.adresse, v=>{settings.adresse=v; DATA.settings=settings;}, 'text'), field('Téléphone', settings.telEntreprise, v=>{settings.telEntreprise=v; DATA.settings=settings;}, 'text') ]);
+  frow([ field('Email', settings.emailEntreprise, v=>{settings.emailEntreprise=v; DATA.settings=settings;}, 'text'), field('RIB (virement)', settings.rib, v=>{settings.rib=v; DATA.settings=settings;}, 'text') ]);
+  frow([ field('NIF', settings.nif, v=>{settings.nif=v; DATA.settings=settings;}, 'text'), field('RC', settings.rc, v=>{settings.rc=v; DATA.settings=settings;}, 'text') ]);
+  frow([ field('NIS', settings.nis, v=>{settings.nis=v; DATA.settings=settings;}, 'text'), field('Article d\'imposition (AI)', settings.ai, v=>{settings.ai=v; DATA.settings=settings;}, 'text') ]);
+  frow([ field('TVA sur les factures (%) — 0 = pas de TVA affichée', settings.tva===undefined?0:settings.tva, v=>{settings.tva=(v===''?0:Number(v)); DATA.settings=settings;}, 'number') ]);
   frow([
     field('Couleur primaire (ex: #DBC4A0)', settings.primaryColor, v=>{settings.primaryColor=v; DATA.settings=settings;}, 'text'),
     field('Couleur secondaire (ex: #001D51)', settings.secondaryColor, v=>{settings.secondaryColor=v; DATA.settings=settings;}, 'text')
@@ -9367,7 +9729,12 @@ function renderOrderView(){
 
   const actions = el('<div class="modal-actions"></div>');
   const cl = el('<button class="btn">Fermer</button>'); cl.onclick = close;
-  actions.appendChild(cl); m.appendChild(actions);
+  actions.appendChild(cl);
+  { const wa = el('<button class="btn doc-wa">📲 WhatsApp client</button>'); wa.onclick = ()=>waOpen(cmdTel(c), cmdWaMsg(c)); actions.appendChild(wa);
+    const bl = el('<button class="btn">📦 Bon de livraison</button>'); bl.onclick = ()=>cmdBL(c); actions.appendChild(bl);
+    if(view.role==='admin' || view.role==='commercial'){ const fa = el('<button class="btn primary">🧾 Facture</button>'); fa.onclick = ()=>cmdFacture(c); actions.appendChild(fa); }
+    if(c.docs && (c.docs.FA || c.docs.BL)) m.appendChild(el('<div class="doc-nos">'+(c.docs.FA?'Facture <b>'+esc(c.docs.FA)+'</b> ':'')+(c.docs.BL?'· Bon de livraison <b>'+esc(c.docs.BL)+'</b>':'')+'</div>')); }
+  m.appendChild(actions);
   overlay.appendChild(m);
   overlay.onclick = (ev)=>{ if(ev.target===overlay) close(); };
   return overlay;
@@ -11831,6 +12198,9 @@ function renderPsView(){
   if(j){
     const pr = el('<button class="btn">Imprimer l\'étiquette</button>'); pr.onclick = ()=>psPrintLabel(j); actions.appendChild(pr);
     const pb = el('<button class="btn ps-prob-btn">⚠ Signaler un problème</button>'); pb.onclick = ()=>psProbOpen(j); actions.appendChild(pb);
+    if(j.type!=='echantillon' || j.client){ const wa = el('<button class="btn doc-wa">📲 WhatsApp client</button>'); wa.onclick = ()=>waOpen(j.clientTel || (cliLookup(j.client)||{}).tel, psWaMsg(j)); actions.appendChild(wa); }
+    const bl = el('<button class="btn">📦 Bon de livraison</button>'); bl.onclick = ()=>psBL(j); actions.appendChild(bl);
+    if(psMoney()){ const fa = el('<button class="btn">🧾 Facture</button>'); fa.onclick = ()=>psFacture(j); actions.appendChild(fa); }
     if(view.role==='admin' || view.role==='personnalisation' || allowedPs(currentPerson()).some(k=>k==='cmd'||PS_TECH[k])){
       const e = psEtape(j);
       if(e.i<e.last-1){ const nx = el('<button class="btn primary">Étape suivante : '+esc(psSteps(j)[e.i+1])+'</button>'); nx.onclick = ()=>psSetEtape(j, e.i+1); actions.appendChild(nx); }
@@ -13845,6 +14215,7 @@ async function saveState(toastMsg){
     return;
   }
   if(toastMsg) showToast('✓ '+toastMsg);
+  try{ djLog(toastMsg); }catch(e){}
 }
 
 // Rafraîchissement automatique : si quelqu'un d'autre a modifié les données, on les récupère.
