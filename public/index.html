@@ -689,6 +689,8 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .cli-tier{display:inline-block;border-radius:99px;padding:0 6px;font:900 9px Arial,sans-serif;letter-spacing:.12em;border:1px solid #001D51}
 .cli-tier.t-classic{background:#001D51;color:#FFC933}.cli-tier.t-silver{background:#C9CED6;color:#0E1B3D}.cli-tier.t-gold{background:#E9C46A;color:#2B1A00}.cli-tier.t-black{background:#111;color:#E9C46A}
 .djc-welcome{background:#001D51!important;color:#fff;font-size:15px}.djc-welcome span{font-size:12px;opacity:.85}
+.smk-tarifs{display:flex;align-items:center;gap:6px;margin:4px 0 8px;flex-wrap:wrap}.smk-tarifs label{font-weight:800;font-size:12px;margin-right:2px}
+.smk-tarifs button{border:2px solid #001D51;background:#fff;color:#001D51;border-radius:99px;padding:4px 12px;font-weight:800;font-size:12px;cursor:pointer}.smk-tarifs button.on{background:#001D51;color:#FFC933}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -2005,8 +2007,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.4.0';
-const APP_BUILD = 114;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.5.0';
+const APP_BUILD = 115;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -5576,7 +5578,14 @@ function smProd(id){ return SMD().produits.find(p=>p.id===id) || null; }
 function smVar(varId){ for(const p of SMD().produits){ const v = (p.variantes||[]).find(x=>x.id===varId); if(v) return {p, v}; } return null; }
 function smAllVariants(exceptProdId){ const out = []; SMD().produits.forEach(p=>{ if(p.id===exceptProdId) return; (p.variantes||[]).forEach(v=>out.push({p, v})); }); return out; }
 function smVarLabel(v){ return [v.couleur, v.taille].filter(x=>String(x||'').trim()).join(' · '); }
-function smPrix(p, v){ return trNum(v && v.prix) || trNum(p && p.prix); }
+const SM_TARIFS = [['detail','Détail'],['gros','Gros'],['sgros','Super gros']];
+function smTarifLabel(t){ const x = SM_TARIFS.find(a=>a[0]===t); return x ? x[1] : 'Détail'; }
+function smPrix(p, v, t){
+  if(t==='sgros'){ const x = trNum(p && p.prixSGros) || trNum(p && p.prixGros); if(x) return x; }
+  if(t==='gros'){ const x = trNum(p && p.prixGros); if(x) return x; }
+  return trNum(v && v.prix) || trNum(p && p.prix);
+}
+function smPrixTxt(p){ const a = []; if(trNum(p.prix)>0) a.push('Détail '+fmtDA(p.prix)); if(trNum(p.prixGros)>0) a.push('Gros '+fmtDA(p.prixGros)); if(trNum(p.prixSGros)>0) a.push('Super gros '+fmtDA(p.prixSGros)); return a; }
 function smCout(p, v){ return trNum(v && v.cout) || trNum(p && p.cout); }
 function smPhoto(p){ if(!p) return ''; if(p.photo) return p.photo; const c = p.catalogueId ? catalogueById(p.catalogueId) : null; return c ? (c.photo || (c.photos||[])[0] || '') : ''; }
 function smSizeIdx(t){ const i = SM_SIZE_ORDER.indexOf(smUp(t)); return i<0 ? 999 : i; }
@@ -5630,10 +5639,10 @@ function smCheckBon(code, sousTotal){
   const disc = b.type==='percent' ? Math.round(sousTotal*trNum(b.valeur)/100) : Math.min(trNum(b.valeur), sousTotal);
   return {b, disc};
 }
-function smPos(){ view.smk = view.smk || {open:''}; const st = view.smk; st.pos = st.pos || {cart:[], q:'', clientId:'', bon:'', pts:'', remise:'', paiement:'especes', recu:'', avoir:null}; return st.pos; }
+function smPos(){ view.smk = view.smk || {open:''}; const st = view.smk; st.pos = st.pos || {cart:[], tarif:'detail', q:'', clientId:'', bon:'', pts:'', remise:'', paiement:'especes', recu:'', avoir:null}; return st.pos; }
 function smQuote(pos){
   const s = SMD(), map = smStockMap(), f = s.fidelite;
-  const lines = (pos.cart||[]).map(l=>{ const r = smVar(l.varId); if(!r) return null; return {prodId:r.p.id, varId:r.v.id, nom:r.p.nom, label:smVarLabel(r.v), sku:r.v.sku||'', qte:Math.max(1, Math.floor(Number(l.qte)||1)), prix: (l.prix!=null && l.prix!=='') ? trNum(l.prix) : smPrix(r.p, r.v), cout:smCout(r.p, r.v), stock:map[r.v.id]||0}; }).filter(Boolean);
+  const lines = (pos.cart||[]).map(l=>{ const r = smVar(l.varId); if(!r) return null; return {prodId:r.p.id, varId:r.v.id, nom:r.p.nom, label:smVarLabel(r.v), sku:r.v.sku||'', qte:Math.max(1, Math.floor(Number(l.qte)||1)), prix: (l.prix!=null && l.prix!=='') ? trNum(l.prix) : smPrix(r.p, r.v, pos.tarif), cout:smCout(r.p, r.v), stock:map[r.v.id]||0}; }).filter(Boolean);
   const sousTotal = lines.reduce((a,l)=>a+l.prix*l.qte, 0);
   const client = pos.clientId ? s.clients.find(c=>c.id===pos.clientId) || null : null;
   const cs = client ? smClientStats(client.id) : null;
@@ -5802,7 +5811,7 @@ function smTicketHTML(v){
   const rows = (v.lignes||[]).map(l=>'<tr><td colspan="2">'+esc(l.nom)+(l.label?' ('+esc(l.label)+')':'')+'</td></tr><tr><td>'+l.qte+' x '+esc(fmtDA(l.prix))+'</td><td class="r">'+esc(fmtDA(l.qte*l.prix))+'</td></tr>').join('');
   return '<!doctype html><html><head><meta charset="utf-8"><title>'+esc(v.ref)+'</title><style>@page{size:'+W+'mm auto;margin:3mm}body{font:12px/1.35 monospace;width:'+(W-6)+'mm;margin:0;color:#000}h1{font-size:16px;text-align:center;margin:0 0 2px}.c{text-align:center}table{width:100%;border-collapse:collapse}td{padding:1px 0;vertical-align:top}.r{text-align:right;white-space:nowrap}hr{border:0;border-top:1px dashed #000;margin:5px 0}.tot td{font-size:14px;font-weight:bold}</style></head><body>'
     +'<h1>'+esc(R.nom)+'</h1>'+(R.adresse?'<div class="c">'+esc(R.adresse)+'</div>':'')+(R.tel?'<div class="c">'+esc(R.tel)+'</div>':'')
-    +'<hr><div>'+esc(v.ref)+' · '+esc(fmtDT(v.date))+'</div>'+(v.clientNom?'<div>Client : '+esc(v.clientNom)+'</div>':'')+(v.vendeurId?'<div>Vendeur : '+esc(crPersonName(v.vendeurId))+'</div>':'')
+    +'<hr><div>'+esc(v.ref)+' · '+esc(fmtDT(v.date))+'</div>'+(v.clientNom?'<div>Client : '+esc(v.clientNom)+'</div>':'')+(v.tarif&&v.tarif!=='detail'?'<div>Tarif : '+esc(smTarifLabel(v.tarif))+'</div>':'')+(v.vendeurId?'<div>Vendeur : '+esc(crPersonName(v.vendeurId))+'</div>':'')
     +'<hr><table>'+rows+'</table><hr><table>'
     +ln('Sous-total', fmtDA(v.sousTotal))
     +(trNum(v.remiseBon)?ln('Bon '+(v.bon||''), '-'+fmtDA(v.remiseBon)):'')
@@ -5839,10 +5848,10 @@ function smIoBar(panel, exps, imps){ if(!smIsAdmin()) return; panel.appendChild(
 function smFournParNom(nom){ const s = SMD(); nom = String(nom||'').trim(); if(!nom) return null; let f = s.fournisseurs.find(x=>normName(x.nom)===normName(nom)); if(!f){ f = {id:smId('smf'), nom, contact:'', tel:'', email:'', ville:'', delai:'', note:'', creeLe:psNow()}; s.fournisseurs.push(f); } return f; }
 
 // ---- Produits & stock : une ligne par variante ----
-const SM_H_PROD = ['Réf produit','Produit','Catégorie','Couleur','Taille','SKU','Prix (DA)','Prix variante (DA)','Coût (DA)','Alerte stock','Fournisseur','Stock','Actif','Photo'];
+const SM_H_PROD = ['Réf produit','Produit','Catégorie','Couleur','Taille','SKU','Prix (DA)','Prix gros (DA)','Prix super gros (DA)','Prix variante (DA)','Coût (DA)','Alerte stock','Fournisseur','Stock','Actif','Photo'];
 function smExportProduits(){
   const map = smStockMap(), rows = [];
-  SMD().produits.slice().sort((a,b)=>String(a.ref).localeCompare(String(b.ref))).forEach(p=>smSortVars(p.variantes||[]).forEach((v,vi)=>rows.push([p.ref, p.nom, p.categorie||'', v.couleur||'', v.taille||'', v.sku||'', trNum(p.prix)||'', trNum(v.prix)||'', smCout(p,v)||'', trNum(p.seuil)||'', smFournNom(p.fournisseurId), map[v.id]||0, p.actif===false?'non':'oui', vi===0 ? (p.photo||'') : ''])));
+  SMD().produits.slice().sort((a,b)=>String(a.ref).localeCompare(String(b.ref))).forEach(p=>smSortVars(p.variantes||[]).forEach((v,vi)=>rows.push([p.ref, p.nom, p.categorie||'', v.couleur||'', v.taille||'', v.sku||'', trNum(p.prix)||'', trNum(p.prixGros)||'', trNum(p.prixSGros)||'', trNum(v.prix)||'', smCout(p,v)||'', trNum(p.seuil)||'', smFournNom(p.fournisseurId), map[v.id]||0, p.actif===false?'non':'oui', vi===0 ? (p.photo||'') : ''])));
   csvFile(smFile('produits'), SM_H_PROD, rows);
 }
 function smImportProduits(f){
@@ -5879,7 +5888,9 @@ function smImportProduits(f){
           if(!p){ p = {id:smId('smp'), ref:x.g.ref && !s.produits.some(z=>smUp(z.ref)===x.g.ref) ? x.g.ref : trNextRef('SM', s.produits, 4), nom:x.g.nom||x.g.ref, categorie:'', prix:'', cout:'', seuil:'', fournisseurId:'', photo:'', catalogueId:'', actif:true, variantes:[], creeLe:psNow(), source:'import'}; s.produits.push(p); }
           if(val(['produit','nom','article'])) p.nom = smUp(val(['produit','nom','article']));
           if(val(['categorie'])) p.categorie = val(['categorie']);
-          if(num(val(['prix da','prix','prix de vente']))!=null) p.prix = smN(val(['prix da','prix','prix de vente']));
+          if(num(val(['prix da','prix','prix de vente','prix detail da','prix detail']))!=null) p.prix = smN(val(['prix da','prix','prix de vente','prix detail da','prix detail']));
+          if(num(val(['prix gros da','prix gros']))!=null) p.prixGros = smN(val(['prix gros da','prix gros']));
+          if(num(val(['prix super gros da','prix super gros','prix sgros']))!=null) p.prixSGros = smN(val(['prix super gros da','prix super gros','prix sgros']));
           if(num(val(['cout da','cout','cout d achat']))!=null) p.cout = smN(val(['cout da','cout','cout d achat']));
           if(num(val(['alerte stock','seuil']))!=null) p.seuil = smN(val(['alerte stock','seuil']));
           if(val(['fournisseur'])){ const fo = smFournParNom(val(['fournisseur'])); if(fo) p.fournisseurId = fo.id; }
@@ -6224,7 +6235,7 @@ function renderStockMarket(w, wrap, opts){
 function smCartAdd(varId, n){
   const pos = smPos(); const r = smVar(varId); if(!r) return false;
   if(r.p.actif===false){ showToast('⚠ Produit archivé'); return false; }
-  if(!(smPrix(r.p, r.v)>0) && !smIsAdmin()){ showToast('⚠ Prix pas encore fixé pour '+r.p.nom+' : demande à l’admin'); return false; }
+  if(!(smPrix(r.p, r.v, pos.tarif)>0) && !smIsAdmin()){ showToast('⚠ Prix pas encore fixé pour '+r.p.nom+' : demande à l’admin'); return false; }
   const stock = smStockMap()[varId]||0;
   const l = pos.cart.find(x=>x.varId===varId);
   const cur = l ? l.qte : 0;
@@ -6263,11 +6274,11 @@ function smPanelComptoir(panel){
     list.forEach(p=>{
       const ph = smPhoto(p); const tot = smProdStock(p, map);
       const card = el('<div class="smk-card"></div>');
-      card.appendChild(el('<div class="smk-card-top">'+(ph?'<img src="'+ph+'" alt="">':'<div class="smk-noimg">'+SM_IC.produits+'</div>')+'<div><b>'+esc(p.nom)+'</b><span>'+esc(p.ref||'')+' · '+(trNum(p.prix)>0?fmtDA(p.prix):'<em class="smk-zero">prix à fixer</em>')+'</span><span class="'+(tot>0?'':'smk-zero')+'">'+tot+' en stock</span></div></div>'));
+      card.appendChild(el('<div class="smk-card-top">'+(ph?'<img src="'+ph+'" alt="">':'<div class="smk-noimg">'+SM_IC.produits+'</div>')+'<div><b>'+esc(p.nom)+'</b><span>'+esc(p.ref||'')+' · '+(smPrix(p, null, pos.tarif)>0?fmtDA(smPrix(p, null, pos.tarif))+((pos.tarif||'detail')!=='detail'?' <small>('+smTarifLabel(pos.tarif).toLowerCase()+')</small>':''):'<em class="smk-zero">prix à fixer</em>')+'</span><span class="'+(tot>0?'':'smk-zero')+'">'+tot+' en stock</span></div></div>'));
       const chips = el('<div class="smk-chips"></div>');
       smSortVars(p.variantes||[]).forEach(v=>{
         const q = map[v.id]||0;
-        const b = el('<button class="smk-chip'+(q<=0?' off':'')+'" title="'+esc(v.sku||'')+'">'+esc(smVarLabel(v)||'Unique')+' <i>'+q+'</i>'+(trNum(v.prix)&&trNum(v.prix)!==trNum(p.prix)?' <u>'+fmtDA(v.prix)+'</u>':'')+'</button>');
+        const b = el('<button class="smk-chip'+(q<=0?' off':'')+'" title="'+esc(v.sku||'')+'">'+esc(smVarLabel(v)||'Unique')+' <i>'+q+'</i>'+((pos.tarif||'detail')==='detail'&&trNum(v.prix)&&trNum(v.prix)!==trNum(p.prix)?' <u>'+fmtDA(v.prix)+'</u>':'')+'</button>');
         b.onclick = ()=>{ if(q<=0){ showToast('⚠ Plus de stock pour '+p.nom+' '+smVarLabel(v)); return; } if(smCartAdd(v.id, 1)){ view.smk.focusSearch = true; render(); } };
         chips.appendChild(b);
       });
@@ -6293,6 +6304,9 @@ function smPanelComptoir(panel){
   const right = el('<div class="smk-cart"></div>');
   const qt = smQuote(pos);
   right.appendChild(el('<div class="smk-cart-h">Panier <span>'+qt.lines.reduce((a,l)=>a+l.qte,0)+' article(s)</span></div>'));
+  { const tw = el('<div class="smk-tarifs"><label>Tarif</label></div>');
+    SM_TARIFS.forEach(([k,lb])=>{ const b = el('<button type="button" data-tarif="'+k+'" class="'+((pos.tarif||'detail')===k?'on':'')+'">'+lb+'</button>'); b.onclick = ()=>{ pos.tarif = k; (pos.cart||[]).forEach(c=>{ delete c.prix; }); render(); }; tw.appendChild(b); });
+    right.appendChild(tw); }
   if(!qt.lines.length) right.appendChild(el('<div class="smk-cart-empty">Scanne un code-barres ou clique sur une taille pour ajouter un article.</div>'));
   qt.lines.forEach((l,i)=>{
     const row = el('<div class="smk-line"></div>');
@@ -6313,7 +6327,7 @@ function smPanelComptoir(panel){
   const crow = el('<div style="display:flex;gap:6px;"></div>');
   const ci = document.createElement('input'); ci.setAttribute('list', 'smk-dl-clients'); ci.placeholder = 'Client de passage'; ci.value = qt.client ? smClientLabel(qt.client) : '';
   const dl = document.createElement('datalist'); dl.id = 'smk-dl-clients'; s.clients.forEach(c=>{ const o = document.createElement('option'); o.value = smClientLabel(c); dl.appendChild(o); });
-  ci.onchange = ()=>{ const v = ci.value.trim(); const c = s.clients.find(x=>smClientLabel(x)===v) || s.clients.find(x=>v && (smUp(x.tel)===smUp(v) || smUp(x.ref)===smUp(v) || normName(x.nom)===normName(v))); pos.clientId = c ? c.id : ''; if(!c && v) showToast('Client introuvable : clique sur « + Nouveau »'); render(); };
+  ci.onchange = ()=>{ const v = ci.value.trim(); const c = s.clients.find(x=>smClientLabel(x)===v) || s.clients.find(x=>v && (smUp(x.tel)===smUp(v) || smUp(x.ref)===smUp(v) || normName(x.nom)===normName(v))); pos.clientId = c ? c.id : ''; if(c && c.tarif && c.tarif!==(pos.tarif||'detail')){ pos.tarif = c.tarif; (pos.cart||[]).forEach(x=>{ delete x.prix; }); showToast('Tarif '+smTarifLabel(c.tarif)+' appliqué pour '+c.nom); } if(!c && v) showToast('Client introuvable : clique sur « + Nouveau »'); render(); };
   crow.appendChild(ci); crow.appendChild(dl);
   const nc = el('<button class="btn small" type="button">+ Nouveau</button>'); nc.onclick = ()=>{ const c = smQuickClient(); if(c){ pos.clientId = c.id; saveState('Client ajouté : '+c.nom); } };
   crow.appendChild(nc);
@@ -6386,7 +6400,7 @@ function smEncaisser(){
     sousTotal:q.sousTotal, remiseBon:q.remiseBon, bon:q.remiseBon ? smUp(pos.bon) : '', remisePalier:q.remisePalier, palier:q.palier, remiseManuelle:q.remiseManuelle,
     avoir:q.avoir, avoirDe: pos.avoir ? pos.avoir.venteRef : '', avoirRendu:q.avoirRendu, ptsUtilises:q.ptsUtilises, remisePts:q.remisePts, total:q.total,
     paiement:pos.paiement||'especes', recu: pos.paiement!=='tpe' ? trNum(pos.recu) : 0, clientId: q.client ? q.client.id : '', clientNom: q.client ? q.client.nom : '',
-    vendeurId:view.personId||'', ptsGagnes:q.ptsGagnes, retours:[]};
+    vendeurId:view.personId||'', ptsGagnes:q.ptsGagnes, retours:[], tarif:pos.tarif||'detail'};
   s.ventes.push(v);
   if(pos.avoir){ const ov = s.ventes.find(x=>x.id===pos.avoir.venteId); const r = ov && (ov.retours||[]).find(x=>x.id===pos.avoir.retourId); if(r) r.avoirUtilise = v.ref; }
   view.smk.pos = null;
@@ -6452,7 +6466,7 @@ function smPanelProduits(panel){
   const bl = el('<label class="ps-tchk" style="background:'+(f.bas?'#FF5A4D':'#fff')+';color:'+(f.bas?'#fff':'')+'"><input type="checkbox"'+(f.bas?' checked':'')+'> Stock bas</label>'); bl.querySelector('input').onchange = (e)=>{ f.bas = e.target.checked; render(); };
   bar.appendChild(bl);
   if(adm){ const al = el('<label class="ps-tchk"><input type="checkbox"'+(f.arch?' checked':'')+'> Archivés</label>'); al.querySelector('input').onchange = (e)=>{ f.arch = e.target.checked; render(); }; bar.appendChild(al); }
-  if(adm){ const nb = el('<button class="btn primary">+ Nouveau produit</button>'); nb.onclick = ()=>{ view.smModal = {type:'prod', mode:'create', data:{id:smId('smp'), ref:trNextRef('SM', s.produits, 4), nom:'', categorie:'', prix:'', cout:'', seuil:'', fournisseurId:'', photo:'', catalogueId:'', actif:true, variantes:[]}, gen:{couleurs:'', tailles:[]}}; render(); }; bar.appendChild(nb); }
+  if(adm){ const nb = el('<button class="btn primary">+ Nouveau produit</button>'); nb.onclick = ()=>{ view.smModal = {type:'prod', mode:'create', data:{id:smId('smp'), ref:trNextRef('SM', s.produits, 4), nom:'', categorie:'', prix:'', prixGros:'', prixSGros:'', cout:'', seuil:'', fournisseurId:'', photo:'', catalogueId:'', actif:true, variantes:[]}, gen:{couleurs:'', tailles:[]}}; render(); }; bar.appendChild(nb); }
   panel.appendChild(bar);
   if(adm){
     const val = s.produits.filter(p=>p.actif!==false).reduce((a,p)=>{ (p.variantes||[]).forEach(v=>{ const q = Math.max(0, map[v.id]||0); a.c += q*smCout(p,v); a.p += q*smPrix(p,v); }); return a; }, {c:0, p:0});
@@ -6474,14 +6488,14 @@ function smPanelProduits(panel){
       const acts = [trBtn('Voir', ()=>{ view.smModal = {type:'prodView', id:p.id}; render(); })];
       if(adm) acts.push(trBtn('Modifier', ()=>smOpenProd(p)));
       acts.push(trBtn('Étiquettes', ()=>{ smLabelsFor(p); }));
-      const r = [ph ? '<img src="'+ph+'" class="smk-thumb">' : '', '<b>'+esc(p.ref)+'</b>', esc(p.nom)+(p.source==='plateforme'?' <small class="sm-src">plateforme</small>':''), esc(p.categorie||'—'), trNum(p.prix)>0 ? fmtDA(p.prix) : '<b style="color:#E0392D">à fixer</b>'];
+      const r = [ph ? '<img src="'+ph+'" class="smk-thumb">' : '', '<b>'+esc(p.ref)+'</b>', esc(p.nom)+(p.source==='plateforme'?' <small class="sm-src">plateforme</small>':''), esc(p.categorie||'—'), trNum(p.prix)>0 ? smPrixTxt(p).join('<br>') : '<b style="color:#E0392D">à fixer</b>'];
       if(adm) r.push(trNum(p.cout) ? fmtDA(p.cout) : '—');
       r.push((p.variantes||[]).length+(low?' <span class="pill probleme">'+low+' bas</span>':''));
       r.push('<b>'+tot+'</b>');
       r.push(trActions(acts));
       return r;
     });
-    holder.appendChild(trTable(adm ? ['','Réf','Produit','Catégorie','Prix','Coût','Variantes','Stock',''] : ['','Réf','Produit','Catégorie','Prix','Variantes','Stock',''], rows));
+    holder.appendChild(trTable(adm ? ['','Réf','Produit','Catégorie','Prix (détail / gros / super gros)','Coût','Variantes','Stock',''] : ['','Réf','Produit','Catégorie','Prix (détail / gros / super gros)','Variantes','Stock',''], rows));
   }
   drawList();
 }
@@ -6938,7 +6952,8 @@ function renderSmModal(){
     const dl = document.createElement('datalist'); dl.id = 'sm-dl-cats'; Array.from(new Set(SM_CATS.concat(s.produits.map(p=>p.categorie).filter(Boolean)))).forEach(c=>{ const o = document.createElement('option'); o.value = c; dl.appendChild(o); }); m.appendChild(dl);
     const dl2 = document.createElement('datalist'); dl2.id = 'sm-dl-coul'; Array.from(new Set(smAllVariants().map(x=>smUp(x.v.couleur)).concat(((DATA.lists||{}).couleurs||[]).map(smUp)).filter(Boolean))).forEach(c=>{ const o = document.createElement('option'); o.value = c; dl2.appendChild(o); }); m.appendChild(dl2);
     let r = frow(); field(r, 'Nom du produit *', d, 'nom', {ph:'ex : HOODIE OVERSIZE'}); field(r, 'Catégorie', d, 'categorie', {list:'sm-dl-cats'});
-    r = frow(); field(r, 'Prix de vente (DA) *', d, 'prix', {type:'number'}); field(r, 'Coût d’achat (DA)', d, 'cout', {type:'number'}); field(r, 'Alerte stock bas (par variante)', d, 'seuil', {type:'number', ph:'ex : 2'});
+    r = frow(); r.classList.add('sm-prix3'); field(r, 'Prix détail (DA) *', d, 'prix', {type:'number', ph:'1 pièce'}); field(r, 'Prix gros (DA)', d, 'prixGros', {type:'number', ph:'revendeur'}); field(r, 'Prix super gros (DA)', d, 'prixSGros', {type:'number', ph:'grosse quantité'});
+    r = frow(); field(r, 'Coût d’achat (DA)', d, 'cout', {type:'number'}); field(r, 'Alerte stock bas (par variante)', d, 'seuil', {type:'number', ph:'ex : 2'});
     r = frow();
     { const w = el('<div><label>Fournisseur</label></div>'); const sl = document.createElement('select'); [['','—']].concat(s.fournisseurs.map(f=>[f.id, f.nom])).forEach(([k,l])=>{ const o = document.createElement('option'); o.value = k; o.textContent = l; if(k===d.fournisseurId) o.selected = true; sl.appendChild(o); }); sl.onchange = ()=>{ d.fournisseurId = sl.value; }; w.appendChild(sl); r.appendChild(w); }
     { const w = el('<div><label>Lien avec le catalogue de la plateforme</label></div>'); const sl = document.createElement('select'); sl.setAttribute('data-k', 'catalogueId'); [['','— Aucun —']].concat((DATA.catalogue||[]).map(c=>[c.id, (c.refPatron?c.refPatron+' · ':'')+(c.article||'')])).forEach(([k,l])=>{ const o = document.createElement('option'); o.value = k; o.textContent = l; if(k===d.catalogueId) o.selected = true; sl.appendChild(o); }); sl.onchange = ()=>{ d.catalogueId = sl.value; const c = catalogueById(sl.value); if(c){ if(!String(d.nom||'').trim()) d.nom = c.article||''; if(!trNum(d.prix) && trNum(c.prixVente)) d.prix = c.prixVente; } render(); }; w.appendChild(sl); r.appendChild(w); }
@@ -6987,6 +7002,7 @@ function renderSmModal(){
     ok.onclick = ()=>{
       d.nom = smUp(d.nom); if(!d.nom){ alert('Indique le nom du produit.'); return; }
       if(!(trNum(d.prix)>0)){ alert('Indique le prix de vente.'); return; }
+      if((trNum(d.prixGros) && trNum(d.prixGros)>trNum(d.prix)) || (trNum(d.prixSGros) && trNum(d.prixSGros)>(trNum(d.prixGros)||trNum(d.prix)))){ if(!confirm('Attention : le prix gros / super gros est plus cher que le prix détail. Enregistrer quand même ?')) return; }
       if(!d.variantes.length) d.variantes.push({id:smId('smv'), couleur:'', taille:'TU', sku:'', prix:'', _stock:'0', _orig:0, _new:true});
       const seen = new Set(); for(const v of d.variantes){ v.couleur = smUp(v.couleur); v.taille = smUp(v.taille); const k = v.couleur+'|'+v.taille; if(seen.has(k)){ alert('Deux variantes ont la même couleur et la même taille : '+(v.couleur||'—')+' · '+(v.taille||'—')); return; } seen.add(k); }
       const taken = new Set(smAllVariants(d.id).map(x=>smUp(x.v.sku)));
@@ -6994,7 +7010,7 @@ function renderSmModal(){
       for(const v of d.variantes){ v.sku = smUp(v.sku).replace(/\s+/g,'-'); if(!v.sku) v.sku = smGenSku(Object.assign({}, d, {variantes:d.variantes.filter(x=>x.sku)}), v.couleur, v.taille, new Set([...taken, ...mine])); if(taken.has(v.sku) || mine.has(v.sku)){ alert('Le SKU '+v.sku+' est déjà utilisé. Change-le.'); return; } mine.add(v.sku); }
       const moves = [];
       d.variantes.forEach(v=>{ const n = Math.floor(trNum(v._stock)); const o = Number(v._orig)||0; if(n!==o && String(v._stock).trim()!=='') moves.push({varId:v.id, delta:n-o}); delete v._stock; delete v._orig; delete v._new; });
-      const prod = {id:d.id, ref:d.ref, nom:d.nom, categorie:String(d.categorie||'').trim(), prix:trNum(d.prix), cout:trNum(d.cout)||'', seuil:trNum(d.seuil)||'', fournisseurId:d.fournisseurId||'', photo:d.photo||'', catalogueId:d.catalogueId||'', actif:d.actif!==false, variantes:d.variantes.map(v=>({id:v.id, couleur:v.couleur, taille:v.taille, sku:v.sku, prix:trNum(v.prix)||'', cout:trNum(v.cout)||''})), creeLe:d.creeLe||psNow(), source:d.source||''};
+      const prod = {id:d.id, ref:d.ref, nom:d.nom, categorie:String(d.categorie||'').trim(), prix:trNum(d.prix), prixGros:trNum(d.prixGros)||'', prixSGros:trNum(d.prixSGros)||'', cout:trNum(d.cout)||'', seuil:trNum(d.seuil)||'', fournisseurId:d.fournisseurId||'', photo:d.photo||'', catalogueId:d.catalogueId||'', actif:d.actif!==false, variantes:d.variantes.map(v=>({id:v.id, couleur:v.couleur, taille:v.taille, sku:v.sku, prix:trNum(v.prix)||'', cout:trNum(v.cout)||''})), creeLe:d.creeLe||psNow(), source:d.source||''};
       const i = s.produits.findIndex(p=>p.id===d.id);
       if(i>=0) s.produits[i] = prod; else s.produits.push(prod);
       moves.forEach(x=>s.mouvements.push({id:smId('mv'), date:psNow(), varId:x.varId, prodId:prod.id, delta:x.delta, motif:M.mode==='create'?'initial':'ajustement', note:'fiche produit', par:view.personId||''}));
@@ -7073,7 +7089,8 @@ function renderSmModal(){
     let r = frow(); field(r, 'Nom *', d, 'nom'); if(isF) field(r, 'Contact', d, 'contact');
     r = frow(); field(r, isF?'Téléphone':'Téléphone *', d, 'tel'); field(r, isF?'Email':'Email *', d, 'email', {type:'email'});
     r = frow(); if(isF){ field(r, 'Ville', d, 'ville'); field(r, 'Délai de livraison (jours)', d, 'delai', {type:'number'}); } else { field(r, 'Wilaya', d, 'wilaya'); field(r, 'Commune', d, 'commune'); }
-    if(!isF){ r = frow(); field(r, 'Adresse', d, 'adresse'); field(r, 'Solde / crédit (DA)', d, 'solde', {type:'number'}); field(r, 'Code client (ancien logiciel)', d, 'codeExt'); }
+    if(!isF){ r = frow(); field(r, 'Adresse', d, 'adresse'); field(r, 'Solde / crédit (DA)', d, 'solde', {type:'number'}); field(r, 'Code client (ancien logiciel)', d, 'codeExt');
+      r = frow(); { const w = el('<div><label>Tarif habituel (appliqué en caisse)</label></div>'); const sl = document.createElement('select'); sl.setAttribute('data-k','tarif'); SM_TARIFS.forEach(([k,l])=>{ const o = document.createElement('option'); o.value = k; o.textContent = l; if(k===(d.tarif||'detail')) o.selected = true; sl.appendChild(o); }); sl.onchange = ()=>{ d.tarif = sl.value; }; w.appendChild(sl); r.appendChild(w); } }
     r = frow(); if(isF) field(r, 'Note', d, 'note');
     const a = actions(); a.appendChild(closeBtn('Annuler'));
     const ok = el('<button class="btn primary">Enregistrer</button>');
