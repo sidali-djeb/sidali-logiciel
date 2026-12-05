@@ -716,6 +716,9 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .sm-bl-line .n{flex:1;min-width:150px;display:flex;flex-direction:column;font-size:13px}.sm-bl-line .n span{font-size:11px;opacity:.8}.sm-bl-line .n .ok{color:#1E7A34;opacity:1}.sm-bl-line input.q{width:70px!important}.sm-bl-line input.p{width:100px!important}.sm-bl-line .t{width:100px;text-align:right;font-weight:800}
 .sm-bl-opts{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0}.sm-bl-opts label{display:flex!important;align-items:center;gap:6px;font-size:13px!important}.sm-bl-opts input{width:auto!important}
 .sm-bl-tot{display:flex;gap:16px;align-items:center;justify-content:flex-end;font-size:14px;margin:6px 0}.sm-bl-tot b{font-size:18px}.sm-bl-tot .r{color:#E0392D;font-weight:800}.sm-bl-no{font-family:"Courier New",monospace}
+.cli-oth{margin-top:16px;border:3px dashed #001D51;border-radius:14px;padding:10px 12px;background:#FFFBF2}.cli-oth-h{font-size:14px;margin-bottom:8px}
+.cli-oth-q{width:100%;box-sizing:border-box;padding:8px 10px;border:2px solid #001D51;border-radius:10px;background:#FFF6E6;font-weight:600;margin-bottom:8px}
+.cli-src{display:inline-block;border:1px solid #001D51;border-radius:99px;padding:0 6px;font-size:10px;font-weight:800;margin:1px 0}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -2032,8 +2035,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.7.3';
-const APP_BUILD = 121;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.8.0';
+const APP_BUILD = 122;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -5865,8 +5868,8 @@ function renderSmBlNew(){
   const g = el('<div class="sm-bl-grid"></div>'); m.appendChild(g);
   { const w = el('<div><label>Client *</label></div>'); const ci = document.createElement('input'); ci.setAttribute('list','sm-bl-dl'); ci.setAttribute('data-k','client'); ci.placeholder = 'Nom ou téléphone du client';
     const c0 = d.clientId ? s.clients.find(x=>x.id===d.clientId) : null; ci.value = c0 ? smClientLabel(c0) : d.clientNom;
-    const dl = document.createElement('datalist'); dl.id = 'sm-bl-dl'; s.clients.forEach(c=>dl.appendChild(new Option(smClientLabel(c))));
-    ci.onchange = ()=>{ const v = ci.value.trim(); const c = s.clients.find(x=>smClientLabel(x)===v) || s.clients.find(x=>v && (smUp(x.tel)===smUp(v) || smUp(x.ref)===smUp(v) || normName(x.nom)===normName(v)));
+    const dl = document.createElement('datalist'); dl.id = 'sm-bl-dl'; s.clients.forEach(c=>dl.appendChild(new Option(smClientLabel(c)))); smPoolOthers().forEach(g=>dl.appendChild(new Option(smPoolLabel(g))));
+    ci.onchange = ()=>{ const v = ci.value.trim(); { const pg = smPoolFind(v); if(pg){ const nc = cliAddTo('sm', pg); if(nc){ d.clientId = nc.id; d.clientNom = nc.nom; d.clientTel = nc.tel||''; render(); return; } } } const c = s.clients.find(x=>smClientLabel(x)===v) || s.clients.find(x=>v && (smUp(x.tel)===smUp(v) || smUp(x.ref)===smUp(v) || normName(x.nom)===normName(v)));
       if(c){ d.clientId = c.id; d.clientNom = c.nom; d.clientTel = c.tel||''; if(c.tarif && c.tarif!==d.tarif){ d.tarif = c.tarif; d.lignes.forEach(l=>{ l.prix = smBLPrix(d, l.varId); }); } } else { d.clientId = ''; d.clientNom = v; }
       render(); };
     w.appendChild(ci); w.appendChild(dl); g.appendChild(w); }
@@ -5959,6 +5962,50 @@ function smPanelBLLibres(panel){
     return ['<b class="sm-bl-no">'+esc(b.no)+'</b>'+(b.annule?'<br><small style="color:#E0392D;font-weight:800">ANNULÉ</small>':''), fmtDate(b.date), esc(b.clientNom||'')+(b.tarif&&b.tarif!=='detail'?'<br><small>'+esc(smTarifLabel(b.tarif))+'</small>':''), String(pcs), '<b>'+fmtDA(b.total)+'</b>',
       reste>0 && !b.annule ? fmtDA(b.paye)+'<br><b style="color:#E0392D">reste '+fmtDA(reste)+'</b>' : '<span style="color:#1E7A34;font-weight:800">'+(b.annule?'—':'payé')+'</span>', trActions(acts)];
   })));
+}
+// ---- Tous les clients de la plateforme visibles dans chaque département ----
+function cliGroupRef(g){ const r = g.recs.map(x=>x.rec && x.rec.cref).find(x=>cliRefNum(x)); return r || ''; }
+function cliPoolNames(){ return Array.from(new Set(cliAll().map(g=>String(g.nom||'').trim()).filter(Boolean))); }
+function cliGroupInfo(g){ const pick = k=>{ const r = g.recs.find(x=>x[k] && String(x[k]).trim()); return r ? String(r[k]).trim() : ''; };
+  return {nom:String(g.nom||'').trim(), tel:Array.from(g.tels)[0] || '', email:Array.from(g.emails)[0] || '', wilaya:g.wilaya||'', commune:g.commune||'', adresse:g.adresse||pick('adresse'), cref:cliGroupRef(g)}; }
+function cliAddTo(src, g){
+  const i = cliGroupInfo(g); if(!i.nom) return null;
+  const fill = c=>{ if(!c.tel && i.tel) c.tel = i.tel; if(!c.email && i.email) c.email = i.email; if(!c.wilaya && i.wilaya) c.wilaya = i.wilaya; if(!c.commune && i.commune) c.commune = i.commune; if(!c.adresse && i.adresse) c.adresse = i.adresse; if(i.cref && !c.cref) c.cref = i.cref; return c; };
+  if(src==='conf'){ DATA.clients = DATA.clients||[]; let c = DATA.clients.find(x=>normName(x.nom)===normName(i.nom)); if(!c){ c = blankClient(); c.nom = i.nom; DATA.clients.push(c); } return fill(c); }
+  if(src==='ps'){ cliStorePs(i.nom, '', ''); return fill(PS().clients.find(x=>normName(x.nom)===normName(i.nom))); }
+  if(src==='tr'){ cliStoreTr(i.nom, '', ''); return fill(TR().clients.find(x=>normName(x.nom)===normName(i.nom))); }
+  if(src==='sm'){ const s = SMD(); let c = s.clients.find(x=>normName(x.nom)===normName(i.nom) || (i.tel && cliTelKey(x.tel) && cliTelKey(x.tel)===cliTelKey(i.tel)));
+    if(!c){ c = {id:smId('smc'), ref:trNextRef('CL', s.clients, 4), nom:i.nom, tel:'', email:'', adresse:'', ajustPts:0, creeLe:psNow()}; s.clients.push(c); } return fill(c); }
+  return null;
+}
+// clients des autres départements, pour le comptoir / bon de livraison du magasin
+function smPoolOthers(){ const s = SMD(); const have = new Set(s.clients.map(c=>normName(c.nom))); const tels = new Set(s.clients.map(c=>cliTelKey(c.tel)).filter(Boolean));
+  return cliAll().filter(g=>!g.src.has('sm') && !have.has(normName(g.nom)) && !Array.from(g.tels).some(t=>tels.has(cliTelKey(t)))); }
+function smPoolLabel(g){ const i = cliGroupInfo(g); return i.nom+(i.tel?' — '+i.tel:'')+' (plateforme'+(i.cref?' '+i.cref:'')+')'; }
+function smPoolFind(v){ v = String(v||'').trim(); if(!v) return null; return smPoolOthers().find(g=>smPoolLabel(g)===v) || null; }
+const CLI_SRC_KEY = {conf:'Confection', ps:'Personnalisation', tr:'Tricotage', sm:'Magasin'};
+function cliOthersBlock(target, src){
+  view.cliOth = view.cliOth || {}; const st = view.cliOth; const key = 'q_'+src;
+  const all = cliAll(); const others = all.filter(g=>!g.src.has(src));
+  const box = el('<div class="cli-oth"></div>'); target.appendChild(box);
+  box.appendChild(el('<div class="cli-oth-h">Tous les clients de la plateforme : <b>'+all.length+'</b> · dont <b>'+others.length+'</b> enregistrés dans d’autres départements</div>'));
+  if(!others.length) return;
+  const q = document.createElement('input'); q.placeholder = 'Rechercher un client de la plateforme : nom, téléphone, DJ-00012…'; q.value = st[key]||''; q.className = 'cli-oth-q'; box.appendChild(q);
+  const holder = el('<div></div>'); box.appendChild(holder);
+  const draw = ()=>{
+    holder.innerHTML = '';
+    const t = normName(st[key]||''), td = String(st[key]||'').replace(/\D/g,'');
+    const list = others.filter(g=>!t || normName([Array.from(g.noms).join(' '), cliGroupRef(g), Array.from(g.emails).join(' '), g.wilaya].join(' ')).indexOf(t)>=0 || (td.length>=4 && Array.from(g.tels).some(x=>String(x).replace(/\D/g,'').indexOf(td)>=0)))
+      .sort((a,b)=>String(a.nom).localeCompare(String(b.nom), 'fr'));
+    if(!list.length){ trEmpty(holder, 'Aucun client ne correspond.'); return; }
+    holder.appendChild(trTable(['Réf.','Client','Téléphone','Email','Wilaya','Enregistré dans',''], list.slice(0, 150).map(g=>{ const i = cliGroupInfo(g);
+      return ['<b class="cli-ref">'+esc(i.cref||'—')+'</b>', '<b>'+esc(i.nom)+'</b>', esc(Array.from(g.tels).join(' / ')||'—'), esc(Array.from(g.emails).join(', ')||'—'), esc(g.wilaya||'—'),
+        Array.from(g.src).map(k=>'<span class="cli-src" style="background:'+(CLI_SRC[k]||['',''])[1]+'">'+esc((CLI_SRC[k]||[k])[0])+'</span>').join(' '),
+        trActions([trBtn('+ Ajouter à '+CLI_SRC_KEY[src], ()=>{ const c = cliAddTo(src, g); if(c) saveState(i.nom+' ajouté aux clients '+CLI_SRC_KEY[src]); }, true)])]; })));
+    if(list.length>150) holder.appendChild(el('<div style="font-size:12px;opacity:.7;margin-top:6px;">150 premiers affichés sur '+list.length+' : utilise la recherche.</div>'));
+  };
+  q.oninput = ()=>{ st[key] = q.value; draw(); };
+  draw();
 }
 // ---- Accueil de chaque compte : ses départements, selon ses accès (comme l'accueil admin) ----
 let HUB_MAIN = false;
@@ -6784,7 +6831,7 @@ function renderStockMarket(w, wrap, opts){
   if(o==='arrivages' && adm) smPanelArrivages(panel);
   if(o==='achats' && adm) smPanelAchats(panel);
   if(o==='fournisseurs' && adm) smPanelFournisseurs(panel);
-  if(o==='clients') smPanelClients(panel);
+  if(o==='clients'){ smPanelClients(panel); cliOthersBlock(panel, 'sm'); }
   if(o==='bons' && adm) smPanelBons(panel);
   if(o==='charges' && adm) smPanelCharges(panel);
   if(o==='tableau' && adm) smPanelTableau(panel);
@@ -6891,7 +6938,8 @@ function smPanelComptoir(panel){
   const crow = el('<div style="display:flex;gap:6px;"></div>');
   const ci = document.createElement('input'); ci.setAttribute('list', 'smk-dl-clients'); ci.placeholder = 'Client de passage'; ci.value = qt.client ? smClientLabel(qt.client) : '';
   const dl = document.createElement('datalist'); dl.id = 'smk-dl-clients'; s.clients.forEach(c=>{ const o = document.createElement('option'); o.value = smClientLabel(c); dl.appendChild(o); });
-  ci.onchange = ()=>{ const v = ci.value.trim(); const c = s.clients.find(x=>smClientLabel(x)===v) || s.clients.find(x=>v && (smUp(x.tel)===smUp(v) || smUp(x.ref)===smUp(v) || normName(x.nom)===normName(v))); pos.clientId = c ? c.id : ''; if(c && c.tarif && c.tarif!==(pos.tarif||'detail')){ pos.tarif = c.tarif; (pos.cart||[]).forEach(x=>{ delete x.prix; }); showToast('Tarif '+smTarifLabel(c.tarif)+' appliqué pour '+c.nom); } if(!c && v) showToast('Client introuvable : clique sur « + Nouveau »'); render(); };
+  smPoolOthers().forEach(g=>dl.appendChild(new Option(smPoolLabel(g))));
+  ci.onchange = ()=>{ const v = ci.value.trim(); { const pg = smPoolFind(v); if(pg){ const nc = cliAddTo('sm', pg); if(nc){ pos.clientId = nc.id; if(nc.tarif && nc.tarif!==(pos.tarif||'detail')){ pos.tarif = nc.tarif; } saveState('Client '+nc.nom+' ajouté au magasin'); return; } } } const c = s.clients.find(x=>smClientLabel(x)===v) || s.clients.find(x=>v && (smUp(x.tel)===smUp(v) || smUp(x.ref)===smUp(v) || normName(x.nom)===normName(v))); pos.clientId = c ? c.id : ''; if(c && c.tarif && c.tarif!==(pos.tarif||'detail')){ pos.tarif = c.tarif; (pos.cart||[]).forEach(x=>{ delete x.prix; }); showToast('Tarif '+smTarifLabel(c.tarif)+' appliqué pour '+c.nom); } if(!c && v) showToast('Client introuvable : clique sur « + Nouveau »'); render(); };
   crow.appendChild(ci); crow.appendChild(dl);
   const nc = el('<button class="btn small" type="button">+ Nouveau</button>'); nc.onclick = ()=>{ const c = smQuickClient(); if(c){ pos.clientId = c.id; saveState('Client ajouté : '+c.nom); } };
   crow.appendChild(nc);
@@ -8045,7 +8093,7 @@ function renderAdminScreen(extra){
     clAddBtn.onclick = ()=>{ view.clientModal = {mode:'create', data:blankClient(), oldName:''}; render(); };
     clAddRow.appendChild(clAddBtn);
     if(!isCrea){ clBody.appendChild(clAddRow); clBody.appendChild(ioBar([{label:'Exporter (Excel / CSV)', fn:exportClientsCSV}], [{label:'Importer des clients', onFile:importClientsConfFile}])); }
-    clBody.appendChild(renderClientsPanel());
+    clBody.appendChild(renderClientsPanel()); if(!RO_MODE) cliOthersBlock(clBody, 'conf');
     panel.appendChild(clBody);
     if(view.clientsDirty){ view.clientsDirty=false; setTimeout(()=>saveState('Clients synchronisés'),0); }
   }
@@ -10387,6 +10435,7 @@ function clientNames(){
   ((DATA.lists||{}).clients||[]).forEach(x=>{ if(x) set[x]=1; });
   (DATA.clients||[]).forEach(x=>{ if(x && x.nom) set[x.nom]=1; });
   (DATA.commandes||[]).forEach(c=>{ if(c.client && String(c.client).trim()) set[String(c.client).trim()]=1; });
+  try{ const have = new Set(Object.keys(set).map(normName)); cliPoolNames().forEach(n=>{ if(!have.has(normName(n))){ set[n]=1; have.add(normName(n)); } }); }catch(e){}
   return Object.keys(set);
 }
 function articleNames(){
@@ -11157,7 +11206,7 @@ function renderTricotage(w, wrap, opts){
   if(o==='fini') trPanelFini(panel);
   if(o==='stock') trPanelStock(panel);
   if(o==='vente') trPanelVente(panel);
-  if(o==='clients') trPanelClients(panel);
+  if(o==='clients'){ trPanelClients(panel); cliOthersBlock(panel, 'tr'); }
   if(o==='eval') trPanelEval(panel);
   wrap.appendChild(panel);
   if(w && !opts.embedded) w.appendChild(wrap);
@@ -11468,7 +11517,7 @@ function renderTricoModal(){
     m.querySelectorAll('input[type=number]').forEach(i=>i.removeAttribute('min'));
   }
   if(type==='vente'){
-    datalist('dl-tr-clients', t.clients.map(c=>c.nom));
+    datalist('dl-tr-clients', Array.from(new Set(t.clients.map(c=>c.nom).concat(cliPoolNames()))));
     const stockList = trFiniStock().filter(x=>x.stock>0);
     if(stockList.length) m.appendChild(el('<div style="font-size:12px;background:#BFD2FF;border:2px solid #001D51;border-radius:10px;padding:6px 10px;margin-bottom:10px;">Disponible : '+stockList.map(x=>esc(x.tissu)+(x.couleur?' '+esc(x.couleur):'')+' = <b>'+trKg(x.stock)+'</b>').join(' · ')+'</div>'));
     const totalBox = el('<div style="font-weight:800;margin:4px 0 10px;"></div>');
@@ -11980,7 +12029,7 @@ function renderPerso(w, wrap, opts){
   if(PS_TECH[o]) psPanelJobs(panel, o);
   if(o==='conso') psPanelConso(panel);
   if(o==='devis') psPanelDevis(panel);
-  if(o==='clients') psPanelClients(panel);
+  if(o==='clients'){ psPanelClients(panel); cliOthersBlock(panel, 'ps'); }
   if(o==='eval') psPanelEval(panel);
   wrap.appendChild(panel);
   if(w && !opts.embedded) w.appendChild(wrap);
@@ -12453,7 +12502,7 @@ function renderPsModal(){
       const tw = el('<div class="ps-type"><label>Type</label></div>'); const rw = el('<div style="display:flex;gap:6px;flex-wrap:wrap;"></div>');
       [['commande','Commande'],['echantillon','Échantillon']].forEach(([v,l])=>{ const b = el('<button type="button" class="ps-type-b'+(data.type===v?' on':'')+(v==='echantillon'?' e':'')+'">'+l+'</button>'); b.onclick = ()=>{ data.type = v; if(v==='echantillon' && !trNum(data.quantite)) data.quantite = 1; render(); }; rw.appendChild(b); });
       tw.appendChild(rw); m.appendChild(tw); }
-    datalist('dl-ps-clients', Array.from(new Set(p.clients.map(c=>c.nom).concat((DATA.clients||[]).map(c=>c.nom)))));
+    datalist('dl-ps-clients', Array.from(new Set(p.clients.map(c=>c.nom).concat((DATA.clients||[]).map(c=>c.nom)).concat(cliPoolNames()))));
     datalist('dl-ps-articles', Array.from(new Set(((DATA.lists||{}).articles||[]).concat((DATA.catalogue||[]).map(c=>c.article)).filter(Boolean))));
     const cmdOpts = [['','— Aucune (client extérieur) —']].concat((DATA.commandes||[]).slice().reverse().map(c=>[c.id, c.reference+' · '+(c.client||'')+' · '+(c.article||'')+' · '+(c.quantite||0)+' pcs']));
     frow([select('Commande confection liée', 'cmdId', cmdOpts, ()=>{
