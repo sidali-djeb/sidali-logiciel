@@ -722,6 +722,9 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .sm-tr-k{font-size:12px;text-align:center;font-weight:800;letter-spacing:.5px;opacity:.75}.sm-tr-ref{font-size:22px;font-weight:bold;text-align:center;margin-bottom:8px;font-family:"Courier New",monospace}
 .sm-tr-lines{border:2px solid #001D51;border-radius:12px;background:#fff;padding:4px 10px;margin:8px 0}.sm-tr-lines div{display:flex;gap:10px;align-items:center;border-bottom:1px dashed #ccd3e0;padding:6px 0;font-size:13px}.sm-tr-lines div:last-child{border-bottom:0}
 .sm-tr-lines span:first-child{flex:1}.sm-tr-lines .q{font-weight:800}.sm-tr-lines .m{width:96px;text-align:right;font-weight:800}.sm-tr-act{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.sm-coul{border:2px dashed #001D51;border-radius:12px;padding:8px 10px;margin:6px 0 10px;background:#FFFBF2}.sm-coul-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;font-weight:800;margin-bottom:6px}
+.sm-coul-tissu{width:auto!important;min-width:180px}.sm-coul-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}.sm-coul-chip{border:2px solid #001D51;background:#fff;border-radius:99px;padding:3px 10px;font:800 11px Arial,sans-serif;cursor:pointer;color:#001D51}
+.sm-coul-chip.on{background:#FFC933}.sm-coul-chip.mine{border-style:dashed}.sm-coul-lab{font-size:12px;font-weight:800;margin:4px 0}.sm-coul-add{display:flex;gap:6px;align-items:center}.sm-coul-add input{flex:1}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -2038,8 +2041,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.8.4';
-const APP_BUILD = 126;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.8.5';
+const APP_BUILD = 127;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -6104,6 +6107,38 @@ function djStripDeletes(root){
   });
 }
 (function(){ const go = ()=>{ try{ new MutationObserver(muts=>{ if(djCanDelete() || !view.personId) return; muts.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType===1) djStripDeletes(n); })); }).observe(document.body, {childList:true, subtree:true}); }catch(e){} }; if(document.body) go(); else document.addEventListener('DOMContentLoaded', go); })();
+
+// ---- Stock Market : couleurs des variantes = couleurs des tissus + couleurs ajoutées ----
+function smTissuCouleurs(){ const t = (DATA.lists||{}).tissus || {}; const out = {}; Object.keys(t).forEach(k=>{ out[k] = (Array.isArray(t[k]) ? t[k] : []).map(smUp).filter(Boolean); }); return out; }
+function smCouleursPerso(){ const r = SMD().reglages; if(!Array.isArray(r.couleurs)) r.couleurs = []; return r.couleurs; }
+function smColorChips(m, d, g){
+  const box = el('<div class="sm-coul"></div>');
+  const tc = smTissuCouleurs(); const tissus = Object.keys(tc).filter(k=>tc[k].length).sort((a,b)=>a.localeCompare(b,'fr'));
+  if(g.tissu===undefined){ const c = d.catalogueId ? catalogueById(d.catalogueId) : null; const t0 = c ? String((catTissus(c)[0]||{}).tissu || c.tissu || '').toUpperCase() : ''; g.tissu = tissus.find(k=>smUp(k)===smUp(t0)) || ''; }
+  const sel = new Set(String(g.couleurs||'').split(',').map(smUp).filter(Boolean));
+  const setSel = ()=>{ g.couleurs = Array.from(sel).join(', '); const gi = m.querySelector('.sm-gen-coul'); if(gi) gi.value = g.couleurs; };
+  const top = el('<div class="sm-coul-top"><span>Couleurs du tissu :</span></div>');
+  const ts = document.createElement('select'); ts.className = 'sm-coul-tissu'; ts.appendChild(new Option('Tous les tissus', ''));
+  tissus.forEach(k=>{ const o = new Option(k+' ('+tc[k].length+')', k); if(k===g.tissu) o.selected = true; ts.appendChild(o); });
+  ts.onchange = ()=>{ g.tissu = ts.value; render(); };
+  top.appendChild(ts); box.appendChild(top);
+  const list = g.tissu ? tc[g.tissu] : Array.from(new Set([].concat(...tissus.map(k=>tc[k])))).sort((a,b)=>a.localeCompare(b,'fr'));
+  const perso = smCouleursPerso().map(smUp).filter(Boolean);
+  const chips = el('<div class="sm-coul-chips"></div>');
+  const chip = (c, mine)=>{ const b = el('<button type="button" class="sm-coul-chip'+(sel.has(c)?' on':'')+(mine?' mine':'')+'" data-coul="'+esc(c)+'">'+esc(c)+'</button>'); b.onclick = ()=>{ if(sel.has(c)) sel.delete(c); else sel.add(c); b.classList.toggle('on'); setSel(); }; return b; };
+  list.forEach(c=>chips.appendChild(chip(c, false)));
+  if(!list.length) chips.appendChild(el('<small>Aucune couleur de tissu enregistrée (Matières premières).</small>'));
+  box.appendChild(chips);
+  const extra = perso.filter(c=>list.indexOf(c)<0);
+  if(extra.length){ box.appendChild(el('<div class="sm-coul-lab">Mes couleurs ajoutées :</div>')); const c2 = el('<div class="sm-coul-chips"></div>'); extra.forEach(c=>c2.appendChild(chip(c, true))); box.appendChild(c2); }
+  const add = el('<div class="sm-coul-add"></div>');
+  const ni = document.createElement('input'); ni.placeholder = 'Nouvelle couleur (ex : VERT OLIVE)'; ni.className = 'sm-coul-new';
+  const nb = el('<button type="button" class="btn small">+ Ajouter la couleur</button>');
+  const doAdd = ()=>{ const v = smUp(ni.value); if(!v) return; const L = smCouleursPerso(); if(!L.map(smUp).includes(v) && list.indexOf(v)<0) L.push(v); sel.add(v); setSel(); saveState('Couleur ajoutée : '+v); };
+  nb.onclick = doAdd; ni.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); doAdd(); } };
+  add.appendChild(ni); add.appendChild(nb); box.appendChild(add);
+  return box;
+}
 // ---- Accueil de chaque compte : ses départements, selon ses accès (comme l'accueil admin) ----
 let HUB_MAIN = false;
 function staffMainSpace(p){
@@ -7673,7 +7708,7 @@ function renderSmModal(){
     const d = M.data, g = M.gen; const map = smStockMap();
     m.appendChild(el('<h2>'+(M.mode==='create'?'Nouveau produit · '+esc(d.ref):'Modifier '+esc(d.ref)+' · '+esc(d.nom))+'</h2>'));
     const dl = document.createElement('datalist'); dl.id = 'sm-dl-cats'; Array.from(new Set(SM_CATS.concat(s.produits.map(p=>p.categorie).filter(Boolean)))).forEach(c=>{ const o = document.createElement('option'); o.value = c; dl.appendChild(o); }); m.appendChild(dl);
-    const dl2 = document.createElement('datalist'); dl2.id = 'sm-dl-coul'; Array.from(new Set(smAllVariants().map(x=>smUp(x.v.couleur)).concat(((DATA.lists||{}).couleurs||[]).map(smUp)).filter(Boolean))).forEach(c=>{ const o = document.createElement('option'); o.value = c; dl2.appendChild(o); }); m.appendChild(dl2);
+    const dl2 = document.createElement('datalist'); dl2.id = 'sm-dl-coul'; Array.from(new Set(smAllVariants().map(x=>smUp(x.v.couleur)).concat(((DATA.lists||{}).couleurs||[]).map(smUp)).concat([].concat(...Object.values(smTissuCouleurs()))).concat(smCouleursPerso().map(smUp)).filter(Boolean))).forEach(c=>{ const o = document.createElement('option'); o.value = c; dl2.appendChild(o); }); m.appendChild(dl2);
     let r = frow(); field(r, 'Nom du produit *', d, 'nom', {ph:'ex : HOODIE OVERSIZE'}); field(r, 'Catégorie', d, 'categorie', {list:'sm-dl-cats'});
     r = frow(); r.classList.add('sm-prix3'); field(r, 'Prix détail (DA) *', d, 'prix', {type:'number', ph:'1 pièce'}); field(r, 'Prix gros (DA)', d, 'prixGros', {type:'number', ph:'revendeur'}); field(r, 'Prix super gros (DA)', d, 'prixSGros', {type:'number', ph:'grosse quantité'});
     r = frow(); field(r, 'Coût d’achat (DA)', d, 'cout', {type:'number'}); field(r, 'Alerte stock bas (par variante)', d, 'seuil', {type:'number', ph:'ex : 2'});
@@ -7693,7 +7728,7 @@ function renderSmModal(){
     m.appendChild(el('<div class="grp-head" style="background:#001D51">Variantes couleur × taille</div>'));
     const gw = el('<div class="sm-gen"></div>'); m.appendChild(gw);
     const gi = document.createElement('input'); gi.placeholder = 'Couleurs séparées par des virgules : NOIR, BLANC, BEIGE'; gi.setAttribute('list', 'sm-dl-coul'); gi.value = g.couleurs; gi.className = 'sm-gen-coul'; gi.oninput = ()=>{ g.couleurs = gi.value; };
-    gw.appendChild(el('<label>Couleurs</label>')); gw.appendChild(gi);
+    gw.appendChild(el('<label>Couleurs</label>')); gw.appendChild(gi); gw.appendChild(smColorChips(m, d, g));
     gw.appendChild(el('<label>Tailles</label>'));
     SM_SIZE_GROUPS.forEach(([nom, items])=>{ const row = el('<div class="sm-sizes"><span>'+nom+'</span></div>'); items.forEach(t=>{ const on = g.tailles.indexOf(t)>=0; const b = el('<button type="button" class="sm-size'+(on?' on':'')+'">'+esc(t)+'</button>'); b.onclick = ()=>{ if(on) g.tailles = g.tailles.filter(x=>x!==t); else g.tailles.push(t); b.classList.toggle('on'); render(); }; row.appendChild(b); }); gw.appendChild(row); });
     const gb = el('<button class="btn small primary" type="button">+ Ajouter les combinaisons</button>');
