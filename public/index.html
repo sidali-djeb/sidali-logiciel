@@ -2041,8 +2041,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.8.5';
-const APP_BUILD = 127;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.8.6';
+const APP_BUILD = 128;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -12019,6 +12019,9 @@ function psRetard(j){ if(psDone(j)) return false; const d = j.finPrevue || j.dat
 function psQteFaite(j){ return (j && j.qteFaite!==undefined && j.qteFaite!=='' && j.qteFaite!==null) ? trNum(j.qteFaite) : null; }
 function psQteTxt(j){ const f = psQteFaite(j); if(f===null) return ''; const q = trNum(j.quantite); return f+' / '+(q||'?')+' faites'+(q && f<q ? ' · reste '+(q-f) : (q && f>=q ? ' ✓' : '')); }
 function psTotal(j){ return trNum(j.quantite)*trNum(j.prixUnitaire) + trNum(j.fraisFixes); }
+function psRefNum(j){ const m = String((j&&j.ref)||'').match(/(\d+)\s*$/); return m ? Number(m[1]) : 0; }
+// la plus récente en premier (PS0049 avant PS0001)
+function psNewestFirst(a, b){ return psRefNum(b)-psRefNum(a) || String(b.creeLe||b.date||'').localeCompare(String(a.creeLe||a.date||'')); }
 function psJob(id){ return PS().jobs.find(j=>j.id===id); }
 function psUrl(j){ return siteBase()+'/?perso='+encodeURIComponent(j.id); }
 const PS_MAX_IMGS = 8;
@@ -12349,7 +12352,7 @@ function psPanelJobs(panel, tech){
   let jobs = p.jobs.filter(j=>(!tech || psHas(j,tech)) && (!view.perso.typeF || (view.perso.typeF==='echantillon' ? psIsEch(j) : !psIsEch(j))));
   const fl = view.perso.filtre;
   jobs = jobs.filter(j=> fl==='tout' ? true : fl==='encours' ? !psLivre(j) : fl==='retard' ? psRetard(j) : fl==='alivrer' ? (psDone(j) && !psLivre(j)) : psLivre(j));
-  jobs.sort((a,b)=> (b.urgent?1:0)-(a.urgent?1:0) || String(a.dateLivraison||'9999').localeCompare(String(b.dateLivraison||'9999')));
+  jobs.sort(psNewestFirst);
   if(!jobs.length){ trEmpty(body, p.jobs.length ? 'Aucune commande dans ce filtre.' : 'Aucune commande. Crée la première avec « + Nouvelle commande ».'); return; }
   body.appendChild(trTable(['Réf.','Client','Technique','Article','Qté','Emplacements','Fin prévue','Livraison','Étape','Total',''], jobs.map(j=>{
     const e = psEtape(j); const late = psRetard(j);
@@ -12409,7 +12412,7 @@ function psPanelBoard(panel){
   const board = el('<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;padding-bottom:8px;"></div>');
   PS_BOARD_COLS.forEach((title, i)=>{
     const col = el('<div data-col="1" style="background:#FFF6E6;border:2px solid #001D51;border-radius:14px;padding:8px;min-height:120px;"></div>');
-    const items = actifs.filter(j=>psBoardCol(j)===i).sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0) || String(due(a)||'9999').localeCompare(String(due(b)||'9999')));
+    const items = actifs.filter(j=>psBoardCol(j)===i).sort(psNewestFirst);
     col.appendChild(el('<div style="font-weight:800;font-size:13px;margin-bottom:6px;display:flex;justify-content:space-between;"><span>'+title+'</span><span class="icon-tile-badge" style="position:static;">'+items.length+'</span></div>'));
     if(!items.length) col.appendChild(el('<div style="font-size:12px;opacity:.5;">—</div>'));
     items.forEach(j=>{
