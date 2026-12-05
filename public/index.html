@@ -2026,8 +2026,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.7.0';
-const APP_BUILD = 118;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.7.1';
+const APP_BUILD = 119;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -5754,6 +5754,26 @@ function psBL(j){
     }
   }catch(e){}
 })();
+
+// ---- Stock Market : bon de livraison d'une vente ----
+function smBL(v){
+  if(!v) return;
+  const n = docNumero(v, 'BL'); if(n.nouveau) saveState('Bon de livraison '+n.no+' créé pour la vente '+v.ref);
+  const R = SMD().reglages || {}; const S = DATA.settings||{};
+  const logo = S.logoUrl || DEFAULT_LOGO;
+  const legal = [['NIF', S.nif], ['RC', S.rc], ['NIS', S.nis], ['AI', S.ai]].filter(x=>x[1]).map(x=>x[0]+' : '+esc(x[1])).join(' · ');
+  const head = '<div class="hd"><div class="co"><img src="'+logo+'" alt=""><div><b>'+esc(R.nom||companyName())+'</b>'+((R.adresse||S.adresse)?'<br>'+esc(R.adresse||S.adresse):'')+((R.tel||S.telEntreprise)?'<br>Tél : '+esc(R.tel||S.telEntreprise):'')+(legal?'<br><small>'+legal+'</small>':'')+'</div></div>'
+    +'<div class="ti"><h1>BON DE LIVRAISON</h1><div>N° <b>'+esc(n.no)+'</b></div><div>Date : '+esc(fmtDate(String(v.date||'').slice(0,10)))+'</div><div>Vente : <b>'+esc(v.ref)+'</b></div></div></div>';
+  const c = v.clientId ? (SMD().clients||[]).find(x=>x.id===v.clientId) : null;
+  const cl = '<div class="cl"><div class="lb">Client</div><b>'+esc((c&&c.nom)||v.clientNom||'Client de passage')+'</b>'+(c&&c.ref?' <small>('+esc(c.ref)+')</small>':'')+(c&&c.tel?'<br>Tél : '+esc(c.tel):'')+(c&&(c.adresse||c.wilaya||c.commune)?'<br>'+esc([c.adresse, c.commune, c.wilaya].filter(Boolean).join(' · ')):'')+(v.tarif&&v.tarif!=='detail'?'<br>Tarif : <b>'+esc(smTarifLabel(v.tarif))+'</b>':'')+'</div>';
+  const ls = v.lignes||[]; let pcs = 0;
+  const rows = ls.map((l,i)=>{ let ret = 0; try{ ret = smDejaRetourne(v,i)||0; }catch(e){} pcs += trNum(l.qte);
+    return '<tr><td><b>'+esc(l.nom||'')+'</b>'+(ret?'<br><small style="color:#E0392D">'+ret+' retourné(s)</small>':'')+'</td><td>'+esc(l.label||'—')+'</td><td><small>'+esc(l.sku||'')+'</small></td><td class="r"><b>'+trNum(l.qte)+'</b></td><td class="r">'+fmtDA(l.prix)+'</td><td class="r">'+fmtDA(trNum(l.qte)*trNum(l.prix))+'</td></tr>'; }).join('');
+  const rem = trNum(v.remiseBon)+trNum(v.remisePalier)+trNum(v.remiseManuelle)+trNum(v.avoir)+trNum(v.remisePts);
+  const tot = '<table class="tot"><tr><td>Total pièces</td><td class="r"><b>'+pcs+'</b></td></tr>'+(rem?'<tr><td>Sous-total</td><td class="r">'+fmtDA(v.sousTotal)+'</td></tr><tr><td>Remises / avoir</td><td class="r">-'+fmtDA(rem)+'</td></tr>':'')+'<tr class="big"><td>Total</td><td class="r">'+fmtDA(v.total)+'</td></tr><tr><td>Paiement</td><td class="r">'+(v.paiement==='tpe'?'TPE / carte':'Espèces')+'</td></tr></table>';
+  docPrint(n.no, head + cl + '<table><tr><th>Produit</th><th>Couleur · taille</th><th>SKU</th><th class="r">Qté</th><th class="r">Prix unitaire</th><th class="r">Montant</th></tr>'+rows+'</table>' + tot
+    + '<div class="sig"><div>Livré par'+(v.vendeurId?'<br>'+esc(crPersonName(v.vendeurId)||''):'')+'</div><div>Reçu par le client<br>(nom, date, signature)</div></div><div class="ft">'+esc(R.nom||companyName())+' · Djeb’s Pilot</div>');
+}
 // ---- Accueil de chaque compte : ses départements, selon ses accès (comme l'accueil admin) ----
 let HUB_MAIN = false;
 function staffMainSpace(p){
@@ -6791,7 +6811,7 @@ function smPanelVentes(panel){
     const nb = (v.lignes||[]).reduce((a,l)=>a+(Number(l.qte)||0),0);
     const ret = (v.retours||[]).reduce((a,r)=>a+(r.lignes||[]).reduce((b,l)=>b+(Number(l.qte)||0),0),0);
     const avoirLibre = (v.retours||[]).find(r=>r.mode==='avoir' && !r.avoirUtilise);
-    const acts = [trBtn('Ticket', ()=>{ view.smModal = {type:'ticket', id:v.id}; render(); })];
+    const acts = [trBtn('Ticket', ()=>{ view.smModal = {type:'ticket', id:v.id}; render(); }), trBtn('📦 BL', ()=>smBL(v))];
     if(!v.annulee && ret<nb) acts.push(trBtn('Retour / échange', ()=>{ view.smModal = {type:'retour', id:v.id, q:{}, remis:{}, mode:'avoir'}; render(); }));
     if(avoirLibre) acts.push(trBtn('Utiliser l’avoir', ()=>{ const p = smPos(); p.avoir = {venteId:v.id, retourId:avoirLibre.id, venteRef:v.ref, montant:avoirLibre.total}; view.smk.open = 'comptoir'; render(); }, true));
     if(adm && !v.annulee) acts.push(trBtn('Annuler', ()=>{ if(!confirm('Annuler la vente '+v.ref+' ? Les articles reviennent dans le stock.')) return; v.annulee = psNow(); v.annulePar = view.personId||''; saveState('Vente annulée : '+v.ref); }));
@@ -7240,6 +7260,8 @@ function renderSmModal(){
     setTimeout(()=>{ try{ const d = fr.contentWindow.document; d.open(); d.write(smTicketHTML(v).replace('<body>', '<body style="margin:8px auto">')); d.close(); }catch(e){} }, 0);
     const a = actions();
     const pr = el('<button class="btn primary">🖨 Imprimer le ticket</button>'); pr.onclick = ()=>smPrintTicket(v); a.appendChild(pr);
+    const blb = el('<button class="btn sm-bl-btn">📦 Bon de livraison</button>'); blb.onclick = ()=>smBL(v); a.appendChild(blb);
+    if(v.docs && v.docs.BL) m.appendChild(el('<div class="doc-nos">Bon de livraison <b>'+esc(v.docs.BL)+'</b></div>'));
     if(M.fresh){ const nv = el('<button class="btn">Nouvelle vente</button>'); nv.onclick = ()=>{ view.smModal = null; view.smk.open = 'comptoir'; view.smk.focusSearch = true; render(); }; a.appendChild(nv); }
     else a.appendChild(closeBtn());
     return overlay;
