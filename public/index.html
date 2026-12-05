@@ -726,6 +726,14 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .sm-coul-tissu{width:auto!important;min-width:180px}.sm-coul-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}.sm-coul-chip{border:2px solid #001D51;background:#fff;border-radius:99px;padding:3px 10px;font:800 11px Arial,sans-serif;cursor:pointer;color:#001D51}
 .sm-coul-chip.on{background:#FFC933}.sm-coul-chip.mine{border-style:dashed}.sm-coul-lab{font-size:12px;font-weight:800;margin:4px 0}.sm-coul-add{display:flex;gap:6px;align-items:center}.sm-coul-add input{flex:1}
 .par-tag{font-size:10px;margin-top:3px;opacity:.85;white-space:nowrap}.par-tag b{font-weight:800}
+.bl-head{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:8px}.bl-head div{border:2px solid #001D51;border-radius:10px;background:#fff;padding:6px 10px;display:flex;flex-direction:column}
+.bl-head span{font-size:10px;text-transform:uppercase;letter-spacing:.1em;opacity:.7}.bl-head small{font-size:11px;opacity:.8}
+.bl-suivi{border:2px solid #001D51;border-radius:12px;background:#fff;padding:8px 12px;margin:6px 0}.bl-note{font-size:13px;margin-bottom:6px;padding-bottom:6px;border-bottom:1px dashed #ccd3e0}
+.bl-step{display:flex;gap:10px;align-items:flex-start;position:relative;padding:4px 0 8px}.bl-step i{width:12px;height:12px;border-radius:50%;background:#37D6A5;border:2px solid #001D51;flex:0 0 12px;margin-top:3px}
+.bl-step.last i{background:#FFC933}.bl-step div{display:flex;flex-direction:column;font-size:13px}.bl-step span{font-size:11px;opacity:.75}.bl-quick{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.bl-last{color:#1E7A34;font-weight:800}
+.yal-add{display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:8px}.yal-add .yal-bl{width:100%!important;max-width:100%}.yal-add textarea{width:100%;box-sizing:border-box;padding:8px 10px;border:2px solid #001D51;border-radius:10px;background:#FFF6E6;font:600 13px Arial,sans-serif}
+.yal-pill{display:inline-block;border:2px solid #001D51;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:900}.yal-hist{margin-top:6px;border-left:3px solid #001D51;padding-left:8px}.yal-hist div{font-size:12px;padding:3px 0;display:flex;flex-direction:column}.yal-hist span{font-size:11px;opacity:.75}
+.yal-bl-box{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:2px dashed #001D51;border-radius:10px;padding:6px 10px;margin:8px 0;font-size:13px}.yal-bl-box input{flex:1;min-width:180px}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -2042,8 +2050,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.8.7';
-const APP_BUILD = 129;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.9.0';
+const APP_BUILD = 132;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2221,6 +2229,7 @@ function render(){
   if(view.importModal) app.appendChild(renderImportModal());
   if(view.smModal && smCanAccess()) app.appendChild(renderSmModal());
   if(view.smBlNew && smCanAccess()) app.appendChild(renderSmBlNew());
+  else if(view.smBlView && smCanAccess()) app.appendChild(renderSmBlView());
   if(view.savModal && savCanAccess()) app.appendChild(renderSavModal());
   if(view.cliModal && cliCanAccess()) app.appendChild(renderCliModal());
   if(view.cardModal && cliCanAccess()) app.appendChild(renderCardModal());
@@ -5481,6 +5490,7 @@ const BK_COLS = [
   ['cre', 'Créa : échantillons', d=>(d.crea||{}).echantillons, ()=>ESL(), x=>(x.ref||'')+' · '+(x.article||'')+(x.client?' · '+x.client:'')],
   ['smp', 'Magasin : produits', d=>(d.stockMarket||{}).produits, ()=>SMD().produits, x=>(x.ref||'')+' · '+(x.nom||'')],
   ['smv', 'Magasin : ventes', d=>(d.stockMarket||{}).ventes, ()=>SMD().ventes, x=>(x.ref||'')+' · '+fmtDA(x.total)+(x.clientNom?' · '+x.clientNom:'')],
+  ['smyal', 'Magasin : colis Yalidine', d=>(d.stockMarket||{}).yal, ()=>smYal(), x=>(x.tracking||'')+' · '+(x.client||x.clientNom||'')],
   ['smbl', 'Magasin : bons de livraison', d=>(d.stockMarket||{}).bls, ()=>smBLs(), x=>(x.no||'')+' · '+(x.clientNom||'')],
   ['smc', 'Magasin : clients', d=>(d.stockMarket||{}).clients, ()=>SMD().clients, x=>(x.ref?x.ref+' · ':'')+(x.nom||'')],
   ['trp', 'Tricotage : lots', d=>(d.tricotage||{}).prods, ()=>TR().prods, x=>(x.ref||'')+' · '+(x.tissu||'')+' '+(x.couleur||'')],
@@ -5886,8 +5896,9 @@ function smBLAdd(d, varId){
 function renderSmBlNew(){
   const d = view.smBlNew; const s = SMD(); const map = smStockMap();
   const overlay = el('<div class="modal-overlay"></div>'); const m = el('<div class="modal sm-bl-modal"></div>'); overlay.appendChild(m);
-  const close = ()=>{ if(d.lignes.length && !confirm('Fermer sans enregistrer ce bon de livraison ?')) return; view.smBlNew = null; render(); };
-  m.appendChild(el('<h2>📦 Nouveau bon de livraison</h2>'));
+  const editB = d.editId ? smBLs().find(x=>x.id===d.editId) : null;
+  const close = ()=>{ if(d.lignes.length && !confirm(editB ? 'Fermer sans enregistrer les modifications ?' : 'Fermer sans enregistrer ce bon de livraison ?')) return; view.smBlNew = null; if(editB) view.smBlView = editB.id; render(); };
+  m.appendChild(el('<h2>'+(editB ? '✎ Modifier '+esc(editB.no) : '📦 Nouveau bon de livraison')+'</h2>'));
   m.appendChild(el('<div class="sm-bl-sub">Séparé du comptoir : pour une livraison à un client (revendeur, commande…). Les articles sortent du stock.</div>'));
   const g = el('<div class="sm-bl-grid"></div>'); m.appendChild(g);
   { const w = el('<div><label>Client *</label></div>'); const ci = document.createElement('input'); ci.setAttribute('list','sm-bl-dl'); ci.setAttribute('data-k','client'); ci.placeholder = 'Nom ou téléphone du client';
@@ -5915,8 +5926,9 @@ function renderSmBlNew(){
   // lignes
   const lt = el('<div class="sm-bl-lines"></div>'); m.appendChild(lt);
   if(!d.lignes.length) lt.appendChild(el('<div class="smk-cart-empty">Aucun article pour le moment.</div>'));
+  const oldQv = editB ? smBLOldQty(editB) : {};
   d.lignes.forEach((l,idx)=>{
-    const stk = map[l.varId]||0;
+    const stk = (map[l.varId]||0) + (oldQv[l.varId]||0);
     const r = el('<div class="sm-bl-line"><div class="n"><b>'+esc(l.nom)+'</b><span>'+esc(l.label||'')+(l.sku?' · '+esc(l.sku):'')+'</span>'+(d.stock && trNum(l.qte)>stk?'<span class="smk-err">Stock : '+stk+'</span>':'<span class="ok">Stock : '+stk+'</span>')+'</div></div>');
     const q = document.createElement('input'); q.type = 'number'; q.min = '1'; q.value = l.qte; q.title = 'Quantité'; q.className = 'q'; q.onchange = ()=>{ l.qte = Math.max(1, Math.floor(trNum(q.value))||1); render(); }; r.appendChild(q);
     const p = document.createElement('input'); p.type = 'number'; p.min = '0'; p.value = l.prix; p.title = 'Prix unitaire'; p.className = 'p'; p.onchange = ()=>{ l.prix = trNum(p.value); render(); }; r.appendChild(p);
@@ -5937,11 +5949,15 @@ function renderSmBlNew(){
   m.appendChild(el('<div class="sm-bl-tot"><span>'+pcs+' pièce(s)</span><b>Total : '+fmtDA(tot)+'</b>'+(trNum(d.paye)<tot?'<span class="r">Reste : '+fmtDA(tot-trNum(d.paye))+'</span>':'')+'</div>'));
   const a = el('<div class="actions"></div>'); m.appendChild(a);
   const cb = el('<button class="btn">Annuler</button>'); cb.onclick = close; a.appendChild(cb);
-  const ok = el('<button class="btn primary sm-bl-save">Enregistrer et imprimer le BL</button>'); a.appendChild(ok);
+  const ok = el('<button class="btn primary sm-bl-save">'+(editB ? 'Enregistrer les modifications' : 'Enregistrer et imprimer le BL')+'</button>'); a.appendChild(ok);
   ok.onclick = ()=>{
     if(!String(d.clientNom||'').trim()){ alert('Indique le client.'); return; }
     if(!d.lignes.length){ alert('Ajoute au moins un article.'); return; }
-    if(d.stock){ const bad = d.lignes.find(l=>trNum(l.qte)>(map[l.varId]||0)); if(bad && !confirm('Stock insuffisant pour '+bad.nom+' '+bad.label+' ('+(map[bad.varId]||0)+' en stock). Enregistrer quand même ?')) return; }
+    { const diff = Math.abs(Date.parse(String(d.date||todayISO()).slice(0,10)) - Date.parse(todayISO()))/86400000;
+      if(diff>20 && !confirm('Attention : la date du bon est le '+fmtDate(d.date)+' (aujourd’hui : '+fmtDate(todayISO())+'). C’est bien la bonne date ?\n\nOK = garder cette date · Annuler = corriger')) return; }
+    const oldQ = editB ? smBLOldQty(editB) : {};
+    if(d.stock){ const bad = d.lignes.find(l=>trNum(l.qte)>(map[l.varId]||0)+(oldQ[l.varId]||0)); if(bad && !confirm('Stock insuffisant pour '+bad.nom+' '+bad.label+' ('+((map[bad.varId]||0)+(oldQ[bad.varId]||0))+' disponible). Enregistrer quand même ?')) return; }
+    if(editB){ smBLApplyEdit(editB, d, tot); view.smBlNew = null; view.smBlView = editB.id; saveState('Bon de livraison '+editB.no+' modifié'); return; }
     const b = {id:d.id, date:d.date, clientId:d.clientId, clientNom:String(d.clientNom).trim(), clientTel:d.clientId ? '' : String(d.clientTel||'').trim(), tarif:d.tarif,
       lignes:d.lignes.map(l=>({prodId:l.prodId, varId:l.varId, nom:l.nom, label:l.label, sku:l.sku, qte:trNum(l.qte), prix:trNum(l.prix), cout:trNum(l.cout)})),
       remise:trNum(d.remise)||0, total:tot, paye:trNum(d.paye)||0, note:String(d.note||'').trim(), sansPrix:!!d.sansPrix, stockSorti:!!d.stock, par:view.personId||'', creeLe:psNow()};
@@ -5976,14 +5992,16 @@ function smPanelBLLibres(panel){
   row.appendChild(trBtn('+ Nouveau bon de livraison', smBLNew, true));
   body.appendChild(row);
   const t = normName(st.bl.q||'');
-  const list = smBLs().filter(b=>smInPeriod(b.date+'T12:00:00', st.bl.per) && (!t || normName([b.no, b.clientNom, b.note].join(' ')).indexOf(t)>=0)).slice().sort((a,b)=>String(b.creeLe||b.date).localeCompare(String(a.creeLe||a.date)));
+  const list = smBLs().filter(b=>(smInPeriod(b.date+'T12:00:00', st.bl.per) || (b.creeLe && smInPeriod(b.creeLe, st.bl.per))) && (!t || normName([b.no, b.clientNom, b.note].join(' ')).indexOf(t)>=0)).slice().sort((a,b)=>String(b.creeLe||b.date).localeCompare(String(a.creeLe||a.date)));
   if(!list.length){ trEmpty(body, smBLs().length ? 'Aucun bon de livraison sur cette période.' : 'Aucun bon de livraison. Clique sur « + Nouveau bon de livraison ».'); return; }
   body.appendChild(trTable(['N° BL','Date','Client','Pièces','Total','Payé / reste',''], list.map(b=>{
     const pcs = b.lignes.reduce((a,l)=>a+trNum(l.qte),0), reste = Math.max(0, trNum(b.total)-trNum(b.paye));
-    const acts = [trBtn('🖨 Imprimer', ()=>smBLFreePrint(b), true)];
+    const acts = [trBtn('Afficher', ()=>{ view.smBlView = b.id; render(); }, true), trBtn('🖨 Imprimer', ()=>smBLFreePrint(b))];
+    if(!b.annule) acts.push(trBtn('✎ Modifier', ()=>smBLEdit(b)));
     if(!b.annule && reste>0) acts.push(trBtn('Paiement', ()=>smBLPayer(b)));
     if(!b.annule && smIsAdmin()) acts.push(trBtn('Annuler', ()=>smBLAnnuler(b)));
-    return ['<b class="sm-bl-no">'+esc(b.no)+'</b>'+(b.annule?'<br><small style="color:#E0392D;font-weight:800">ANNULÉ</small>':''), fmtDate(b.date), esc(b.clientNom||'')+(b.tarif&&b.tarif!=='detail'?'<br><small>'+esc(smTarifLabel(b.tarif))+'</small>':''), String(pcs), '<b>'+fmtDA(b.total)+'</b>',
+    const ls = (b.suivi||[]).slice(-1)[0];
+    return ['<b class="sm-bl-no">'+esc(b.no)+'</b>'+(b.annule?'<br><small style="color:#E0392D;font-weight:800">ANNULÉ</small>':'')+(ls?'<br><small class="bl-last">📍 '+esc(ls.txt)+'</small>':''), fmtDate(b.date), esc(b.clientNom||'')+(b.tarif&&b.tarif!=='detail'?'<br><small>'+esc(smTarifLabel(b.tarif))+'</small>':''), String(pcs), '<b>'+fmtDA(b.total)+'</b>',
       reste>0 && !b.annule ? fmtDA(b.paye)+'<br><b style="color:#E0392D">reste '+fmtDA(reste)+'</b>' : '<span style="color:#1E7A34;font-weight:800">'+(b.annule?'—':'payé')+'</span>', trActions(acts)];
   })));
 }
@@ -6080,8 +6098,9 @@ function smTrackCard(hit){
     const b = hit.b; const pcs = b.lignes.reduce((a,l)=>a+trNum(l.qte),0), reste = Math.max(0, trNum(b.total)-trNum(b.paye));
     card.appendChild(el('<div class="sm-tr-k">BON DE LIVRAISON · '+esc(R.nom||companyName())+'</div>'));
     card.appendChild(el('<div class="sm-tr-ref">'+esc(b.no)+'</div>'));
-    card.appendChild(el('<div class="track-msg '+(b.annule?'':'ok')+'">'+(b.annule?'Ce bon de livraison a été annulé.':'✓ Marchandise livrée le '+esc(fmtDate(b.date)))+'</div>'));
+    card.appendChild(el('<div class="track-msg '+(b.annule?'':'ok')+'">'+(b.annule?'Ce bon de livraison a été annulé.':((b.suivi||[]).length?'📍 '+esc(b.suivi[b.suivi.length-1].txt)+' · '+esc(fmtDT(b.suivi[b.suivi.length-1].le)):'✓ Bon de livraison du '+esc(fmtDate(b.date))))+'</div>'));
     card.appendChild(el(smTrackLines(b.lignes, !b.sansPrix)));
+    { const sh = smBLSuiviHtml(b, true); if(sh) card.appendChild(el('<div><div class="sm-tr-k" style="text-align:left;margin:6px 0 4px">SUIVI DE LA LIVRAISON</div>'+sh+'</div>')); }
     const info = el('<div class="track-info"></div>');
     info.appendChild(el('<div><span>Client</span><b>'+esc(b.clientNom||'')+'</b></div>'));
     info.appendChild(el('<div><span>Pièces</span><b>'+pcs+'</b></div>'));
@@ -6139,6 +6158,152 @@ function smColorChips(m, d, g){
   nb.onclick = doAdd; ni.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); doAdd(); } };
   add.appendChild(ni); add.appendChild(nb); box.appendChild(add);
   return box;
+}
+// ---- BL libre : afficher, modifier, suivi (tracking) ----
+const BL_SUIVI_RAPIDE = ['En préparation','Expédié','En cours de livraison','Livré au client','Paiement reçu'];
+function smBLEdit(b){
+  if(!b || b.annule) return;
+  view.smBlView = null;
+  view.smBlNew = {id:b.id, editId:b.id, date:b.date, clientId:b.clientId||'', clientNom:b.clientNom||'', clientTel:b.clientTel||'', tarif:b.tarif||'detail',
+    lignes:JSON.parse(JSON.stringify(b.lignes||[])), note:b.note||'', paye:b.paye||'', remise:b.remise||'', sansPrix:!!b.sansPrix, stock:!!b.stockSorti, q:''};
+  render();
+}
+function smBLOldQty(b){ const m = {}; if(b && b.stockSorti) (b.lignes||[]).forEach(l=>{ m[l.varId] = (m[l.varId]||0) + trNum(l.qte); }); return m; }
+function smBLApplyEdit(b, d, tot){
+  const s = SMD(); const oldQ = smBLOldQty(b);
+  const nl = d.lignes.map(l=>({prodId:l.prodId, varId:l.varId, nom:l.nom, label:l.label, sku:l.sku, qte:trNum(l.qte), prix:trNum(l.prix), cout:trNum(l.cout)}));
+  const newQ = {}; if(d.stock) nl.forEach(l=>{ newQ[l.varId] = (newQ[l.varId]||0) + trNum(l.qte); });
+  const ids = new Set(Object.keys(oldQ).concat(Object.keys(newQ)));
+  ids.forEach(vid=>{ const delta = (oldQ[vid]||0) - (newQ[vid]||0); if(delta){ const r = smVar(vid); s.mouvements.push({id:smId('mv'), date:psNow(), varId:vid, prodId:r?r.p.id:'', delta, motif:'bl', ref:b.no, note:'modification du bon', par:view.personId||''}); } });
+  Object.assign(b, {date:d.date, clientId:d.clientId, clientNom:String(d.clientNom).trim(), clientTel:d.clientId ? '' : String(d.clientTel||'').trim(), tarif:d.tarif, lignes:nl,
+    remise:trNum(d.remise)||0, total:tot, paye:trNum(d.paye)||0, note:String(d.note||'').trim(), sansPrix:!!d.sansPrix, stockSorti:!!d.stock});
+  b.modifs = (b.modifs||[]).concat([{le:psNow(), par:view.personId||''}]);
+}
+function smBLAddSuivi(b, txt){
+  txt = String(txt||'').trim(); if(!txt) return;
+  b.suivi = (b.suivi||[]).concat([{id:smId('sv'), le:psNow(), txt, par:view.personId||''}]);
+  saveState(b.no+' : '+txt);
+}
+function smBLSuiviHtml(b, pub){
+  const L = (b.suivi||[]).slice();
+  if(!L.length && !b.note) return '';
+  return '<div class="bl-suivi">'+(b.note?'<div class="bl-note"><b>Note :</b> '+esc(b.note)+'</div>':'')
+    +L.map((x,i)=>'<div class="bl-step'+(i===L.length-1?' last':'')+'"><i></i><div><b>'+esc(x.txt)+'</b><span>'+esc(fmtDT(x.le))+(!pub && x.par ? ' · '+esc(crPersonName(x.par)||'') : '')+'</span></div></div>').join('')+'</div>';
+}
+function renderSmBlView(){
+  const b = smBLs().find(x=>x.id===view.smBlView);
+  const overlay = el('<div class="modal-overlay"></div>'); const m = el('<div class="modal sm-bl-modal"></div>'); overlay.appendChild(m);
+  const close = ()=>{ view.smBlView = null; render(); };
+  overlay.onclick = e=>{ if(e.target===overlay) close(); };
+  if(!b){ m.appendChild(el('<h2>Bon introuvable</h2>')); const c = el('<button class="btn">Fermer</button>'); c.onclick = close; m.appendChild(c); return overlay; }
+  const reste = Math.max(0, trNum(b.total)-trNum(b.paye)); const pcs = (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0);
+  const c = b.clientId ? SMD().clients.find(x=>x.id===b.clientId) : null;
+  m.appendChild(el('<h2>📦 '+esc(b.no)+(b.annule?' <span class="pill probleme">ANNULÉ</span>':'')+'</h2>'));
+  m.appendChild(el('<div class="bl-head"><div><span>Client</span><b>'+esc(b.clientNom||'')+'</b>'+((c&&c.tel)||b.clientTel?'<small>'+esc((c&&c.tel)||b.clientTel)+'</small>':'')+'</div><div><span>Date</span><b>'+fmtDate(b.date)+'</b><small>créé le '+fmtDT(b.creeLe)+(b.par?' par '+esc(crPersonName(b.par)||''):'')+'</small></div><div><span>Tarif</span><b>'+esc(smTarifLabel(b.tarif))+'</b></div><div><span>Pièces</span><b>'+pcs+'</b></div></div>'));
+  m.appendChild(el(smTrackLines(b.lignes, true)));
+  m.appendChild(el('<div class="sm-bl-tot">'+(trNum(b.remise)?'<span>Remise : '+fmtDA(b.remise)+'</span>':'')+'<b>Total : '+fmtDA(b.total)+'</b><span>Payé : '+fmtDA(b.paye)+'</span>'+(reste>0&&!b.annule?'<span class="r">Reste : '+fmtDA(reste)+'</span>':'<span style="color:#1E7A34;font-weight:800">'+(b.annule?'':'Payé ✓')+'</span>')+'</div>'));
+  if(b.modifs && b.modifs.length){ const lm = b.modifs[b.modifs.length-1]; m.appendChild(el('<div class="doc-nos">Modifié '+b.modifs.length+' fois · dernière fois le '+fmtDT(lm.le)+(lm.par?' par '+esc(crPersonName(lm.par)||''):'')+'</div>')); }
+  { const yi = smYal().find(x=>x.blId===b.id);
+    const yw = el('<div class="yal-bl-box"><b>🚚 Yalidine :</b> </div>');
+    if(yi){ yw.appendChild(el('<span><b class="sm-bl-no">'+esc(yi.tracking)+'</b> '+yalPill(yi)+'</span>')); const r = el('<button class="btn small">↻ Vérifier</button>'); r.onclick = ()=>yalRefresh([yi]); yw.appendChild(r); }
+    else if(!b.annule){ const i = document.createElement('input'); i.placeholder = 'N° de suivi Yalidine (yal-…)'; i.className = 'yal-bl-in'; const ok = el('<button class="btn small primary">Lier et suivre</button>');
+      ok.onclick = ()=>{ const t = String(i.value||'').trim(); if(!t) return; b.yalidine = t; b.suivi = (b.suivi||[]).concat([{id:smId('sv'), le:psNow(), txt:'Expédié par Yalidine · n° '+t, par:view.personId||''}]); const it = yalAdd(t, {blId:b.id, ref:b.no, clientNom:b.clientNom}); yalRefresh([it]); };
+      yw.appendChild(i); yw.appendChild(ok); }
+    m.appendChild(yw); }
+  // suivi
+  m.appendChild(el('<div class="grp-head" style="background:#001D51;margin-top:12px">Suivi de la livraison (visible par le client)</div>'));
+  const sh = smBLSuiviHtml(b, false); m.appendChild(el(sh || '<div class="bl-suivi"><small>Aucune étape de suivi pour le moment.</small></div>'));
+  if(!b.annule){
+    const qb = el('<div class="bl-quick"></div>'); BL_SUIVI_RAPIDE.forEach(t=>{ const x = el('<button type="button" class="btn small">'+esc(t)+'</button>'); x.onclick = ()=>smBLAddSuivi(b, t); qb.appendChild(x); }); m.appendChild(qb);
+    const row = el('<div class="sm-coul-add"></div>'); const i = document.createElement('input'); i.placeholder = 'Ajouter une étape ou une note (ex : envoyé par Yalidine, n° 12345)'; i.className = 'bl-suivi-in';
+    const go = ()=>smBLAddSuivi(b, i.value); i.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); go(); } };
+    const bb = el('<button type="button" class="btn small primary">+ Ajouter</button>'); bb.onclick = go; row.appendChild(i); row.appendChild(bb); m.appendChild(row);
+  }
+  const a = el('<div class="actions"></div>'); m.appendChild(a);
+  const cl = el('<button class="btn">Fermer</button>'); cl.onclick = close; a.appendChild(cl);
+  const pr = el('<button class="btn">🖨 Imprimer</button>'); pr.onclick = ()=>smBLFreePrint(b); a.appendChild(pr);
+  if(!b.annule && reste>0){ const pb = el('<button class="btn">Paiement</button>'); pb.onclick = ()=>smBLPayer(b); a.appendChild(pb); }
+  if(!b.annule){ const md = el('<button class="btn primary">✎ Modifier</button>'); md.onclick = ()=>smBLEdit(b); a.appendChild(md); }
+  return overlay;
+}
+// ---- Stock Market : suivi des colis Yalidine ----
+function smYal(){ const s = SMD(); if(!Array.isArray(s.yal)) s.yal = []; return s.yal; }
+function yalNorm(t){ return String(t||'').trim().replace(/\s+/g,'').toLowerCase(); }
+function yalEtat(st){ st = String(st||''); if(!st) return 'inconnu'; if(/retour|échec|echec|annul|refus/i.test(st)) return 'retour'; if(/livr[ée]/i.test(st) && !/tentative|sorti|vers|en cours/i.test(st)) return 'livre'; return 'encours'; }
+const YAL_ETAT = {livre:['Livré','#37D6A5','#001D51'], retour:['Retour / échec','#FF5A4D','#fff'], encours:['En cours','#FFC933','#001D51'], inconnu:['Pas encore vérifié','#E5E7EB','#001D51']};
+function yalPill(it){ const e = YAL_ETAT[yalEtat(it.status)]; return '<span class="yal-pill" style="background:'+e[1]+';color:'+e[2]+'">'+esc(it.status || e[0])+'</span>'; }
+function yalAdd(tracking, extra){
+  const t = String(tracking||'').trim().replace(/\s+/g,''); if(!t) return null;
+  const L = smYal(); let it = L.find(x=>yalNorm(x.tracking)===yalNorm(t));
+  if(!it){ it = {id:smId('yal'), tracking:t, status:'', date:'', histo:[], addedLe:psNow(), addedPar:view.personId||''}; L.push(it); }
+  Object.keys(extra||{}).forEach(k=>{ if(extra[k]) it[k] = extra[k]; });
+  return it;
+}
+async function yalRefresh(items){
+  items = (items||[]).filter(Boolean); if(!items.length) return;
+  view.smk.yalBusy = true; render();
+  let changed = 0, errs = []; let config = false;
+  for(let i=0;i<items.length;i+=25){
+    const part = items.slice(i, i+25);
+    try{
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/yalidine-track`, {method:'POST', headers:{'apikey':SUPABASE_KEY, 'Content-Type':'application/json'}, body:JSON.stringify({trackings:part.map(x=>x.tracking)})});
+      const j = await r.json().catch(()=>({}));
+      if(j.error==='config'){ config = true; break; }
+      if(!r.ok || !j.results){ errs.push('connexion'); continue; }
+      part.forEach(it=>{
+        const x = j.results[it.tracking] || j.results[Object.keys(j.results).find(k=>yalNorm(k)===yalNorm(it.tracking))];
+        if(!x){ return; }
+        it.checkedLe = psNow();
+        if(x.error){ it.err = x.error; if(x.error==='auth') errs.push('auth'); return; }
+        it.err = '';
+        const old = it.status;
+        ['status','date','client','tel','wilaya','commune','prix','produits','commande'].forEach(k=>{ if(x[k]) it[k] = x[k]; });
+        it.histo = Array.isArray(x.historique) ? x.historique : (it.histo||[]);
+        if(x.status && x.status!==old){ changed++;
+          const b = it.blId ? smBLs().find(z=>z.id===it.blId) : null;
+          if(b) b.suivi = (b.suivi||[]).concat([{id:smId('sv'), le:psNow(), txt:'Yalidine : '+x.status+(x.wilaya||x.commune?' ('+[x.commune, x.wilaya].filter(Boolean).join(', ')+')':''), par:''}]);
+        }
+      });
+    }catch(e){ errs.push('connexion'); }
+  }
+  view.smk.yalBusy = false; view.smk.yalConfig = config;
+  if(config){ render(); return; }
+  view.smk.yalLast = psNow();
+  saveState(changed ? changed+' colis Yalidine mis à jour' : 'Statuts Yalidine vérifiés'+(errs.indexOf('auth')>=0?' (identifiants Yalidine refusés)':(errs.length?' (problème de connexion)':'')));
+}
+function smPanelYal(panel){
+  const st = view.smk; st.yalF = st.yalF || 'encours';
+  const body = trSection(panel, '🚚 Tracking Yalidine : suivi des colis');
+  if(st.yalConfig) body.appendChild(el('<div class="bk-off">La connexion à Yalidine n’est pas encore activée. Dans Supabase → <b>Edge Functions</b> → <b>Secrets</b>, ajoutez <b>YALIDINE_API_ID</b> et <b>YALIDINE_API_TOKEN</b> (vos identifiants API Yalidine : Yalidine → Développement → API). Ensuite cliquez à nouveau sur « Actualiser ».</div>'));
+  // ajout
+  const add = el('<div class="yal-add"></div>');
+  const ti = document.createElement('textarea'); ti.rows = 2; ti.placeholder = 'Numéro(s) de suivi Yalidine (ex : yal-ABC123). Plusieurs numéros : un par ligne.'; ti.className = 'yal-in';
+  const bs = document.createElement('select'); bs.className = 'cat-act-sel yal-bl'; bs.appendChild(new Option('— Lier à un bon de livraison (facultatif) —', ''));
+  smBLs().filter(b=>!b.annule).slice().reverse().slice(0, 200).forEach(b=>bs.appendChild(new Option(b.no+' · '+(b.clientNom||''), b.id)));
+  const ab = el('<button class="btn primary">+ Ajouter et vérifier</button>');
+  ab.onclick = ()=>{ const ts = String(ti.value||'').split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean); if(!ts.length){ alert('Indique au moins un numéro de suivi.'); return; }
+    const b = bs.value ? smBLs().find(x=>x.id===bs.value) : null;
+    const items = ts.map(t=>yalAdd(t, b ? {blId:b.id, ref:b.no, clientNom:b.clientNom} : {}));
+    if(b && ts.length===1){ b.yalidine = ts[0]; b.suivi = (b.suivi||[]).concat([{id:smId('sv'), le:psNow(), txt:'Expédié par Yalidine · n° '+ts[0], par:view.personId||''}]); }
+    yalRefresh(items); };
+  add.appendChild(ti); add.appendChild(bs); add.appendChild(ab); body.appendChild(add);
+  const L = smYal();
+  const cnt = k=>L.filter(x=>yalEtat(x.status)===k).length;
+  body.appendChild(el('<div class="sm-mini"><div><b>'+L.length+'</b><span>Colis suivis</span></div><div><b>'+(cnt('encours')+cnt('inconnu'))+'</b><span>En cours</span></div><div><b>'+cnt('livre')+'</b><span>Livrés</span></div><div><b>'+cnt('retour')+'</b><span>Retours / échecs</span></div></div>'));
+  const bar = el('<div class="add-row" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;"></div>');
+  [['encours','En cours'],['livre','Livrés'],['retour','Retours'],['tous','Tous']].forEach(([k,l])=>bar.appendChild(trBtn(l, ()=>{ st.yalF = k; render(); }, st.yalF===k)));
+  const rb = trBtn(st.yalBusy ? '⏳ Vérification…' : '↻ Actualiser les statuts', ()=>{ if(st.yalBusy) return; yalRefresh(L.filter(x=>yalEtat(x.status)!=='livre')); }, true); bar.appendChild(rb);
+  if(st.yalLast) bar.appendChild(el('<small>Dernière vérification : '+esc(fmtDT(st.yalLast))+'</small>'));
+  body.appendChild(bar);
+  const list = L.filter(x=>{ const e = yalEtat(x.status); return st.yalF==='tous' || (st.yalF==='encours' ? (e==='encours'||e==='inconnu') : e===st.yalF); }).slice().sort((a,b)=>String(b.date||b.addedLe).localeCompare(String(a.date||a.addedLe)));
+  if(!list.length){ trEmpty(body, L.length ? 'Aucun colis dans ce filtre.' : 'Aucun colis. Ajoute un numéro de suivi Yalidine ci-dessus.'); return; }
+  body.appendChild(trTable(['N° de suivi','Client','Destination','Bon de livraison','Statut','Mis à jour',''], list.map(it=>{
+    const open = st.yalOpen===it.id;
+    const acts = [trBtn(open?'Fermer':'Historique', ()=>{ st.yalOpen = open ? '' : it.id; render(); }), trBtn('↻', ()=>yalRefresh([it]))];
+    const hist = open ? '<div class="yal-hist">'+((it.histo||[]).length ? it.histo.map(h=>'<div><b>'+esc(h.status||'')+'</b>'+(h.reason?' · '+esc(h.reason):'')+'<span>'+esc(h.date||'')+(h.centre||h.wilaya?' · '+esc([h.centre, h.commune, h.wilaya].filter(Boolean).join(', ')):'')+'</span></div>').join('') : '<small>Pas encore d’historique : clique sur ↻.</small>')+'</div>' : '';
+    return ['<b class="sm-bl-no">'+esc(it.tracking)+'</b>'+(it.err?'<br><small style="color:#E0392D">'+esc(it.err==='notfound'?'introuvable chez Yalidine':it.err==='auth'?'identifiants refusés':it.err==='limit'?'trop de demandes, réessaie':'erreur')+'</small>':'')+hist,
+      esc(it.client || it.clientNom || '—')+(it.tel?'<br><small>'+esc(it.tel)+'</small>':''), esc([it.commune, it.wilaya].filter(Boolean).join(', ')||'—'), it.ref ? '<b class="sm-bl-no">'+esc(it.ref)+'</b>' : '—', yalPill(it), esc(it.date || (it.checkedLe?fmtDT(it.checkedLe):'—')), trActions(acts)];
+  })));
 }
 // ---- Accueil de chaque compte : ses départements, selon ses accès (comme l'accueil admin) ----
 let HUB_MAIN = false;
@@ -6284,6 +6449,7 @@ function matTacheAchat(){
 const SM_C128 = '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
 const SM_SVG = p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>';
 const SM_IC = {
+  yal: SM_SVG('<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/><circle cx="18.5" cy="17.5" r="3.2" fill="#fff"/><path d="m20.8 19.8 1.7 1.7"/>'),
   bl: SM_SVG('<path d="M2.5 6.5h11v9h-11z"/><path d="M13.5 9.5h4l3 3v3h-7"/><circle cx="6.5" cy="17.5" r="1.6"/><circle cx="16.5" cy="17.5" r="1.6"/><path d="M5 9.5h6M5 12.5h4"/>'),
   comptoir: SM_SVG('<path d="M3 4h2l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/>'),
   ventes: SM_SVG('<path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21z"/><path d="M9 8h6M9 11.5h6M9 15h4"/>'),
@@ -6314,7 +6480,7 @@ const SM_CATS = ['Hommes','Femmes','Enfants','Accessoires'];
 function SMD(){
   DATA.stockMarket = DATA.stockMarket || {};
   const s = DATA.stockMarket;
-  ['produits','mouvements','ventes','clients','fournisseurs','achats','receptions','charges','bons','inventaires','bls'].forEach(k=>{ if(!Array.isArray(s[k])) s[k]=[]; });
+  ['produits','mouvements','ventes','clients','fournisseurs','achats','receptions','charges','bons','inventaires','bls','yal'].forEach(k=>{ if(!Array.isArray(s[k])) s[k]=[]; });
   if(!Array.isArray(s.typesCharges)) s.typesCharges = ['Loyer','Électricité / eau','Salaires','Transport','Emballages','Autre'];
   s.fidelite = s.fidelite || {};
   const fd = {parDA:100, valeurPt:1, silver:1000, gold:3000, multS:1.25, multG:1.5, remS:3, remG:5};
@@ -6905,6 +7071,7 @@ const SM_TILES = [
   {key:'comptoir', label:'Comptoir', sub:'Vente en magasin', v:true},
   {key:'ventes', label:'Ventes', sub:'Journal · retours · échanges', v:true},
   {key:'bl', label:'Bons de livraison', sub:'BL des ventes', v:true},
+  {key:'yal', label:'Tracking Yalidine', sub:'Suivi des colis'},
   {key:'produits', label:'Produits & stock', sub:'Couleurs × tailles', v:true},
   {key:'inventaire', label:'Inventaire', sub:'Comptage du stock'},
   {key:'etiquettes', label:'Étiquettes', sub:'Codes-barres', v:true},
@@ -6973,6 +7140,7 @@ function renderStockMarket(w, wrap, opts){
   if(o==='comptoir') smPanelComptoir(panel);
   if(o==='ventes') smPanelVentes(panel);
   if(o==='bl') smPanelBL(panel);
+  if(o==='yal') smPanelYal(panel);
   if(o==='produits') smPanelProduits(panel);
   if(o==='inventaire') smPanelInventaire(panel);
   if(o==='etiquettes') smPanelEtiquettes(panel);
@@ -14642,7 +14810,7 @@ async function saveState(toastMsg){
 // Rafraîchissement automatique : si quelqu'un d'autre a modifié les données, on les récupère.
 let refreshBusy = false;
 function userIsEditing(){
-  if(view.modal||view.matModal||view.matEdit||view.tricoModal||view.psModal||view.crModal||(view.todoOpen && view.td && view.td.sel)||view.personModal||view.catalogueModal||view.clientModal||view.payModal||view.settingsModal||view.importModal||view.scanModal||view.smModal||view.savModal||view.cliModal||view.cardModal||view.psProb||view.smBlNew) return true;
+  if(view.modal||view.matModal||view.matEdit||view.tricoModal||view.psModal||view.crModal||(view.todoOpen && view.td && view.td.sel)||view.personModal||view.catalogueModal||view.clientModal||view.payModal||view.settingsModal||view.importModal||view.scanModal||view.smModal||view.savModal||view.cliModal||view.cardModal||view.psProb||view.smBlNew||view.smBlView) return true;
   const a = document.activeElement;
   return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
