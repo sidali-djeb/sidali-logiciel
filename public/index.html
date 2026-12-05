@@ -725,6 +725,7 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .sm-coul{border:2px dashed #001D51;border-radius:12px;padding:8px 10px;margin:6px 0 10px;background:#FFFBF2}.sm-coul-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;font-weight:800;margin-bottom:6px}
 .sm-coul-tissu{width:auto!important;min-width:180px}.sm-coul-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}.sm-coul-chip{border:2px solid #001D51;background:#fff;border-radius:99px;padding:3px 10px;font:800 11px Arial,sans-serif;cursor:pointer;color:#001D51}
 .sm-coul-chip.on{background:#FFC933}.sm-coul-chip.mine{border-style:dashed}.sm-coul-lab{font-size:12px;font-weight:800;margin:4px 0}.sm-coul-add{display:flex;gap:6px;align-items:center}.sm-coul-add input{flex:1}
+.par-tag{font-size:10px;margin-top:3px;opacity:.85;white-space:nowrap}.par-tag b{font-weight:800}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -2041,8 +2042,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.8.6';
-const APP_BUILD = 128;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.8.7';
+const APP_BUILD = 129;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -6430,7 +6431,7 @@ function smInPeriod(iso, per){
   return true;
 }
 function smStats(per, vendeurId){
-  const s = SMD(); let brut = 0, n = 0, cogs = 0, remb = 0, rendu = 0, qte = 0;
+  const s = SMD(); let brut = 0, n = 0, cogs = 0, remb = 0, rendu = 0, qte = 0, qteRet = 0;
   const byProd = {}, byDay = {}, byVend = {};
   smVentes().forEach(v=>{
     if(vendeurId && v.vendeurId!==vendeurId) return;
@@ -6438,19 +6439,22 @@ function smStats(per, vendeurId){
       brut += trNum(v.total); n++; rendu += trNum(v.avoirRendu);
       (v.lignes||[]).forEach(l=>{ const q = Number(l.qte)||0; cogs += trNum(l.cout)*q; qte += q; const k = l.prodId||l.nom; byProd[k] = byProd[k] || {nom:l.nom, q:0, ca:0}; byProd[k].q += q; byProd[k].ca += q*trNum(l.prix); });
       const d = String(v.date).slice(0,10); byDay[d] = (byDay[d]||0) + trNum(v.total);
-      const vk = v.vendeurId||''; byVend[vk] = byVend[vk] || {n:0, ca:0}; byVend[vk].n++; byVend[vk].ca += trNum(v.total);
+      const vk = v.vendeurId||''; byVend[vk] = byVend[vk] || {n:0, ca:0, q:0}; byVend[vk].n++; byVend[vk].ca += trNum(v.total); byVend[vk].q += (v.lignes||[]).reduce((a,l)=>a+(Number(l.qte)||0),0);
     }
     (v.retours||[]).forEach(r=>{
       if(!smInPeriod(r.date, per)) return;
+      { const rq = (r.lignes||[]).reduce((a,l)=>a+(Number(l.qte)||0),0); qteRet += rq; const vk = v.vendeurId||''; byVend[vk] = byVend[vk] || {n:0, ca:0, q:0}; byVend[vk].q -= rq; }
       if(r.mode==='rembourse') remb += trNum(r.total);
       (r.lignes||[]).forEach(l=>{ if(l.remis!==false){ const sl = (v.lignes||[])[l.i]; if(sl) cogs -= trNum(sl.cout)*(Number(l.qte)||0); } });
     });
   });
   const charges = vendeurId ? 0 : s.charges.filter(x=>smInPeriod(x.date, per)).reduce((a,x)=>a+trNum(x.montant), 0);
   const ca = brut - remb - rendu;
-  return {ca, brut, n, cogs, marge: ca-cogs, charges, net: ca-cogs-charges, remb: remb+rendu, qte, byProd, byDay, byVend, panier: n ? brut/n : 0};
+  return {ca, brut, n, cogs, marge: ca-cogs, charges, net: ca-cogs-charges, remb: remb+rendu, qte, qteNet: Math.max(0, qte-qteRet), byProd, byDay, byVend, panier: n ? brut/n : 0};
 }
-function smPtsVendeur(ca){ return Math.floor(trNum(ca)/(trNum(SMD().reglages.ptsVendeurDA)||1000)); }
+function smPtsParArticle(){ const r = SMD().reglages; return (r.ptsParArticle===undefined || r.ptsParArticle==='' || r.ptsParArticle===null) ? 3 : trNum(r.ptsParArticle); }
+// points vendeur : X points pour chaque article vendu (retours déduits), calculés automatiquement
+function smPtsVendeur(q){ return Math.max(0, Math.floor(trNum(q))) * smPtsParArticle(); }
 
 // =====================================================================
 // ---- RELAIS : commandes de la plateforme « Pour le Stock Market » → stock du magasin ----
@@ -6858,7 +6862,7 @@ function smExportTableau(){
   const rows = [['Période', (SM_PERIODES.find(p=>p[0]===per)||[,''])[1]], ['Chiffre d’affaires net (DA)', x.ca], ['Ventes', x.n], ['Pièces vendues', x.qte], ['Panier moyen (DA)', Math.round(x.panier)], ['Coût des articles vendus (DA)', x.cogs], ['Marge brute (DA)', x.marge], ['Charges (DA)', x.charges], ['Bénéfice net (DA)', x.net], ['Remboursements (DA)', x.remb], ['', ''], ['Meilleures ventes', 'Pièces · CA (DA)']];
   Object.values(x.byProd).sort((a,b)=>b.q-a.q).forEach(p=>rows.push([p.nom, p.q+' · '+p.ca]));
   rows.push(['', ''], ['Vendeur', 'Ventes · CA (DA) · Points']);
-  Object.keys(x.byVend).forEach(id=>rows.push([crPersonName(id)||'—', x.byVend[id].n+' · '+x.byVend[id].ca+' · '+smPtsVendeur(x.byVend[id].ca)]));
+  Object.keys(x.byVend).forEach(id=>rows.push([crPersonName(id)||'—', x.byVend[id].n+' · '+x.byVend[id].ca+' · '+smPtsVendeur(x.byVend[id].q)]));
   csvFile(smFile('tableau_de_bord'), ['Indicateur','Valeur'], rows);
 }
 function smExportArrivages(){ csvFile(smFile('arrivages_plateforme'), ['Commande','Article','Client','Commandé','Reçu (Stock)','Entré au magasin'], smCmdsPlateforme().map(c=>[c.reference, c.article||'', c.client||'', Number(c.quantite)||0, stockPartiel(c), Number((c.stock||{}).smTotal)||0])); }
@@ -6946,7 +6950,7 @@ function renderStockMarket(w, wrap, opts){
   kpi.appendChild(el('<div class="kpi"><div class="num" style="font-size:20px;">'+fmtDA(jour.ca)+'</div><div class="label">'+(adm?'Ventes':'Mes ventes')+' aujourd’hui · '+jour.n+'</div></div>'));
   kpi.appendChild(el('<div class="kpi"><div class="num" style="font-size:20px;">'+fmtDA(mois.ca)+'</div><div class="label">'+(adm?'Chiffre d’affaires':'Mes ventes')+' du mois</div></div>'));
   if(adm) kpi.appendChild(el('<div class="kpi"><div class="num" style="font-size:20px;">'+fmtDA(mois.net)+'</div><div class="label">Bénéfice net du mois</div></div>'));
-  else kpi.appendChild(el('<div class="kpi"><div class="num">'+smPtsVendeur(mois.ca)+'</div><div class="label">Mes points ce mois-ci</div></div>'));
+  else kpi.appendChild(el('<div class="kpi"><div class="num">'+smPtsVendeur(mois.qteNet)+'</div><div class="label">Mes points ce mois-ci</div></div>'));
   kpi.appendChild(el('<div class="kpi"><div class="num">'+pieces+'</div><div class="label">Pièces en stock</div></div>'));
   kpi.appendChild(el('<div class="kpi'+(nAl?' alert':'')+'"><div class="num">'+nAl+'</div><div class="label">Alertes stock (bas ou vide)</div></div>'));
   if(!opts.embedded || opts.main) wrap.appendChild(kpi);
@@ -7580,8 +7584,8 @@ function smPanelTableau(panel){
   dj.appendChild(smBars(days, v=>fmtDA(v)));
   const vb = trSection(panel, 'Vendeurs · points');
   const vs = Object.keys(x.byVend);
-  if(!vs.length) trEmpty(vb, 'Aucune vente.'); else vb.appendChild(trTable(['Vendeur','Ventes','Chiffre d’affaires','Points vendeur'], vs.map(id=>[esc(crPersonName(id)||'—'), x.byVend[id].n, fmtDA(x.byVend[id].ca), '<b>'+smPtsVendeur(x.byVend[id].ca)+'</b>'])));
-  vb.appendChild(el('<div class="sm-hint">1 point vendeur pour '+fmtDA(s.reglages.ptsVendeurDA)+' vendus au comptoir (modifiable dans Réglages).</div>'));
+  if(!vs.length) trEmpty(vb, 'Aucune vente.'); else vb.appendChild(trTable(['Vendeur','Ventes','Chiffre d’affaires','Points vendeur'], vs.map(id=>[esc(crPersonName(id)||'—'), x.byVend[id].n, fmtDA(x.byVend[id].ca), '<b>'+smPtsVendeur(x.byVend[id].q)+'</b>'])));
+  vb.appendChild(el('<div class="sm-hint">'+smPtsParArticle()+' points pour chaque article vendu au comptoir, calculés automatiquement (les retours sont déduits). Modifiable dans Réglages.</div>'));
   const al = smAlertes();
   const ab = trSection(panel, 'Alertes stock ('+al.length+')');
   if(!al.length) trEmpty(ab, 'Aucune alerte.'); else ab.appendChild(trTable(['Produit','Variante','Stock','Seuil'], al.slice(0, 60).map(a=>['<b>'+esc(a.p.ref)+'</b> '+esc(a.p.nom), esc(smVarLabel(a.v)||'—'), '<b style="color:#E0392D">'+a.q+'</b>', smSeuil(a.p)||'—'])));
@@ -7591,9 +7595,9 @@ function smPanelTableau(panel){
 function smPanelPoints(panel){
   const me = view.personId; const all = smStats('tout', me), mois = smStats('mois', me), jour = smStats('jour', me);
   const k = el('<div class="sm-mini big"></div>');
-  [[smPtsVendeur(mois.ca),'Points ce mois-ci'],[smPtsVendeur(all.ca),'Points au total'],[fmtDA(jour.ca),'Vendu aujourd’hui'],[fmtDA(mois.ca),'Vendu ce mois-ci'],[all.n,'Ventes au total']].forEach(([v,l])=>k.appendChild(el('<div><b>'+v+'</b><span>'+l+'</span></div>')));
+  [[smPtsVendeur(mois.qteNet),'Points ce mois-ci'],[smPtsVendeur(all.qteNet),'Points au total'],[mois.qteNet,'Articles vendus ce mois-ci'],[fmtDA(jour.ca),'Vendu aujourd’hui'],[fmtDA(mois.ca),'Vendu ce mois-ci'],[all.n,'Ventes au total']].forEach(([v,l])=>k.appendChild(el('<div><b>'+v+'</b><span>'+l+'</span></div>')));
   panel.appendChild(k);
-  panel.appendChild(el('<div class="sm-hint">1 point pour chaque '+fmtDA(SMD().reglages.ptsVendeurDA)+' vendus au comptoir.</div>'));
+  panel.appendChild(el('<div class="sm-hint">'+smPtsParArticle()+' points pour chaque article vendu au comptoir (les retours sont déduits).</div>'));
 }
 
 // ---------------- RÉGLAGES ----------------
@@ -7604,11 +7608,11 @@ function smPanelReglages(panel){
   const fi = (l, k, type)=>{ const w = el('<div><label>'+l+'</label></div>'); const i = document.createElement('input'); i.type = type||'text'; if(type==='number'){ i.min = '0'; i.step = 'any'; } i.value = d[k]==null?'':d[k]; i.setAttribute('data-k', k); i.oninput = ()=>{ d[k] = i.value; }; w.appendChild(i); fr.appendChild(w); };
   fi('Nom du magasin', 'nom'); fi('Adresse', 'adresse'); fi('Téléphone', 'tel'); fi('Bas du ticket', 'pied');
   { const w = el('<div><label>Largeur du ticket</label></div>'); const sl = document.createElement('select'); sl.setAttribute('data-k', 'ticketW'); [58,80].forEach(n=>{ const o = document.createElement('option'); o.value = n; o.textContent = n+' mm'; if(Number(d.ticketW)===n) o.selected = true; sl.appendChild(o); }); sl.onchange = ()=>{ d.ticketW = Number(sl.value); }; w.appendChild(sl); fr.appendChild(w); }
-  fi('Étiquette : largeur (mm)', 'labelW', 'number'); fi('Étiquette : hauteur (mm)', 'labelH', 'number'); fi('Points vendeur : 1 point pour (DA)', 'ptsVendeurDA', 'number');
+  fi('Étiquette : largeur (mm)', 'labelW', 'number'); fi('Étiquette : hauteur (mm)', 'labelH', 'number'); fi('Points vendeur : points par article vendu', 'ptsParArticle', 'number');
   body.appendChild(fr);
   const row = el('<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"></div>');
   const sv = el('<button class="btn primary">Enregistrer</button>');
-  sv.onclick = ()=>{ if(!String(d.nom||'').trim()){ alert('Indique le nom du magasin.'); return; } d.labelW = trNum(d.labelW)||50; d.labelH = trNum(d.labelH)||30; d.ptsVendeurDA = trNum(d.ptsVendeurDA)||1000; d.ticketW = Number(d.ticketW)||80; s.reglages = d; saveState('Réglages du magasin enregistrés'); };
+  sv.onclick = ()=>{ if(!String(d.nom||'').trim()){ alert('Indique le nom du magasin.'); return; } d.labelW = trNum(d.labelW)||50; d.labelH = trNum(d.labelH)||30; d.ptsVendeurDA = trNum(d.ptsVendeurDA)||1000; d.ptsParArticle = (d.ptsParArticle===undefined || d.ptsParArticle==='') ? 3 : trNum(d.ptsParArticle); d.ticketW = Number(d.ticketW)||80; s.reglages = d; saveState('Réglages du magasin enregistrés'); };
   row.appendChild(sv);
   const tt = el('<button class="btn">🖨 Ticket d’essai</button>'); tt.onclick = ()=>smPrintTicket({ref:'V-00000', date:psNow(), lignes:[{nom:'Article exemple', label:'Noir · M', qte:1, prix:3900},{nom:'Autre article', label:'', qte:2, prix:1500}], sousTotal:6900, total:6900, paiement:'especes', recu:7000});
   row.appendChild(tt);
@@ -10331,9 +10335,9 @@ function renderTable(onlyMine){
     { const cm = commercialOf(c); td(cm?esc(cm.name):'<span style="color:var(--red);">—</span>'); }
     td(String(c.quantite));
     { const et = orderEtat(c); td('<span class="pill '+et.cls+'" style="white-space:normal">'+esc(et.label)+'</span>'); }
-    td(pill(c.decoupe.statut));
-    td(pill(c.confection.statut));
-    td(pill(c.emballage.statut));
+    td(pill(c.decoupe.statut)+(view.role==='admin'?parTag(c.decoupe.par):''));
+    td(pill(c.confection.statut)+(view.role==='admin'?parTag(c.confection.par):''));
+    td(pill(c.emballage.statut)+(view.role==='admin'?parTag(c.emballage.par):''));
     td(c.dateLivraisonPrevue?fmtDate(c.dateLivraisonPrevue):'—');
     const editTd = document.createElement('td'); editTd.style.whiteSpace='normal';
     const vb = document.createElement('button'); vb.className='btn small primary'; vb.textContent='Afficher'; vb.style.marginRight='6px';
@@ -12019,6 +12023,7 @@ function psRetard(j){ if(psDone(j)) return false; const d = j.finPrevue || j.dat
 function psQteFaite(j){ return (j && j.qteFaite!==undefined && j.qteFaite!=='' && j.qteFaite!==null) ? trNum(j.qteFaite) : null; }
 function psQteTxt(j){ const f = psQteFaite(j); if(f===null) return ''; const q = trNum(j.quantite); return f+' / '+(q||'?')+' faites'+(q && f<q ? ' · reste '+(q-f) : (q && f>=q ? ' ✓' : '')); }
 function psTotal(j){ return trNum(j.quantite)*trNum(j.prixUnitaire) + trNum(j.fraisFixes); }
+function parTag(id, le){ if(!id) return ''; const p = (DATA.people||[]).find(x=>x.id===id); if(!p) return ''; return '<div class="par-tag">par <b>'+esc(p.name)+'</b>'+(le?' · '+esc(fmtDT(le)):'')+'</div>'; }
 function psRefNum(j){ const m = String((j&&j.ref)||'').match(/(\d+)\s*$/); return m ? Number(m[1]) : 0; }
 // la plus récente en premier (PS0049 avant PS0001)
 function psNewestFirst(a, b){ return psRefNum(b)-psRefNum(a) || String(b.creeLe||b.date||'').localeCompare(String(a.creeLe||a.date||'')); }
@@ -13245,8 +13250,8 @@ function crPanelEchant(panel){
     const late = e.statut!=='remis' && e.statut!=='pret' && e.dateSouhaitee && e.dateSouhaitee<todayISO();
     const sel = document.createElement('select'); sel.className='cat-act-sel'; ES_STATUTS.forEach(s=>{ const o=document.createElement('option'); o.value=s[0]; o.textContent=s[1]; if(s[0]===e.statut) o.selected=true; sel.appendChild(o); });
     sel.style.background = esStatut(e.statut)[2];
-    sel.onchange = ()=>{ e.statut = sel.value; e.etapesDates = e.etapesDates || {}; e.etapesDates[e.statut] = psNow(); saveState(e.ref+' : '+esStatut(e.statut)[1]+(esAValider(e)?' · commande à valider par '+(crPersonName(e.commercialId)||'l\u2019admin'):'')); };
-    const sb = el('<div></div>'); sb.appendChild(sel); if(e.etapesDates && e.etapesDates[e.statut]) sb.appendChild(el('<div style="font-size:10px;margin-top:2px;">depuis le '+fmtDT(e.etapesDates[e.statut])+'</div>'));
+    sel.onchange = ()=>{ e.statut = sel.value; e.etapesDates = e.etapesDates || {}; e.etapesDates[e.statut] = psNow(); e.etapesPar = e.etapesPar || {}; e.etapesPar[e.statut] = view.personId||''; saveState(e.ref+' : '+esStatut(e.statut)[1]+(esAValider(e)?' · commande à valider par '+(crPersonName(e.commercialId)||'l\u2019admin'):'')); };
+    const sb = el('<div></div>'); sb.appendChild(sel); if(e.etapesDates && e.etapesDates[e.statut]) sb.appendChild(el('<div style="font-size:10px;margin-top:2px;">depuis le '+fmtDT(e.etapesDates[e.statut])+'</div>')); if(e.etapesPar && e.etapesPar[e.statut]) sb.appendChild(el(parTag(e.etapesPar[e.statut])||'<span></span>'));
     const pourLbl = (ES_POUR.find(x=>x[0]===e.pour)||['',''])[1];
     return [ph?'<img src="'+ph+'" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:2px solid #001D51;'+(esPhotos(e).length?'':'opacity:.5;')+'" title="'+(esPhotos(e).length?esPhotos(e).length+' photo(s) de l\u2019échantillon':'photo du catalogue')+'">'+(esPhotos(e).length>1?'<div style="font-size:10px;font-weight:800;text-align:center;">'+esPhotos(e).length+' photos</div>':''):'—',
       '<b>'+esc(e.ref)+'</b>'+(e.urgent?' <span class="pill" style="background:#FF5A4D;color:#fff;padding:1px 6px;border-radius:8px;font-size:10px;">URGENT</span>':''),
@@ -13465,6 +13470,7 @@ function crPanelSuivi(panel){
         +'<div style="font-size:12px;font-weight:700;">'+esc(x.nom||'')+'</div>'
         +(x.collection?'<div style="font-size:11px;">'+esc(x.collection)+(x.saison?' · '+esc(x.saison):'')+'</div>':'')
         +(x.responsable?'<div style="font-size:11px;">👤 '+esc(crPersonName(x.responsable))+'</div>':'')
+        +(view.role==='admin' && (x.etapesPar||{})[x.etape] ? parTag(x.etapesPar[x.etape]) : '')
         +(x.dateObjectif?'<div style="font-size:11px;font-weight:700;color:'+(late?'#E0392D':'#001D51')+'">objectif '+fmtDate(x.dateObjectif)+(late?' ⚠':'')+'</div>':'')
         +(x.catalogueId?'<div style="font-size:10px;font-weight:800;color:#1E7A34;">✓ dans le catalogue</div>':'')
         +(i===3 && x.proto && x.proto.statut==='attente'?'<div style="font-size:10px;font-weight:800;color:#C2410C;">⏳ attend le commercial</div>':'')
@@ -13504,7 +13510,7 @@ function crPanelFiches(panel){
         '<b>'+esc(x.refProduit||'—')+'</b><br><span style="font-size:10px">fiche '+esc(x.ref)+'</span>', '<b>'+esc(x.nom||'—')+'</b><br><span style="font-size:11px">'+esc(x.cible||'')+'</span>', esc(x.collection||'—')+(x.saison?'<br><span style="font-size:11px">'+esc(x.saison)+'</span>':''),
         esc(x.categorie||'—'), (x.tissus||[]).filter(t=>t.tissu).map(t=>esc(t.tissu)+(t.couleur?' '+esc(t.couleur):'')).join('<br>')||'—', (x.tailles||[]).join(' ')||'—',
         '<span style="font-size:12px">'+esc(crPersonName(x.creePar)||'—')+'</span><br><b style="font-size:12px">'+esc(crPersonName(x.responsable)||'—')+'</b>',
-        '<span class="pill" style="background:'+CR_COLORS[e.i]+';color:#001D51;border:1px solid #001D51;">'+e.label+'</span>'+(x.catalogueId?'<br><span style="font-size:10px;color:#1E7A34;font-weight:800;">✓ catalogue</span>':''),
+        '<span class="pill" style="background:'+CR_COLORS[e.i]+';color:#001D51;border:1px solid #001D51;">'+e.label+'</span>'+parTag((x.etapesPar||{})[e.i], (x.etapesDates||{})[e.i])+(x.catalogueId?'<br><span style="font-size:10px;color:#1E7A34;font-weight:800;">✓ catalogue</span>':''),
         x.dateObjectif ? fmtDate(x.dateObjectif) : '—',
         trActions([trBtn('Afficher', ()=>{ view.crView = x.id; render(); }, true), trBtn('Modifier', ()=>{ view.crModal = {mode:'edit', data:JSON.parse(JSON.stringify(x))}; render(); })])];
     })));
