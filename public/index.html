@@ -2063,8 +2063,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.0.2';
-const APP_BUILD = 144;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.0.3';
+const APP_BUILD = 145;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -4303,7 +4303,7 @@ function myEvalSection(wrap){
   const b = el('<div class="section-body"></div>');
   const inner = renderMyEval(); if(inner) b.appendChild(inner);
   if(p.role==='commercial' || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout');
-    b.appendChild(el('<div class="com-pts"><b>🏆 Mes points ventes : '+vM.points+'</b> ce mois-ci ('+vM.total+' article(s) : '+esc(venduTxt(vM))+') · total '+vA.points+' points<br><small>'+smPtsParArticle()+' points pour chaque article vendu, calculés automatiquement.</small></div>')); }
+    b.appendChild(el('<div class="com-pts"><b>🏆 Mes points ventes : '+vM.points+'</b> ce mois-ci ('+vM.total+' article(s) : '+esc(venduTxt(vM))+') · total '+vA.points+' points<br><small>'+smPtsParArticle()+' points pour chaque article vendu, calculés automatiquement. Les commandes pour le stock / le magasin ne comptent pas.</small></div>')); }
   wrap.appendChild(b);
 }
 
@@ -6926,10 +6926,12 @@ function venduPieces(pid, per){
   per = per || 'mois'; const r = {comptoir:0, bl:0, cmd:0};
   try{ r.comptoir = smStats(per, pid).qteNet; }catch(e){}
   try{ (SMD().bls||[]).forEach(b=>{ if(!b.annule && b.par===pid && smInPeriod(b.creeLe || (b.date+'T12:00:00'), per)) r.bl += (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0); }); }catch(e){}
-  (DATA.commandes||[]).forEach(c=>{ if(c.commercialId===pid && orderEtat(c).key!=='annulee' && smInPeriod((c.dateCommande||'')+'T12:00:00', per)) r.cmd += trNum(c.quantite); });
+  (DATA.commandes||[]).forEach(c=>{ if(c.commercialId===pid && !cmdInterne(c) && orderEtat(c).key!=='annulee' && smInPeriod((c.dateCommande||'')+'T12:00:00', per)) r.cmd += trNum(c.quantite); });
   r.total = r.comptoir + r.bl + r.cmd; r.points = smPtsVendeur(r.total);
   return r;
 }
+// commande interne (production pour le magasin / la marque) : ce n'est pas une vente du commercial
+function cmdInterne(c){ return !!(c && (c.pourSM || /stock\s*market|djeb.?s\s*official/i.test(String(c.client||'')) || !String(c.client||'').trim())); }
 function venduTxt(v){ return [v.comptoir?v.comptoir+' au comptoir':'', v.bl?v.bl+' en BL':'', v.cmd?v.cmd+' en commandes':''].filter(Boolean).join(' · ') || 'aucun article'; }
 
 // =====================================================================
