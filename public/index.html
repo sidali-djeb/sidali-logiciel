@@ -745,6 +745,8 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .sm-serie-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 8px;font-size:13px}
 .sm-fourn-prods{display:flex;flex-wrap:wrap;gap:5px}.sm-fourn-prods span{border:1px solid #001D51;border-radius:99px;padding:1px 8px;font-size:12px;background:#fff}
 .ps-bl-tag{display:inline-block;margin-top:3px;background:#F7B2D3;border:1px solid #001D51;border-radius:99px;padding:0 7px;font-size:10px;font-weight:800}
+.team-info{font-size:12px;font-weight:800;margin-top:6px;background:#F3F6FF;border:1px dashed #001D51;border-radius:8px;padding:4px 8px}
+.com-pts{margin-top:10px;border:2px solid #001D51;border-radius:12px;background:#FFF1C2;padding:8px 12px;font-size:13px}.ov-histo{font-size:12.5px;line-height:1.7;border:2px solid #001D51;border-radius:10px;padding:6px 10px;background:#fff;max-height:220px;overflow:auto}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -2061,8 +2063,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.0.0';
-const APP_BUILD = 142;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.0.2';
+const APP_BUILD = 144;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -3678,6 +3680,10 @@ function renderDeptCard(c, dept){
       if(Array.isArray(d.problemes) && d.problemes.length) Object.assign(d.problemes[d.problemes.length-1], {resoluLe:d.probleme.resoluLe, resoluPar:d.probleme.resoluPar});
       d.probleme = null;
     }
+    { const old = d.statut; d.histo = Array.isArray(d.histo) ? d.histo : [];
+      d.histo.push({le:psNow(), par:view.personId||'', statut:sel.value, de:(old!==sel.value ? old : '')});
+      if(d.histo.length>60) d.histo = d.histo.slice(-60);
+      if(sel.value==='Prête' && old!=='Prête'){ d.parPrete = view.personId||''; d.preteLe = psNow(); } }
     d.statut = sel.value;
     d.par = view.personId || '';
     if(probAlert){
@@ -3966,7 +3972,7 @@ function renderConsoPanel(){
 function roleCount(role){ return (DATA.people||[]).filter(x=>x.role===role && x.active!==false).length; }
 // Une étape est attribuée à la personne qui a cliqué « Enregistrer » ; avant ça, au seul employé du rôle
 function personHandles(c, dept, p){
-  const par = dept==='stock' ? (c.stock||{}).par : (c[dept]||{}).par;
+  const par = dept==='stock' ? (c.stock||{}).par : ((c[dept]||{}).parPrete || (c[dept]||{}).par);
   if(par) return par===p.id;
   return roleCount(p.role)===1;
 }
@@ -4037,6 +4043,30 @@ function autoEval(p){
     crits.push(critL('Qualité','Commandes reçues et entièrement payées', rec, c=>payInfo(c).statut==='Payé', c=>'paiement : '+payInfo(c).statut));
     crits.push(critL('Fiabilité','Écarts de stock gérés', ecs, c=>!!c.ecartGere, c=>c.ecartGere ? 'écart géré' : 'écart pas encore géré ('+statutReception(c)+')'));
   }
+  else {
+    const cut = (view.teamPeriod && view.teamPeriod!=='tout') ? new Date(Date.now() - Number(view.teamPeriod)*86400000).toISOString().slice(0,10) : '';
+    const inPer = d=>!cut || String(d||'').slice(0,10) >= cut;
+    const crit = (label, hint, list, okFn, whyFn, refFn)=>{ const items = list.map(x=>({ref:refFn(x), ok:!!okFn(x), why:whyFn(x)})); if(!items.length) return {label, hint, none:true, items:[]}; const good = items.filter(x=>x.ok).length, pct = good/items.length*100; return {label, hint, good, total:items.length, pct, stars:starsFromPct(pct), items}; };
+    if(p.role==='personnalisation' || allowedPs(p).some(k=>PS_TECH[k])){
+      const jobs = PS().jobs.filter(j=>j.termineePar===p.id && inPer(j.termineLe||j.date));
+      const reps = []; PS().jobs.forEach(j=>psReps(j).forEach(r=>{ if(r.resp===p.id && inPer(r.date)) reps.push({j, r}); }));
+      n = jobs.length;
+      crits.push(crit('Délais','Personnalisation terminée à la date prévue', jobs.filter(j=>j.finPrevue && j.termineLe), j=>{ const d = psDelai(j); return d && !d.late; }, j=>{ const d = psDelai(j); return d ? d.txt : ''; }, j=>j.ref));
+      crits.push(crit('Qualité','Commandes sans pièce ratée', jobs.concat(reps.map(x=>x.j).filter(j=>jobs.indexOf(j)<0)), j=>!reps.some(x=>x.j===j), j=>{ const q = reps.filter(x=>x.j===j).reduce((a,x)=>a+trNum(x.r.qte),0); return q ? q+' pièce(s) ratée(s)' : 'aucune pièce ratée'; }, j=>j.ref));
+      crits.push(crit('Satisfaction','Client satisfait (noté après l’envoi)', jobs.filter(j=>j.satisfaction), j=>j.satisfaction==='oui', j=>j.satisfaction==='oui'?'satisfait':'pas satisfait'+(j.satisfactionNote?' : '+j.satisfactionNote:''), j=>j.ref));
+    } else if(p.role==='tricotage' || allowedTri(p).length){
+      const lots = TR().prods.filter(x=>x.termineePar===p.id && inPer(x.finDate||x.date)); const cfg = trEvalCfg();
+      n = lots.length;
+      crits.push(crit('Délais','Lot terminé à la date prévue', lots.filter(x=>x.statut==='Terminé' && x.finPrevue && x.finDate), x=>{ const d = trDelai(x); return d && !d.late; }, x=>{ const d = trDelai(x); return d ? d.txt : ''; }, x=>x.ref));
+      crits.push(crit('Qualité','Déchet de fil ≤ '+cfg.dechet+' %', lots.filter(x=>x.statut==='Terminé' && trDechet(x)!==null), x=>trDechet(x)<=cfg.dechet, x=>'déchet '+fmt1(trDechet(x))+' %', x=>x.ref));
+    } else if(p.role==='crea'){
+      const prods = (CR().produits||[]).filter(x=>(x.responsable===p.id || (!x.responsable && x.creePar===p.id)) && inPer(x.creeLe||x.dateObjectif));
+      const ech = ESL().filter(e=>(e.etapesPar && Object.values(e.etapesPar).indexOf(p.id)>=0) || e.creePar===p.id).filter(e=>inPer(e.creeLe));
+      n = prods.length + ech.length;
+      crits.push(crit('Délais','Création validée avant la date objectif', prods.filter(x=>x.dateObjectif && (x.etapesDates||{})[5]), x=>String(x.etapesDates[5]).slice(0,10)<=x.dateObjectif, x=>'validée le '+dFr(String(x.etapesDates[5]).slice(0,10))+' · objectif '+dFr(x.dateObjectif), x=>x.ref));
+      crits.push(crit('Échantillons','Échantillon prêt avant la date souhaitée', ech.filter(e=>e.dateSouhaitee && (e.etapesDates||{}).pret), e=>String(e.etapesDates.pret).slice(0,10)<=e.dateSouhaitee, e=>'prêt le '+dFr(String(e.etapesDates.pret).slice(0,10))+' · souhaité '+dFr(e.dateSouhaitee), e=>e.ref));
+    }
+  }
   // corrections de l'admin, critère par critère
   crits.forEach(c=>{
     const o = evOvOf(p.id, c.label);
@@ -4049,7 +4079,13 @@ function autoEval(p){
   const g = evOvOf(p.id,'global');
   let stars = autoStars, manual = false;
   if(g && g.stars){ stars = g.stars; manual = true; }
-  return {crits:crits, stars:stars, autoStars:autoStars, n:n, ov:g, manual:manual};
+  let info = '';
+  try{
+    if(p.role==='stockmarket' || p.role==='commercial' || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout'); info = '🏆 Ventes : '+vM.total+' article(s) ce mois ('+venduTxt(vM)+') · '+vM.points+' points · total '+vA.points+' points'; }
+    if(p.role==='apresvente'){ const m0 = todayISO().slice(0,7); const ap = SAV().appels.filter(a=>a.par===p.id); info = '📞 Après-vente : '+ap.filter(a=>String(a.date).slice(0,7)===m0).length+' appel(s) ce mois · '+ap.length+' au total'; }
+    { const pts = tdPointsOf(p.id, todayISO().slice(0,7)); if(pts || p.role==='acheteur') info = (info?info+' · ':'')+'✅ Tâches : '+pts+' point(s) ce mois'; }
+  }catch(e){}
+  return {crits:crits, stars:stars, autoStars:autoStars, n:n, ov:g, manual:manual, info:info};
 }
 // Affichage d'une ligne critère (utilisé par la carte équipe et « Mon évaluation »)
 function critLineHtml(c){
@@ -4074,7 +4110,7 @@ function starsHtml(v){
 }
 function fmt1(v){ return (Math.round(v*10)/10).toLocaleString('fr-FR',{maximumFractionDigits:1}); }
 function teamRows(){
-  const staff = (DATA.people||[]).filter(p=>p.active!==false && p.role!=='admin' && p.role!=='crea' && p.role!=='superviseur' && p.role!=='tricotage' && p.role!=='personnalisation');
+  const staff = (DATA.people||[]).filter(p=>p.active!==false && p.role!=='admin');
   return staff.map(p=>({p:p, e:autoEval(p)}));
 }
 function renderTeamPanel(){
@@ -4115,7 +4151,7 @@ function renderTeamPanel(){
     nm.querySelector('.team-role').textContent = ROLE_LABEL[p.role]||p.role;
     head.appendChild(nm);
     const sc = el('<div class="team-score"></div>');
-    if(e.stars===null) sc.innerHTML = '<span class="team-none">Pas assez de données</span>';
+    if(e.stars===null) sc.innerHTML = '<span class="team-none">'+(!e.crits.length && e.info ? 'Suivi par les chiffres' : 'Pas assez de données')+'</span>';
     else { sc.innerHTML = starsHtml(e.stars)+'<div class="team-num"></div>'; sc.querySelector('.team-num').textContent = fmt1(e.stars)+' / 5'; }
     head.appendChild(sc);
     card.appendChild(head);
@@ -4123,7 +4159,8 @@ function renderTeamPanel(){
     e.crits.forEach(c=>pl.appendChild(critLineHtml(c)));
     card.appendChild(pl);
     const foot = el('<div class="team-foot"></div>');
-    foot.textContent = 'Commandes suivies : '+e.n+(e.stars!==null && e.n<3 ? ' · note indicative (peu de données)' : '')+(e.manual?' · note modifiée par l\'admin (auto : '+(e.autoStars===null?'—':fmt1(e.autoStars))+')':'');
+    foot.textContent = (e.crits.length ? 'Travaux suivis : '+e.n : '')+(e.stars!==null && e.n<3 ? ' · note indicative (peu de données)' : '')+(e.manual?' · note modifiée par l\'admin (auto : '+(e.autoStars===null?'—':fmt1(e.autoStars))+')':'');
+    if(e.info) card.appendChild(el('<div class="team-info">'+esc(e.info)+'</div>'));
     card.appendChild(foot);
     const dBtn = el('<button class="btn small" style="margin-top:8px;">Voir le détail / modifier la note</button>');
     dBtn.onclick = ()=>{ view.evalDetail = {id:p.id, draft:null}; render(); };
@@ -4265,6 +4302,8 @@ function myEvalSection(wrap){
   wrap.appendChild(el('<div class="section-title" style="background:#B8860B;">Mon évaluation'+lbl+'</div>'));
   const b = el('<div class="section-body"></div>');
   const inner = renderMyEval(); if(inner) b.appendChild(inner);
+  if(p.role==='commercial' || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout');
+    b.appendChild(el('<div class="com-pts"><b>🏆 Mes points ventes : '+vM.points+'</b> ce mois-ci ('+vM.total+' article(s) : '+esc(venduTxt(vM))+') · total '+vA.points+' points<br><small>'+smPtsParArticle()+' points pour chaque article vendu, calculés automatiquement.</small></div>')); }
   wrap.appendChild(b);
 }
 
@@ -6882,6 +6921,16 @@ function smStats(per, vendeurId){
 function smPtsParArticle(){ const r = SMD().reglages; return (r.ptsParArticle===undefined || r.ptsParArticle==='' || r.ptsParArticle===null) ? 3 : trNum(r.ptsParArticle); }
 // points vendeur : X points pour chaque article vendu (retours déduits), calculés automatiquement
 function smPtsVendeur(q){ return Math.max(0, Math.floor(trNum(q))) * smPtsParArticle(); }
+// articles vendus par une personne : ventes au comptoir (retours déduits) + bons de livraison + commandes confection (commercial)
+function venduPieces(pid, per){
+  per = per || 'mois'; const r = {comptoir:0, bl:0, cmd:0};
+  try{ r.comptoir = smStats(per, pid).qteNet; }catch(e){}
+  try{ (SMD().bls||[]).forEach(b=>{ if(!b.annule && b.par===pid && smInPeriod(b.creeLe || (b.date+'T12:00:00'), per)) r.bl += (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0); }); }catch(e){}
+  (DATA.commandes||[]).forEach(c=>{ if(c.commercialId===pid && orderEtat(c).key!=='annulee' && smInPeriod((c.dateCommande||'')+'T12:00:00', per)) r.cmd += trNum(c.quantite); });
+  r.total = r.comptoir + r.bl + r.cmd; r.points = smPtsVendeur(r.total);
+  return r;
+}
+function venduTxt(v){ return [v.comptoir?v.comptoir+' au comptoir':'', v.bl?v.bl+' en BL':'', v.cmd?v.cmd+' en commandes':''].filter(Boolean).join(' · ') || 'aucun article'; }
 
 // =====================================================================
 // ---- RELAIS : commandes de la plateforme « Pour le Stock Market » → stock du magasin ----
@@ -7386,7 +7435,7 @@ function renderStockMarket(w, wrap, opts){
   kpi.appendChild(el('<div class="kpi"><div class="num" style="font-size:20px;">'+fmtDA(jour.ca)+'</div><div class="label">'+(adm?'Ventes':'Mes ventes')+' aujourd’hui · '+jour.n+'</div></div>'));
   kpi.appendChild(el('<div class="kpi"><div class="num" style="font-size:20px;">'+fmtDA(mois.ca)+'</div><div class="label">'+(adm?'Chiffre d’affaires':'Mes ventes')+' du mois</div></div>'));
   if(adm) kpi.appendChild(el('<div class="kpi"><div class="num" style="font-size:20px;">'+fmtDA(mois.net)+'</div><div class="label">Bénéfice net du mois</div></div>'));
-  else kpi.appendChild(el('<div class="kpi"><div class="num">'+smPtsVendeur(mois.qteNet)+'</div><div class="label">Mes points ce mois-ci</div></div>'));
+  else kpi.appendChild(el('<div class="kpi"><div class="num">'+venduPieces(me,'mois').points+'</div><div class="label">Mes points ce mois-ci</div></div>'));
   kpi.appendChild(el('<div class="kpi"><div class="num">'+pieces+'</div><div class="label">Pièces en stock</div></div>'));
   kpi.appendChild(el('<div class="kpi'+(nAl?' alert':'')+'"><div class="num">'+nAl+'</div><div class="label">Alertes stock (bas ou vide)</div></div>'));
   if(!opts.embedded || opts.main) wrap.appendChild(kpi);
@@ -8025,8 +8074,8 @@ function smPanelTableau(panel){
   const days = []; for(let i=13;i>=0;i--){ const d = smDayOffset(-i); days.push({l:d.slice(8,10)+'/'+d.slice(5,7), v:smStats('tout').byDay[d]||0}); }
   dj.appendChild(smBars(days, v=>fmtDA(v)));
   const vb = trSection(panel, 'Vendeurs · points');
-  const vs = Object.keys(x.byVend);
-  if(!vs.length) trEmpty(vb, 'Aucune vente.'); else vb.appendChild(trTable(['Vendeur','Ventes','Chiffre d’affaires','Points vendeur'], vs.map(id=>[esc(crPersonName(id)||'—'), x.byVend[id].n, fmtDA(x.byVend[id].ca), '<b>'+smPtsVendeur(x.byVend[id].q)+'</b>'])));
+  const vs = Array.from(new Set(Object.keys(x.byVend).concat((SMD().bls||[]).filter(b=>!b.annule && b.par && smInPeriod(b.creeLe||(b.date+'T12:00:00'), st.tb.per)).map(b=>b.par)))).filter(Boolean);
+  if(!vs.length) trEmpty(vb, 'Aucune vente.'); else vb.appendChild(trTable(['Vendeur','Ventes comptoir','Chiffre d’affaires','Articles (comptoir + BL)','Points vendeur'], vs.map(id=>{ const bv = x.byVend[id] || {n:0, ca:0, q:0}; const v = venduPieces(id, st.tb.per); return [esc(crPersonName(id)||'—'), bv.n, fmtDA(bv.ca), (v.comptoir+v.bl), '<b>'+smPtsVendeur(v.comptoir+v.bl)+'</b>']; })));
   vb.appendChild(el('<div class="sm-hint">'+smPtsParArticle()+' points pour chaque article vendu au comptoir, calculés automatiquement (les retours sont déduits). Modifiable dans Réglages.</div>'));
   const al = smAlertes();
   const ab = trSection(panel, 'Alertes stock ('+al.length+')');
@@ -8036,10 +8085,11 @@ function smPanelTableau(panel){
 // ---------------- MES POINTS (vendeur) ----------------
 function smPanelPoints(panel){
   const me = view.personId; const all = smStats('tout', me), mois = smStats('mois', me), jour = smStats('jour', me);
+  const vM = venduPieces(me, 'mois'), vA = venduPieces(me, 'tout');
   const k = el('<div class="sm-mini big"></div>');
-  [[smPtsVendeur(mois.qteNet),'Points ce mois-ci'],[smPtsVendeur(all.qteNet),'Points au total'],[mois.qteNet,'Articles vendus ce mois-ci'],[fmtDA(jour.ca),'Vendu aujourd’hui'],[fmtDA(mois.ca),'Vendu ce mois-ci'],[all.n,'Ventes au total']].forEach(([v,l])=>k.appendChild(el('<div><b>'+v+'</b><span>'+l+'</span></div>')));
+  [[vM.points,'Points ce mois-ci'],[vA.points,'Points au total'],[vM.total,'Articles vendus ce mois-ci'],[fmtDA(jour.ca),'Vendu aujourd’hui'],[fmtDA(mois.ca),'Vendu ce mois-ci'],[all.n,'Ventes au total']].forEach(([v,l])=>k.appendChild(el('<div><b>'+v+'</b><span>'+l+'</span></div>')));
   panel.appendChild(k);
-  panel.appendChild(el('<div class="sm-hint">'+smPtsParArticle()+' points pour chaque article vendu au comptoir (les retours sont déduits).</div>'));
+  panel.appendChild(el('<div class="sm-hint">'+smPtsParArticle()+' points pour chaque article vendu : au comptoir (retours déduits), en bon de livraison et en commande. Ce mois : '+esc(venduTxt(vM))+'.</div>'));
 }
 
 // ---------------- RÉGLAGES ----------------
@@ -10598,6 +10648,10 @@ function renderOrderView(){
   const tl = el('<div class="ov-steps"></div>');
   rows.forEach(r=>{ tl.appendChild(el('<div class="ov-step"><span class="pill '+r[2]+'">'+r[0]+'</span><div>'+r[1]+'</div></div>')); });
   m.appendChild(tl);
+  { const H = []; [['Découpe',d],['Confection',f],['Emballage',e]].forEach(([lb,o])=>(o.histo||[]).forEach(x=>H.push({lb, x})));
+    if(H.length){ H.sort((a,b)=>String(b.x.le).localeCompare(String(a.x.le)));
+      m.appendChild(el('<div class="grp-head" style="background:#4A6C6F;margin-top:14px">Qui a fait quoi (historique)</div>'));
+      m.appendChild(el('<div class="ov-histo">'+H.slice(0,40).map(h=>'<div><b>'+esc(fmtDT(h.x.le))+'</b> · '+esc(h.lb)+' : '+(h.x.de?esc(h.x.de)+' → ':'')+'<b>'+esc(h.x.statut||'')+'</b> · par <b>'+esc(who(h.x.par)||'—')+'</b></div>').join('')+'</div>')); } }
   { const hist = []; [['decoupe',d],['confection',f],['emballage',e]].forEach(([k,o])=>(o.problemes||[]).forEach(p=>hist.push({k:k, p:p}))); if(hist.length){ m.appendChild(el('<div class="grp-head" style="background:#E0392D;margin-top:14px">Problèmes signalés ('+hist.length+')</div>')); const hb = el('<div class="prob-hist"></div>'); hist.sort((a,b)=>String(b.p.le||'').localeCompare(String(a.p.le||''))).forEach(x=>hb.appendChild(el('<div class="'+(x.p.resoluLe?'ok':'')+'"><b>'+esc(DEPT_LABEL[x.k])+'</b> · '+fmtDT(x.p.le)+(x.p.par?' · '+esc(who(x.p.par)):'')+' : '+esc(probTexte(x.p))+(x.p.resoluLe?' <span>✓ réglé le '+fmtDT(x.p.resoluLe)+'</span>':' <span class="en">en cours</span>')+'</div>'))); m.appendChild(hb); } }
 
   // ---- produit : tissu, couleurs × tailles ----
@@ -10816,9 +10870,9 @@ function renderTable(onlyMine){
     { const cm = commercialOf(c); td(cm?esc(cm.name):'<span style="color:var(--red);">—</span>'); }
     td(String(c.quantite));
     { const et = orderEtat(c); td('<span class="pill '+et.cls+'" style="white-space:normal">'+esc(et.label)+'</span>'); }
-    td(pill(c.decoupe.statut)+(view.role==='admin'?parTag(c.decoupe.par):''));
-    td(pill(c.confection.statut)+(view.role==='admin'?parTag(c.confection.par):''));
-    td(pill(c.emballage.statut)+(view.role==='admin'?parTag(c.emballage.par):''));
+    td(pill(c.decoupe.statut)+(view.role==='admin'?parStepTag(c.decoupe):''));
+    td(pill(c.confection.statut)+(view.role==='admin'?parStepTag(c.confection):''));
+    td(pill(c.emballage.statut)+(view.role==='admin'?parStepTag(c.emballage):''));
     td(c.dateLivraisonPrevue?fmtDate(c.dateLivraisonPrevue):'—');
     const editTd = document.createElement('td'); editTd.style.whiteSpace='normal';
     const vb = document.createElement('button'); vb.className='btn small primary'; vb.textContent='Afficher'; vb.style.marginRight='6px';
@@ -12507,6 +12561,9 @@ function psRetard(j){ if(psDone(j)) return false; const d = j.finPrevue || j.dat
 function psQteFaite(j){ return (j && j.qteFaite!==undefined && j.qteFaite!=='' && j.qteFaite!==null) ? trNum(j.qteFaite) : null; }
 function psQteTxt(j){ const f = psQteFaite(j); if(f===null) return ''; const q = trNum(j.quantite); return f+' / '+(q||'?')+' faites'+(q && f<q ? ' · reste '+(q-f) : (q && f>=q ? ' ✓' : '')); }
 function psTotal(j){ return trNum(j.quantite)*trNum(j.prixUnitaire) + trNum(j.fraisFixes); }
+function parStepTag(o){ if(!o) return ''; const ids = Array.from(new Set((o.histo||[]).map(x=>x.par).filter(Boolean))); if(o.par && ids.indexOf(o.par)<0) ids.push(o.par); if(!ids.length) return '';
+  const nm = id=>{ const p = (DATA.people||[]).find(x=>x.id===id); return p ? p.name : '—'; };
+  return '<div class="par-tag">par <b>'+ids.map(nm).map(esc).join(', ')+'</b>'+(o.parPrete?' · finie par <b>'+esc(nm(o.parPrete))+'</b>':'')+'</div>'; }
 function parTag(id, le){ if(!id) return ''; const p = (DATA.people||[]).find(x=>x.id===id); if(!p) return ''; return '<div class="par-tag">par <b>'+esc(p.name)+'</b>'+(le?' · '+esc(fmtDT(le)):'')+'</div>'; }
 function psRefNum(j){ const m = String((j&&j.ref)||'').match(/(\d+)\s*$/); return m ? Number(m[1]) : 0; }
 // la plus récente en premier (PS0049 avant PS0001)
