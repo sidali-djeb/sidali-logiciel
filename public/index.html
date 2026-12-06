@@ -2063,8 +2063,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.0.3';
-const APP_BUILD = 145;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.0.4';
+const APP_BUILD = 146;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -5806,7 +5806,7 @@ function smBLBackfill(){ let n = 0; try{ (SMD().bls||[]).forEach(b=>{ if(!b.clie
 function docHeader(titre, no, date){
   const s = DATA.settings||{}; const logo = s.logoUrl || DEFAULT_LOGO;
   const legal = [['NIF', s.nif], ['RC', s.rc], ['NIS', s.nis], ['AI', s.ai]].filter(x=>x[1]).map(x=>x[0]+' : '+esc(x[1])).join(' · ');
-  return '<div class="hd"><div class="co"><img src="'+logo+'" alt=""><div><b>'+esc(companyName())+'</b>'+(s.adresse?'<br>'+esc(s.adresse):'')+(s.telEntreprise?'<br>Tél : '+esc(s.telEntreprise):'')+(s.emailEntreprise?'<br>'+esc(s.emailEntreprise):'')+(legal?'<br><small>'+legal+'</small>':'')+'</div></div>'
+  return '<div class="hd"><div class="co"><img src="'+logo+'" alt=""><div><b>'+esc(s.raisonSociale||companyName())+'</b>'+(s.adresse?'<br>Siège social : '+esc(s.adresse):'')+(s.telEntreprise?'<br>Tél : '+esc(s.telEntreprise):'')+(contactLine()?'<br>'+contactLine():'')+(legal?'<br><small>'+legal+'</small>':'')+'</div></div>'
     +'<div class="ti"><h1>'+titre+'</h1><div>N° <b>'+esc(no)+'</b></div><div>Date : '+esc(fmtDate(date))+'</div></div></div>';
 }
 function docClient(nom, tel, extra){
@@ -5937,11 +5937,13 @@ function smPanelBL(panel){
 }
 // ---- Stock Market : bons de livraison libres (séparés du comptoir) ----
 function smBLs(){ const s = SMD(); if(!Array.isArray(s.bls)) s.bls = []; return s.bls; }
+function legalLines(sep){ const S = DATA.settings||{}; const a = [['NIF', S.nif], ['RC', S.rc], ['NIS', S.nis], ['AI', S.ai]].filter(x=>x[1]).map(x=>x[0]+' : '+esc(x[1])); return a.join(sep||' · '); }
+function contactLine(){ const S = DATA.settings||{}; return [S.emailEntreprise, S.site ? String(S.site).replace(/^https?:\/\//,'') : ''].filter(Boolean).map(esc).join(' · '); }
 function smBLHtml(o){
   const R = SMD().reglages || {}; const S = DATA.settings||{};
   const logo = S.logoUrl || DEFAULT_LOGO;
   const legal = [['NIF', S.nif], ['RC', S.rc], ['NIS', S.nis], ['AI', S.ai]].filter(x=>x[1]).map(x=>x[0]+' : '+esc(x[1])).join(' · ');
-  const head = '<div class="hd"><div class="co"><img src="'+logo+'" alt=""><div><b>'+esc(R.nom||companyName())+'</b>'+((R.adresse||S.adresse)?'<br>'+esc(R.adresse||S.adresse):'')+((R.tel||S.telEntreprise)?'<br>Tél : '+esc(R.tel||S.telEntreprise):'')+(legal?'<br><small>'+legal+'</small>':'')+'</div></div>'
+  const head = '<div class="hd"><div class="co"><img src="'+logo+'" alt=""><div><b>'+esc(R.nom||companyName())+'</b>'+(S.raisonSociale?'<br><b>'+esc(S.raisonSociale)+'</b>':'')+((S.adresse||R.adresse)?'<br>Siège social : '+esc(S.adresse||R.adresse):'')+((S.telEntreprise||R.tel)?'<br>Tél : '+esc(S.telEntreprise||R.tel):'')+(contactLine()?'<br>'+contactLine():'')+(legal?'<br><small>'+legal+'</small>':'')+'</div></div>'
     +'<div class="ti"><h1>BON DE LIVRAISON</h1><div>N° <b>'+esc(o.no)+'</b></div><div>Date : '+esc(fmtDate(String(o.date||'').slice(0,10)))+'</div>'+(o.refLabel?'<div>'+o.refLabel+'</div>':'')+'</div></div>';
   const c = o.client || {};
   const cl = '<div class="cl"><div class="lb">Client</div><b>'+esc(c.nom||'Client de passage')+'</b>'+(c.ref?' <small>('+esc(c.ref)+')</small>':'')+(c.tel?'<br>Tél : '+esc(c.tel):'')+((c.adresse||c.wilaya||c.commune)?'<br>'+esc([c.adresse, c.commune, c.wilaya].filter(Boolean).join(' · ')):'')+(o.tarif&&o.tarif!=='detail'?'<br>Tarif : <b>'+esc(smTarifLabel(o.tarif))+'</b>':'')+'</div>';
@@ -7052,7 +7054,7 @@ function smTicketHTML(v){
   const ln = (k, x)=>'<tr><td>'+esc(k)+'</td><td class="r">'+esc(x)+'</td></tr>';
   const rows = (v.lignes||[]).map(l=>'<tr><td colspan="2">'+esc(l.nom)+(l.label?' ('+esc(l.label)+')':'')+'</td></tr><tr><td>'+l.qte+' x '+esc(fmtDA(l.prix))+'</td><td class="r">'+esc(fmtDA(l.qte*l.prix))+'</td></tr>').join('');
   return '<!doctype html><html><head><meta charset="utf-8"><title>'+esc(v.ref)+'</title><style>@page{size:'+W+'mm auto;margin:3mm}body{font:12px/1.35 monospace;width:'+(W-6)+'mm;margin:0;color:#000}h1{font-size:16px;text-align:center;margin:0 0 2px}.c{text-align:center}table{width:100%;border-collapse:collapse}td{padding:1px 0;vertical-align:top}.r{text-align:right;white-space:nowrap}hr{border:0;border-top:1px dashed #000;margin:5px 0}.tot td{font-size:14px;font-weight:bold}</style></head><body>'
-    +'<h1>'+esc(R.nom)+'</h1>'+(R.adresse?'<div class="c">'+esc(R.adresse)+'</div>':'')+(R.tel?'<div class="c">'+esc(R.tel)+'</div>':'')
+    +'<h1>'+esc(R.nom)+'</h1>'+((DATA.settings||{}).raisonSociale?'<div class="c"><b>'+esc(DATA.settings.raisonSociale)+'</b></div>':'')+(((DATA.settings||{}).adresse||R.adresse)?'<div class="c">'+esc((DATA.settings||{}).adresse||R.adresse)+'</div>':'')+(((DATA.settings||{}).telEntreprise||R.tel)?'<div class="c">Tél : '+esc((DATA.settings||{}).telEntreprise||R.tel)+'</div>':'')+(contactLine()?'<div class="c" style="font-size:10px">'+contactLine()+'</div>':'')+(legalLines()?'<div class="c" style="font-size:9px">'+legalLines('<br>')+'</div>':'')
     +'<hr><div>'+esc(v.ref)+' · '+esc(fmtDT(v.date))+'</div>'+(v.clientNom?'<div>Client : '+esc(v.clientNom)+'</div>':'')+(v.tarif&&v.tarif!=='detail'?'<div>Tarif : '+esc(smTarifLabel(v.tarif))+'</div>':'')+(v.vendeurId?'<div>Vendeur : '+esc(crPersonName(v.vendeurId))+'</div>':'')
     +'<hr><table>'+rows+'</table><hr><table>'
     +ln('Sous-total', fmtDA(v.sousTotal))
@@ -9592,7 +9594,8 @@ function renderSettingsModal(){
     field('Nom de l\'entreprise', settings.companyName, v=>{settings.companyName=v; DATA.settings=settings;}, 'text')
   ]);
   m.appendChild(el('<div style="font-weight:800;margin:10px 0 4px;">Informations pour les factures et bons de livraison</div>'));
-  frow([ field('Adresse', settings.adresse, v=>{settings.adresse=v; DATA.settings=settings;}, 'text'), field('Téléphone', settings.telEntreprise, v=>{settings.telEntreprise=v; DATA.settings=settings;}, 'text') ]);
+  frow([ field('Raison sociale (ex : EURL DJEBS CONFECTION)', settings.raisonSociale, v=>{settings.raisonSociale=v; DATA.settings=settings;}, 'text'), field('Site web', settings.site, v=>{settings.site=v; DATA.settings=settings;}, 'text') ]);
+  frow([ field('Adresse (siège social)', settings.adresse, v=>{settings.adresse=v; DATA.settings=settings;}, 'text'), field('Téléphone (sur les bons et tickets)', settings.telEntreprise, v=>{settings.telEntreprise=v; DATA.settings=settings;}, 'text') ]);
   frow([ field('Email', settings.emailEntreprise, v=>{settings.emailEntreprise=v; DATA.settings=settings;}, 'text'), field('RIB (virement)', settings.rib, v=>{settings.rib=v; DATA.settings=settings;}, 'text') ]);
   frow([ field('NIF', settings.nif, v=>{settings.nif=v; DATA.settings=settings;}, 'text'), field('RC', settings.rc, v=>{settings.rc=v; DATA.settings=settings;}, 'text') ]);
   frow([ field('NIS', settings.nis, v=>{settings.nis=v; DATA.settings=settings;}, 'text'), field('Article d\'imposition (AI)', settings.ai, v=>{settings.ai=v; DATA.settings=settings;}, 'text') ]);
