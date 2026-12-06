@@ -743,6 +743,7 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .smk-series{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px;font-size:11px;font-weight:800}.smk-serie{background:#E3EBFF}.sm-bl-serie{margin:0 0 8px}.sm-bl-serie select{flex:1}.sm-bl-serie input{width:70px!important}
 .sm-serie-in{display:flex;gap:6px;align-items:center;margin:4px 0}.sm-serie-in span{min-width:120px;font-weight:800;font-size:12px}.sm-serie-in input{width:110px!important}
 .sm-serie-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 8px;font-size:13px}
+.sm-fourn-prods{display:flex;flex-wrap:wrap;gap:5px}.sm-fourn-prods span{border:1px solid #001D51;border-radius:99px;padding:1px 8px;font-size:12px;background:#fff}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -2059,8 +2060,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.9.5';
-const APP_BUILD = 137;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.9.6';
+const APP_BUILD = 138;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2239,6 +2240,8 @@ function render(){
   if(view.smModal && smCanAccess()) app.appendChild(renderSmModal());
   if(view.smBlNew && smCanAccess()) app.appendChild(renderSmBlNew());
   else if(view.smBlView && smCanAccess()) app.appendChild(renderSmBlView());
+  if(view.smAchatView && smCanAccess() && !view.smModal) app.appendChild(renderSmAchatView());
+  if(view.smFournView && smCanAccess() && !view.smModal) app.appendChild(renderSmFournView());
   if(view.savModal && savCanAccess()) app.appendChild(renderSavModal());
   if(view.cliModal && cliCanAccess()) app.appendChild(renderCliModal());
   if(view.cardModal && cliCanAccess()) app.appendChild(renderCardModal());
@@ -6402,6 +6405,61 @@ function smEntreeSeries(p, couleur, sortie){
   L.forEach(x=>s.mouvements.push({id:smId('mv'), date:psNow(), varId:x.v.id, prodId:p.id, delta:(sortie?-1:1)*x.q*n, motif:sortie?'perte':'serie', note:n+' série(s)', par:view.personId||''}));
   saveState(n+' série(s) '+p.nom+' '+(couleur||'')+(sortie?' retirée(s) du stock':' ajoutée(s) au stock'));
 }
+// ---- Achats fournisseurs & Fournisseurs : afficher / imprimer ----
+function renderSmAchatView(){
+  const s = SMD(); const a = s.achats.find(x=>x.id===view.smAchatView);
+  const overlay = el('<div class="modal-overlay"></div>'); const m = el('<div class="modal sm-bl-modal"></div>'); overlay.appendChild(m);
+  const close = ()=>{ view.smAchatView = null; render(); }; overlay.onclick = e=>{ if(e.target===overlay) close(); };
+  if(!a){ m.appendChild(el('<h2>Bon introuvable</h2>')); const c = el('<button class="btn">Fermer</button>'); c.onclick = close; m.appendChild(c); return overlay; }
+  const inf = smAchatInfo(a); const f = s.fournisseurs.find(x=>x.id===a.fournisseurId) || {};
+  m.appendChild(el('<h2>🧾 Bon de commande '+esc(a.ref)+' <span class="pill '+({'En attente':'attente','Partiel':'cours','Reçu':'prete','Annulé':'annulee'}[inf.statut])+'">'+inf.statut+'</span></h2>'));
+  m.appendChild(el('<div class="bl-head"><div><span>Fournisseur</span><b>'+esc(f.nom||'—')+'</b>'+(f.tel?'<small>'+esc(f.tel)+'</small>':'')+'</div><div><span>Date</span><b>'+fmtDate(a.date)+'</b></div><div><span>Commandé / reçu</span><b>'+inf.cmd+' / '+inf.rec+'</b></div><div><span>Montant</span><b>'+fmtDA(inf.mt)+'</b></div></div>'));
+  m.appendChild(trTable(['Article','SKU','Commandé','Reçu','Reste','Coût unitaire','Montant'], (a.lignes||[]).map((l,i)=>{ const r = smVar(l.varId); const rec = Math.min(Number(l.qte)||0, smAchatRecu(a, i)); const rest = Math.max(0,(Number(l.qte)||0)-rec);
+    return [esc(smLigneNom(l)), '<small>'+esc(r ? r.v.sku||'' : '')+'</small>', String(l.qte||0), '<b style="color:'+(rec>=(Number(l.qte)||0)?'#1E7A34':'inherit')+'">'+rec+'</b>', rest ? '<b style="color:#E0392D">'+rest+'</b>' : '—', fmtDA(l.cout), fmtDA((Number(l.qte)||0)*trNum(l.cout))]; })));
+  if(a.note) m.appendChild(el('<div class="bl-note" style="margin-top:8px"><b>Note :</b> '+esc(a.note)+'</div>'));
+  const recs = s.receptions.filter(r=>r.achatId===a.id);
+  m.appendChild(el('<div class="sm-mvh">Réceptions ('+recs.length+')</div>'));
+  if(!recs.length) m.appendChild(el('<div class="empty-msg">Rien de reçu pour le moment.</div>'));
+  else m.appendChild(trTable(['Réf','Date','Pièces','Par',''], recs.map(r=>[ '<b>'+esc(r.ref)+'</b>', esc(fmtDT(r.date)), String((r.lignes||[]).reduce((t,l)=>t+(Number(l.qte)||0),0)), esc(crPersonName(r.par)||'—'), trActions([trBtn('Imprimer', ()=>smPrintBR(r))]) ])));
+  const act = el('<div class="actions"></div>'); m.appendChild(act);
+  const cl = el('<button class="btn">Fermer</button>'); cl.onclick = close; act.appendChild(cl);
+  const pr = el('<button class="btn">🖨 Imprimer</button>'); pr.onclick = ()=>smPrintBC(a); act.appendChild(pr);
+  if(!a.annule && inf.rec<inf.cmd){ const rc = el('<button class="btn primary">Réceptionner</button>'); rc.onclick = ()=>{ view.smAchatView = null; view.smModal = {type:'recep', id:a.id, q:{}, majCout:true, note:''}; render(); }; act.appendChild(rc); }
+  if(!a.annule && inf.rec===0){ const md = el('<button class="btn">Modifier</button>'); md.onclick = ()=>{ view.smAchatView = null; view.smModal = {type:'achat', mode:'edit', data:JSON.parse(JSON.stringify(a))}; render(); }; act.appendChild(md); }
+  return overlay;
+}
+function smFournStats(f){
+  const s = SMD(); const bcs = s.achats.filter(a=>a.fournisseurId===f.id && !a.annule);
+  const prods = s.produits.filter(p=>p.fournisseurId===f.id);
+  const mt = bcs.reduce((t,a)=>t+smAchatInfo(a).mt,0), cmd = bcs.reduce((t,a)=>t+smAchatInfo(a).cmd,0), rec = bcs.reduce((t,a)=>t+smAchatInfo(a).rec,0);
+  return {bcs, prods, mt, cmd, rec};
+}
+function renderSmFournView(){
+  const s = SMD(); const f = s.fournisseurs.find(x=>x.id===view.smFournView);
+  const overlay = el('<div class="modal-overlay"></div>'); const m = el('<div class="modal sm-bl-modal"></div>'); overlay.appendChild(m);
+  const close = ()=>{ view.smFournView = null; render(); }; overlay.onclick = e=>{ if(e.target===overlay) close(); };
+  if(!f){ m.appendChild(el('<h2>Fournisseur introuvable</h2>')); const c = el('<button class="btn">Fermer</button>'); c.onclick = close; m.appendChild(c); return overlay; }
+  const S = smFournStats(f);
+  m.appendChild(el('<h2>🏭 '+esc(f.nom)+'</h2>'));
+  m.appendChild(el('<div class="bl-head"><div><span>Contact</span><b>'+esc(f.contact||'—')+'</b>'+(f.tel?'<small>'+esc(f.tel)+'</small>':'')+(f.email?'<small>'+esc(f.email)+'</small>':'')+'</div><div><span>Ville</span><b>'+esc(f.ville||'—')+'</b>'+(f.delai?'<small>délai '+esc(f.delai)+' j</small>':'')+'</div><div><span>Bons de commande</span><b>'+S.bcs.length+'</b><small>'+S.cmd+' pièce(s) commandée(s) · '+S.rec+' reçue(s)</small></div><div><span>Montant total</span><b>'+fmtDA(S.mt)+'</b></div></div>'));
+  if(f.note) m.appendChild(el('<div class="bl-note"><b>Note :</b> '+esc(f.note)+'</div>'));
+  m.appendChild(el('<div class="sm-mvh">Bons de commande</div>'));
+  if(!S.bcs.length) m.appendChild(el('<div class="empty-msg">Aucun bon de commande.</div>'));
+  else m.appendChild(trTable(['Réf','Date','Commandé','Reçu','Montant','État',''], S.bcs.slice().reverse().map(a=>{ const inf = smAchatInfo(a); return ['<b>'+esc(a.ref)+'</b>', esc(fmtDate(a.date)), inf.cmd, inf.rec, fmtDA(inf.mt), inf.statut, trActions([trBtn('Afficher', ()=>{ view.smFournView = null; view.smAchatView = a.id; render(); }, true)])]; })));
+  m.appendChild(el('<div class="sm-mvh">Produits de ce fournisseur ('+S.prods.length+')</div>'));
+  m.appendChild(S.prods.length ? el('<div class="sm-fourn-prods">'+S.prods.map(p=>'<span>'+esc(p.ref)+' · '+esc(p.nom)+'</span>').join('')+'</div>') : el('<div class="empty-msg">Aucun produit lié.</div>'));
+  const act = el('<div class="actions"></div>'); m.appendChild(act);
+  const cl = el('<button class="btn">Fermer</button>'); cl.onclick = close; act.appendChild(cl);
+  const pr = el('<button class="btn">🖨 Imprimer</button>'); pr.onclick = ()=>smPrintFourn(f); act.appendChild(pr);
+  const md = el('<button class="btn primary">Modifier</button>'); md.onclick = ()=>{ view.smFournView = null; view.smModal = {type:'fourn', mode:'edit', data:JSON.parse(JSON.stringify(f))}; render(); }; act.appendChild(md);
+  return overlay;
+}
+function smPrintFourn(f){
+  const S = smFournStats(f);
+  smPrintHTML(smA4('Fournisseur '+f.nom, '<p><b>Contact :</b> '+esc(f.contact||'—')+(f.tel?' · '+esc(f.tel):'')+(f.email?' · '+esc(f.email):'')+'<br><b>Ville :</b> '+esc(f.ville||'—')+(f.delai?' · <b>Délai :</b> '+esc(f.delai)+' jours':'')+'</p>'+(f.note?'<p class="muted">'+esc(f.note)+'</p>':'')
+    +'<h2>Bons de commande ('+S.bcs.length+')</h2><table><tr><th>Réf</th><th>Date</th><th class="r">Commandé</th><th class="r">Reçu</th><th class="r">Montant</th><th>État</th></tr>'+S.bcs.map(a=>{ const inf = smAchatInfo(a); return '<tr><td>'+esc(a.ref)+'</td><td>'+esc(fmtDate(a.date))+'</td><td class="r">'+inf.cmd+'</td><td class="r">'+inf.rec+'</td><td class="r">'+esc(fmtDA(inf.mt))+'</td><td>'+inf.statut+'</td></tr>'; }).join('')+'<tr><td colspan="4" class="r"><b>Total</b></td><td class="r"><b>'+esc(fmtDA(S.mt))+'</b></td><td></td></tr></table>'
+    +'<h2>Produits ('+S.prods.length+')</h2><p>'+(S.prods.map(p=>esc(p.ref+' · '+p.nom)).join('<br>')||'—')+'</p>'));
+}
 // ---- Accueil de chaque compte : ses départements, selon ses accès (comme l'accueil admin) ----
 let HUB_MAIN = false;
 function staffMainSpace(p){
@@ -6805,6 +6863,13 @@ function smReceptionGrid(c, totalInput){
 // ---- impressions : ticket, étiquettes code-barres, bons de commande / réception, inventaire ----
 // =====================================================================
 function smPrintHTML(html){
+  const mobile = /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints>1 && /Macintosh/.test(navigator.userAgent));
+  if(mobile){
+    const bar = '<div class="djp-bar" style="position:sticky;top:0;display:flex;gap:8px;justify-content:center;padding:10px;background:#001D51;z-index:9"><button onclick="window.print()" style="font:800 15px Arial;padding:10px 18px;border-radius:10px;border:0;background:#FFC933">🖨 Imprimer / PDF</button><button onclick="window.close()" style="font:800 15px Arial;padding:10px 18px;border-radius:10px;border:0;background:#fff">Fermer</button></div><style>@media print{.djp-bar{display:none!important}}</style>';
+    const doc = /<body[^>]*>/i.test(html) ? html.replace(/<body([^>]*)>/i, '<body$1>'+bar) : bar + html;
+    const w = window.open('', '_blank');
+    if(w){ w.document.open(); w.document.write(doc.replace(/<\/body>/i, '<script>window.onload=function(){setTimeout(function(){try{window.print()}catch(e){}},500)}<\/script></body>')); w.document.close(); return; }
+  }
   const fr = document.createElement('iframe');
   fr.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
   document.body.appendChild(fr);
@@ -7695,7 +7760,7 @@ function smPanelAchats(panel){
   if(!s.achats.length) trEmpty(body, 'Aucun bon de commande.');
   else body.appendChild(trTable(['Réf','Date','Fournisseur','Commandé','Reçu','Montant','État',''], s.achats.slice().reverse().map(a=>{
     const inf = smAchatInfo(a);
-    const acts = [trBtn('Imprimer', ()=>smPrintBC(a))];
+    const acts = [trBtn('Afficher', ()=>{ view.smAchatView = a.id; render(); }, true), trBtn('🖨 Imprimer', ()=>smPrintBC(a))];
     if(!a.annule && inf.rec<inf.cmd) acts.push(trBtn('Réceptionner', ()=>{ view.smModal = {type:'recep', id:a.id, q:{}, majCout:true, note:''}; render(); }, true));
     if(!a.annule && inf.rec===0) acts.push(trBtn('Modifier', ()=>{ view.smModal = {type:'achat', mode:'edit', data:JSON.parse(JSON.stringify(a))}; render(); }));
     if(!a.annule && inf.rec===0) acts.push(trBtn('Annuler', ()=>{ if(!confirm('Annuler le bon '+a.ref+' ?')) return; a.annule = psNow(); saveState('Bon de commande annulé : '+a.ref); }));
@@ -7704,7 +7769,7 @@ function smPanelAchats(panel){
   })));
   const rb = trSection(panel, 'Bons de réception');
   if(!s.receptions.length) trEmpty(rb, 'Aucune réception.');
-  else rb.appendChild(trTable(['Réf','Date','Bon de commande','Fournisseur','Pièces','Par',''], s.receptions.slice().reverse().map(r=>{ const a = s.achats.find(x=>x.id===r.achatId); return ['<b>'+esc(r.ref)+'</b>', esc(fmtDT(r.date)), esc(a ? a.ref : '—'), esc(a ? smFournNom(a.fournisseurId) : '—'), (r.lignes||[]).reduce((t,l)=>t+(Number(l.qte)||0),0), esc(crPersonName(r.par)||'—'), trActions([trBtn('Imprimer', ()=>smPrintBR(r))])]; })));
+  else rb.appendChild(trTable(['Réf','Date','Bon de commande','Fournisseur','Pièces','Par',''], s.receptions.slice().reverse().map(r=>{ const a = s.achats.find(x=>x.id===r.achatId); return ['<b>'+esc(r.ref)+'</b>', esc(fmtDT(r.date)), esc(a ? a.ref : '—'), esc(a ? smFournNom(a.fournisseurId) : '—'), (r.lignes||[]).reduce((t,l)=>t+(Number(l.qte)||0),0), esc(crPersonName(r.par)||'—'), trActions([trBtn('Afficher le bon', ()=>{ view.smAchatView = r.achatId; render(); }), trBtn('🖨 Imprimer', ()=>smPrintBR(r))])]; })));
 }
 function smLigneNom(l){ const r = smVar(l.varId); return r ? r.p.ref+' · '+r.p.nom+(smVarLabel(r.v)?' · '+smVarLabel(r.v):'') : '(article supprimé)'; }
 function smPrintBC(a){
@@ -7729,6 +7794,8 @@ function smPanelFournisseurs(panel){
   body.appendChild(trTable(['Nom','Contact','Téléphone','Ville','Délai','Bons de commande','Montant',''], s.fournisseurs.map(f=>{
     const bcs = s.achats.filter(a=>a.fournisseurId===f.id && !a.annule);
     return ['<b>'+esc(f.nom)+'</b>', esc(f.contact||'—'), esc(f.tel||'—'), esc(f.ville||'—'), f.delai ? esc(f.delai)+' j' : '—', bcs.length, fmtDA(bcs.reduce((t,a)=>t+smAchatInfo(a).mt,0)), trActions([
+      trBtn('Afficher', ()=>{ view.smFournView = f.id; render(); }, true),
+      trBtn('🖨 Imprimer', ()=>smPrintFourn(f)),
       trBtn('Modifier', ()=>{ view.smModal = {type:'fourn', mode:'edit', data:JSON.parse(JSON.stringify(f))}; render(); }),
       bcs.length || s.produits.some(p=>p.fournisseurId===f.id) ? null : trBtn('Supprimer', ()=>{ if(!confirm('Supprimer '+f.nom+' ?')) return; s.fournisseurs = s.fournisseurs.filter(x=>x.id!==f.id); saveState('Fournisseur supprimé'); })
     ])];
