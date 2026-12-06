@@ -2053,8 +2053,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.9.1';
-const APP_BUILD = 133;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.9.2';
+const APP_BUILD = 134;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -14609,12 +14609,15 @@ function imgCollect(v, set){
   if(v && typeof v==='object') for(const k in v) imgCollect(v[k], set);
 }
 async function imgFetch(ids){
-  for(let i=0;i<ids.length;i+=40){
-    const part = ids.slice(i, i+40);
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/app_files?select=id,data&id=in.(${part.join(',')})`, {headers:{'apikey':SUPABASE_KEY}});
-    if(!res.ok){ if(res.status===404) IMG_STORE_OK = false; continue; }
-    (await res.json()).forEach(r=>{ IMG_CACHE.set(r.id, r.data); IMG_REV.set(r.data, r.id); IMG_ON_SERVER.add(r.id); });
-  }
+  // plusieurs paquets en même temps (4 au maximum) pour charger les photos plus vite
+  const parts = []; for(let i=0;i<ids.length;i+=30) parts.push(ids.slice(i, i+30));
+  let k = 0;
+  const worker = async ()=>{ while(k < parts.length){ const part = parts[k++];
+    try{ const res = await fetch(`${SUPABASE_URL}/rest/v1/app_files?select=id,data&id=in.(${part.join(',')})`, {headers:{'apikey':SUPABASE_KEY}});
+      if(!res.ok){ if(res.status===404) IMG_STORE_OK = false; continue; }
+      (await res.json()).forEach(r=>{ IMG_CACHE.set(r.id, r.data); IMG_REV.set(r.data, r.id); IMG_ON_SERVER.add(r.id); });
+    }catch(e){ console.log('Photos non chargées', e && e.message); } } };
+  await Promise.all([worker(), worker(), worker(), worker()]);
 }
 function imgIn(v){
   if(typeof v==='string'){ if(v.length<90 && v.slice(0,6)==='dbimg:'){ const d = IMG_CACHE.get(v.slice(6)); return d || v; } return v; }
@@ -14622,13 +14625,30 @@ function imgIn(v){
   if(v && typeof v==='object'){ const o = {}; for(const k in v) o[k] = imgIn(v[k]); return o; }
   return v;
 }
+// ---- cache des photos dans le navigateur : chaque photo n'est téléchargée qu'une seule fois par appareil ----
+// (l'identifiant d'une photo = l'empreinte de son contenu, donc une photo en cache est toujours la bonne)
+let IMG_IDB = null;
+function imgIdb(){
+  if(IMG_IDB) return IMG_IDB;
+  IMG_IDB = new Promise(res=>{ try{ const r = indexedDB.open('djebs_photos', 1); r.onupgradeneeded = ()=>{ try{ r.result.createObjectStore('img'); }catch(e){} }; r.onsuccess = ()=>res(r.result); r.onerror = ()=>res(null); r.onblocked = ()=>res(null); setTimeout(()=>res(null), 3000); }catch(e){ res(null); } });
+  return IMG_IDB;
+}
+async function imgIdbGet(ids){
+  const db = await imgIdb(); if(!db || !ids.length) return;
+  await new Promise(res=>{ try{ const tx = db.transaction('img', 'readonly'); const st = tx.objectStore('img'); ids.forEach(id=>{ const q = st.get(id); q.onsuccess = ()=>{ const v = q.result; if(typeof v==='string' && v){ IMG_CACHE.set(id, v); IMG_REV.set(v, id); } }; }); tx.oncomplete = res; tx.onerror = res; tx.onabort = res; setTimeout(res, 4000); }catch(e){ res(); } });
+}
+async function imgIdbPut(ids){
+  const db = await imgIdb(); if(!db || !ids.length) return;
+  try{ const tx = db.transaction('img', 'readwrite'); const st = tx.objectStore('img'); ids.forEach(id=>{ const v = IMG_CACHE.get(id); if(v) st.put(v, id); }); }catch(e){}
+}
 async function imgResolve(doc){
   if(!doc || typeof doc!=='object') return doc;
   const s = new Set(); imgCollect(doc, s);
   if(!s.size) return doc;
   s.forEach(id=>IMG_ON_SERVER.add(id));
-  const miss = Array.from(s).filter(id=>!IMG_CACHE.has(id));
-  if(miss.length){ try{ await imgFetch(miss); }catch(e){ console.log('Photos non chargées', e && e.message); } }
+  let miss = Array.from(s).filter(id=>!IMG_CACHE.has(id));
+  if(miss.length){ try{ await imgIdbGet(miss); }catch(e){} miss = miss.filter(id=>!IMG_CACHE.has(id)); }
+  if(miss.length){ try{ await imgFetch(miss); imgIdbPut(miss.filter(id=>IMG_CACHE.has(id))); }catch(e){ console.log('Photos non chargées', e && e.message); } }
   return imgIn(doc);
 }
 // ---- état de l'enregistrement : on prévient si quelque chose n'est pas enregistré ----
