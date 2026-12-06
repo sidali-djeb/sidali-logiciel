@@ -738,6 +738,11 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .sm-colhead.on{background:#FFF1C2}.sm-colhead .c{font-weight:900;font-size:14px;min-width:160px}.sm-colhead .t{flex:1;display:flex;flex-wrap:wrap;gap:4px}.sm-colhead .t i{font-style:normal;font-size:11px;border:1px solid #001D51;border-radius:99px;padding:0 6px;background:#F3F6FF}
 .sm-colhead .t i.z{opacity:.45}.sm-colhead .s{font-weight:800;font-size:12px}.sm-colbody{border:2px solid #001D51;border-top:0;border-radius:0 0 12px 12px;margin:-8px 0 0;padding:6px 10px;background:#FFFBF2}.sm-mvh{font-weight:900;margin:8px 0 4px}
 .bl-rem{display:flex;gap:6px}.bl-rem select{width:auto!important;min-width:64px}.sm-bl-tot .rem{color:#1E7A34;font-weight:800}
+.sm-serie{border:2px solid #001D51;border-radius:12px;background:#F3F6FF;padding:8px 12px;margin:10px 0}.sm-serie-cb{display:flex!important;align-items:center;gap:6px;font-size:13px}.sm-serie-cb input{width:auto!important}
+.sm-serie-lab{font-weight:800;font-size:12px;margin:8px 0 4px}.sm-serie-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px}.sm-serie-grid label{font-size:11px;font-weight:800}.sm-serie-prix{margin-top:8px;max-width:280px}.sm-serie-info{font-size:13px;margin-top:6px}
+.smk-series{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px;font-size:11px;font-weight:800}.smk-serie{background:#E3EBFF}.sm-bl-serie{margin:0 0 8px}.sm-bl-serie select{flex:1}.sm-bl-serie input{width:70px!important}
+.sm-serie-in{display:flex;gap:6px;align-items:center;margin:4px 0}.sm-serie-in span{min-width:120px;font-weight:800;font-size:12px}.sm-serie-in input{width:110px!important}
+.sm-serie-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 8px;font-size:13px}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -2054,8 +2059,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.9.3';
-const APP_BUILD = 135;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.9.5';
+const APP_BUILD = 137;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -5928,6 +5933,17 @@ function renderSmBlNew(){
     i.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); addFrom(); } };
     i.onchange = ()=>{ if(i.value.indexOf(' — ')>0) addFrom(); };
     w.appendChild(i); w.appendChild(dl); m.appendChild(w);
+    const sp = s.produits.filter(p=>p.actif!==false && smSerieOf(p));
+    if(sp.length){ const sw = el('<div class="sm-bl-serie"><label>Ajouter des séries</label></div>'); const row = el('<div class="bl-rem"></div>');
+      const ss = document.createElement('select'); ss.className = 'bl-serie-sel'; ss.appendChild(new Option('— Produit · couleur —', ''));
+      sp.forEach(p=>smSerieCouleurs(p).forEach(co=>ss.appendChild(new Option(p.nom+' · '+(co||'—')+' ('+smSerieTxt(p)+') · '+smSerieDispo(p, co, map)+' série(s) en stock', p.id+'|'+co))));
+      const nb = document.createElement('input'); nb.type = 'number'; nb.min = '1'; nb.value = '1'; nb.className = 'bl-serie-nb'; nb.title = 'Nombre de séries';
+      const ab = el('<button type="button" class="btn small">+ Ajouter</button>');
+      ab.onclick = ()=>{ if(!ss.value) return; const [pid, co] = ss.value.split('|'); const p = smProd(pid); const L = p ? smSerieVars(p, co) : null; if(!L){ alert('Série incomplète : une taille manque pour cette couleur.'); return; }
+        const n = Math.max(1, Math.floor(trNum(nb.value))||1); const pp = smSeriePrixPiece(p);
+        L.forEach(x=>{ smBLAdd(d, x.v.id); const l = d.lignes.find(y=>y.varId===x.v.id); l.qte = trNum(l.qte) - 1 + x.q*n; if(pp!=null) l.prix = pp; });
+        render(); };
+      row.appendChild(ss); row.appendChild(nb); row.appendChild(ab); sw.appendChild(row); m.appendChild(sw); }
     if(view.smBlFocus){ view.smBlFocus = false; setTimeout(()=>{ try{ i.focus(); }catch(e){} }, 0); } }
   // lignes
   const lt = el('<div class="sm-bl-lines"></div>'); m.appendChild(lt);
@@ -6318,6 +6334,74 @@ function smPanelYal(panel){
       esc(it.client || it.clientNom || '—')+(it.tel?'<br><small>'+esc(it.tel)+'</small>':''), esc([it.commune, it.wilaya].filter(Boolean).join(', ')||'—'), it.ref ? '<b class="sm-bl-no">'+esc(it.ref)+'</b>' : '—', yalPill(it), esc(it.date || (it.checkedLe?fmtDT(it.checkedLe):'—')), trActions(acts)];
   })));
 }
+// ---- Stock Market : vente par série (ex : jean = un lot de tailles) ----
+function smSerieOf(p){ const s = p && p.serie; if(!s || !s.actif) return null; const k = Object.keys(s.compo||{}).filter(t=>trNum(s.compo[t])>0); return k.length ? s : null; }
+function smSerieN(p){ const s = smSerieOf(p); return s ? Object.keys(s.compo).reduce((a,t)=>a+Math.floor(trNum(s.compo[t])),0) : 0; }
+function smSerieTxt(p){ const s = smSerieOf(p); if(!s) return ''; return Object.keys(s.compo).filter(t=>trNum(s.compo[t])>0).sort((a,b)=>smSizeIdx(a)-smSizeIdx(b)).map(t=>(trNum(s.compo[t])>1?trNum(s.compo[t])+'×':'')+t).join(' · '); }
+function smSerieCouleurs(p){ return Array.from(new Set((p.variantes||[]).map(v=>smUp(v.couleur)))); }
+function smSerieVars(p, couleur){
+  const s = smSerieOf(p); if(!s) return null; const out = [];
+  for(const t of Object.keys(s.compo)){ const q = Math.floor(trNum(s.compo[t])); if(q<=0) continue; const v = (p.variantes||[]).find(x=>smUp(x.couleur)===smUp(couleur) && smUp(x.taille)===smUp(t)); if(!v) return null; out.push({v, q}); }
+  return out;
+}
+function smSerieDispo(p, couleur, map){ const L = smSerieVars(p, couleur); if(!L || !L.length) return 0; return Math.min(...L.map(x=>Math.floor((map[x.v.id]||0)/x.q))); }
+function smSeriePrixPiece(p){ const s = smSerieOf(p); const n = smSerieN(p); return (s && trNum(s.prix)>0 && n) ? Math.round(trNum(s.prix)/n*100)/100 : null; }
+function smCartAddSerie(p, couleur, nb){
+  nb = Math.max(1, Math.floor(nb||1)); const L = smSerieVars(p, couleur);
+  if(!L){ showToast('⚠ Série incomplète : il manque une taille pour '+p.nom+' '+couleur); return false; }
+  const pos = smPos(); const map = smStockMap();
+  const bad = L.find(x=>{ const c = pos.cart.find(y=>y.varId===x.v.id); return (c?c.qte:0) + x.q*nb > (map[x.v.id]||0); });
+  if(bad){ showToast('⚠ Stock insuffisant pour la série : '+p.nom+' '+smVarLabel(bad.v)+' ('+(map[bad.v.id]||0)+' en stock)'); return false; }
+  const pp = smSeriePrixPiece(p);
+  L.forEach(x=>{ let c = pos.cart.find(y=>y.varId===x.v.id); if(c) c.qte += x.q*nb; else { c = {varId:x.v.id, qte:x.q*nb}; pos.cart.push(c); } if(pp!=null) c.prix = pp; });
+  showToast('✓ '+nb+' série(s) '+p.nom+' '+couleur+' ajoutée(s)');
+  return true;
+}
+function smSerieEditor(m, d){
+  d.serie = d.serie || {actif:false, compo:{}, prix:''};
+  const S = d.serie; const box = el('<div class="sm-serie"></div>');
+  const cl = el('<label class="sm-serie-cb"><input type="checkbox"'+(S.actif?' checked':'')+'> <b>Vendu aussi par série</b> (ex : jean, lot de plusieurs tailles vendu ensemble)</label>');
+  cl.querySelector('input').onchange = e=>{ S.actif = e.target.checked; render(); };
+  box.appendChild(cl);
+  if(S.actif){
+    const tailles = Array.from(new Set(d.variantes.map(v=>smUp(v.taille)).filter(Boolean))).sort((a,b)=>smSizeIdx(a)-smSizeIdx(b));
+    if(!tailles.length) box.appendChild(el('<div class="sm-hint">Ajoute d’abord les tailles (variantes) du produit, puis indique combien de pièces de chaque taille il y a dans une série.</div>'));
+    else {
+      box.appendChild(el('<div class="sm-serie-lab">Composition d’une série (pour chaque couleur) :</div>'));
+      const g = el('<div class="sm-serie-grid"></div>');
+      const info = el('<div class="sm-serie-info"></div>');
+      const upd = ()=>{ const n = tailles.reduce((a,t)=>a+Math.floor(trNum(S.compo[t])),0); info.innerHTML = n ? '1 série = <b>'+n+' pièce(s)</b> par couleur'+(trNum(S.prix)>0?' · '+fmtDA(Math.round(trNum(S.prix)/n))+' / pièce':'') : 'Indique au moins une taille.'; };
+      tailles.forEach(t=>{ const w = el('<div><label>'+esc(t)+'</label></div>'); const i = document.createElement('input'); i.type = 'number'; i.min = '0'; i.step = '1'; i.setAttribute('data-serie', t); i.value = S.compo[t] || ''; i.oninput = ()=>{ S.compo[t] = i.value; upd(); }; w.appendChild(i); g.appendChild(w); });
+      box.appendChild(g);
+      const pw = el('<div class="sm-serie-prix"><label>Prix d’une série (DA) — facultatif</label></div>'); const pi = document.createElement('input'); pi.type = 'number'; pi.min = '0'; pi.setAttribute('data-k','seriePrix'); pi.placeholder = 'vide = prix normal des pièces'; pi.value = S.prix || ''; pi.oninput = ()=>{ S.prix = pi.value; upd(); }; pw.appendChild(pi); box.appendChild(pw);
+      box.appendChild(info); upd();
+      // entrée en stock par série : remplit le stock de chaque taille
+      const cols = Array.from(new Set(d.variantes.map(v=>smUp(v.couleur))));
+      if(cols.length){
+        box.appendChild(el('<div class="sm-serie-lab">Mettre en stock par série :</div>'));
+        cols.forEach(co=>{ const r = el('<div class="sm-serie-in"><span>'+esc(co||'Sans couleur')+'</span></div>'); const i = document.createElement('input'); i.type = 'number'; i.min = '1'; i.placeholder = 'nb de séries'; i.setAttribute('data-serie-in', co);
+          const b = el('<button type="button" class="btn small">+ Ajouter au stock</button>');
+          b.onclick = ()=>{ const n = Math.floor(trNum(i.value)); if(!(n>0)){ alert('Indique le nombre de séries.'); return; }
+            const miss = Object.keys(S.compo).filter(t=>trNum(S.compo[t])>0 && !d.variantes.some(v=>smUp(v.couleur)===co && smUp(v.taille)===smUp(t)));
+            if(miss.length){ alert('Il manque la taille '+miss.join(', ')+' pour la couleur '+(co||'—')+'.'); return; }
+            d.variantes.forEach(v=>{ if(smUp(v.couleur)!==co) return; const q = Math.floor(trNum(S.compo[smUp(v.taille)])); if(q>0){ const cur = String(v._stock==null?'':v._stock).trim()==='' ? (Number(v._orig)||0) : Math.floor(trNum(v._stock)); v._stock = String(cur + q*n); } });
+            showToast('✓ '+n+' série(s) '+(co||'')+' ajoutée(s) : enregistre le produit pour valider'); render(); };
+          r.appendChild(i); r.appendChild(b); box.appendChild(r); });
+      }
+    }
+  }
+  return box;
+}
+function smEntreeSeries(p, couleur, sortie){
+  const L = smSerieVars(p, couleur); if(!L){ alert('Série incomplète : une taille manque pour '+(couleur||'cette couleur')+'.'); return; }
+  const r = prompt((sortie?'Combien de séries sortent du stock (perte / casse) ?':'Combien de séries entrent en stock ?')+'\n'+p.nom+' · '+(couleur||'')+' ('+smSerieTxt(p)+')', ''); if(r===null) return;
+  const n = Math.floor(trNum(r)); if(!(n>0)) return;
+  const map = smStockMap();
+  if(sortie){ const bad = L.find(x=>(map[x.v.id]||0) < x.q*n); if(bad && !confirm('Stock insuffisant pour '+smVarLabel(bad.v)+' ('+(map[bad.v.id]||0)+'). Continuer quand même ?')) return; }
+  const s = SMD();
+  L.forEach(x=>s.mouvements.push({id:smId('mv'), date:psNow(), varId:x.v.id, prodId:p.id, delta:(sortie?-1:1)*x.q*n, motif:sortie?'perte':'serie', note:n+' série(s)', par:view.personId||''}));
+  saveState(n+' série(s) '+p.nom+' '+(couleur||'')+(sortie?' retirée(s) du stock':' ajoutée(s) au stock'));
+}
 // ---- Accueil de chaque compte : ses départements, selon ses accès (comme l'accueil admin) ----
 let HUB_MAIN = false;
 function staffMainSpace(p){
@@ -6487,7 +6571,7 @@ const SM_SIZE_GROUPS = [
   ['Unique', ['TU']]
 ];
 const SM_SIZE_ORDER = SM_SIZE_GROUPS.reduce((a,g)=>a.concat(g[1]), []);
-const SM_MOTIFS = {initial:'Stock initial', ajustement:'Ajustement', inventaire:'Inventaire', reception:'Réception fournisseur', plateforme:'Arrivage plateforme', perte:'Perte / casse', bl:'Bon de livraison'};
+const SM_MOTIFS = {initial:'Stock initial', ajustement:'Ajustement', inventaire:'Inventaire', reception:'Réception fournisseur', plateforme:'Arrivage plateforme', perte:'Perte / casse', bl:'Bon de livraison', serie:'Entrée en séries'};
 const SM_CATS = ['Hommes','Femmes','Enfants','Accessoires'];
 
 function SMD(){
@@ -7223,6 +7307,9 @@ function smPanelComptoir(panel){
         chips.appendChild(b);
       });
       card.appendChild(chips);
+      if(smSerieOf(p)){ const sr = el('<div class="smk-series"><span>📦 Par série ('+esc(smSerieTxt(p))+(smSeriePrixPiece(p)!=null?' · '+fmtDA(smSerieOf(p).prix)+' la série':'')+') :</span></div>');
+        smSerieCouleurs(p).forEach(co=>{ const dispo = smSerieDispo(p, co, map); const b = el('<button class="smk-chip smk-serie'+(dispo<=0?' off':'')+'">'+esc(co||'Série')+' <i>'+dispo+'</i></button>'); b.onclick = ()=>{ if(dispo<=0){ showToast('⚠ Pas assez de stock pour une série complète '+p.nom+' '+co); return; } if(smCartAddSerie(p, co, 1)){ view.smk.focusSearch = true; render(); } }; sr.appendChild(b); });
+        card.appendChild(sr); }
       res.appendChild(card);
     });
   };
@@ -7884,7 +7971,7 @@ function renderSmModal(){
     const box = el('<div class="sm-colgroups"></div>');
     groups.forEach(g=>{
       const tot = g.vars.reduce((a2,v)=>a2+(map[v.id]||0),0); const open = !!M.openCol[g.k];
-      const head = el('<button type="button" class="sm-colhead'+(open?' on':'')+'"><span class="c">'+(open?'▾':'▸')+' '+esc(g.nom)+'</span><span class="t">'+g.vars.map(v=>'<i class="'+((map[v.id]||0)<=0?'z':'')+'">'+esc(v.taille||'TU')+' <b>'+(map[v.id]||0)+'</b></i>').join('')+'</span><span class="s">'+tot+' pièce(s)</span></button>');
+      const head = el('<button type="button" class="sm-colhead'+(open?' on':'')+'"><span class="c">'+(open?'▾':'▸')+' '+esc(g.nom)+'</span><span class="t">'+g.vars.map(v=>'<i class="'+((map[v.id]||0)<=0?'z':'')+'">'+esc(v.taille||'TU')+' <b>'+(map[v.id]||0)+'</b></i>').join('')+'</span><span class="s">'+tot+' pièce(s)'+(smSerieOf(p)?' · '+smSerieDispo(p, g.k==='—'?'':g.k, map)+' série(s)':'')+'</span></button>');
       head.onclick = ()=>{ M.openCol[g.k] = !open; render(); };
       box.appendChild(head);
       if(open){
@@ -7892,7 +7979,12 @@ function renderSmModal(){
           if(adm){ acts.push(trBtn('Ajuster', ()=>smAjuster(p, v))); acts.push(trBtn('Perte', ()=>smAjuster(p, v, 'perte'))); }
           acts.push(trBtn(M.mvVar===v.id ? 'Fermer' : 'Mouvements', ()=>{ M.mvVar = M.mvVar===v.id ? '' : v.id; render(); }));
           return [esc(v.taille||'TU'), '<small>'+esc(v.sku||'')+'</small>', fmtDA(smPrix(p, v)), '<b style="color:'+(q<=0?'#E0392D':'inherit')+'">'+q+'</b>', trActions(acts)]; });
-        const inner = el('<div class="sm-colbody"></div>'); inner.appendChild(trTable(['Taille','SKU','Prix','Stock',''], rows));
+        const inner = el('<div class="sm-colbody"></div>');
+        if(adm && smSerieOf(p)){ const sb = el('<div class="sm-serie-act"><span>📦 Séries ('+esc(smSerieTxt(p))+') : <b>'+smSerieDispo(p, g.k==='—'?'':g.k, map)+'</b> en stock</span></div>');
+          const e1 = el('<button type="button" class="btn small primary">＋ Entrée de séries</button>'); e1.onclick = ()=>smEntreeSeries(p, g.k==='—'?'':g.k, false); sb.appendChild(e1);
+          const e2 = el('<button type="button" class="btn small">Perte en séries</button>'); e2.onclick = ()=>smEntreeSeries(p, g.k==='—'?'':g.k, true); sb.appendChild(e2);
+          inner.appendChild(sb); }
+        inner.appendChild(trTable(['Taille','SKU','Prix','Stock',''], rows));
         const mv = g.vars.find(v=>v.id===M.mvVar);
         if(mv){ const hv = hAll.filter(x=>x.varId===mv.id).slice(0, 60); inner.appendChild(el('<div class="sm-mvh">Mouvements de stock · '+esc(smVarLabel(mv))+'</div>')); inner.appendChild(hv.length ? mvTable(hv) : el('<div class="empty-msg">Aucun mouvement.</div>')); }
         box.appendChild(inner);
@@ -7958,6 +8050,7 @@ function renderSmModal(){
       m.appendChild(trTable(['Couleur','Taille','SKU (code-barres)','Prix spécifique','Stock',''], rows));
       m.appendChild(el('<div class="sm-hint">Le stock modifié ici est enregistré comme '+(M.mode==='create'?'« stock initial »':'« ajustement »')+' dans les mouvements.</div>'));
     } else m.appendChild(el('<div class="sm-hint">Ajoute les couleurs et les tailles puis clique sur « + Ajouter les combinaisons ». Sans variante, le produit aura une seule variante « TU ».</div>'));
+    m.appendChild(smSerieEditor(m, d));
     const a = actions();
     if(M.mode==='edit' && adm){ const ar = el('<button class="btn">'+(d.actif===false?'Réactiver':'Archiver')+'</button>'); ar.onclick = ()=>{ const p = smProd(d.id); if(!p) return; p.actif = p.actif===false; view.smModal = null; saveState(p.actif ? 'Produit réactivé' : 'Produit archivé (il ne s’affiche plus au comptoir)'); }; a.appendChild(ar); }
     a.appendChild(closeBtn('Annuler'));
@@ -7966,6 +8059,7 @@ function renderSmModal(){
       d.nom = smUp(d.nom); if(!d.nom){ alert('Indique le nom du produit.'); return; }
       if(!(trNum(d.prix)>0)){ alert('Indique le prix de vente.'); return; }
       if((trNum(d.prixGros) && trNum(d.prixGros)>trNum(d.prix)) || (trNum(d.prixSGros) && trNum(d.prixSGros)>(trNum(d.prixGros)||trNum(d.prix)))){ if(!confirm('Attention : le prix gros / super gros est plus cher que le prix détail. Enregistrer quand même ?')) return; }
+      if(d.serie && d.serie.actif){ const ts = new Set(d.variantes.map(v=>smUp(v.taille))); const c = {}; Object.keys(d.serie.compo||{}).forEach(t=>{ const q = Math.floor(trNum(d.serie.compo[t])); if(q>0 && ts.has(smUp(t))) c[smUp(t)] = q; }); if(!Object.keys(c).length){ alert('Vente par série : indique combien de pièces de chaque taille il y a dans une série.'); return; } d.serie = {actif:true, compo:c, prix:trNum(d.serie.prix)||''}; }
       if(!d.variantes.length) d.variantes.push({id:smId('smv'), couleur:'', taille:'TU', sku:'', prix:'', _stock:'0', _orig:0, _new:true});
       const seen = new Set(); for(const v of d.variantes){ v.couleur = smUp(v.couleur); v.taille = smUp(v.taille); const k = v.couleur+'|'+v.taille; if(seen.has(k)){ alert('Deux variantes ont la même couleur et la même taille : '+(v.couleur||'—')+' · '+(v.taille||'—')); return; } seen.add(k); }
       const taken = new Set(smAllVariants(d.id).map(x=>smUp(x.v.sku)));
@@ -7973,7 +8067,7 @@ function renderSmModal(){
       for(const v of d.variantes){ v.sku = smUp(v.sku).replace(/\s+/g,'-'); if(!v.sku) v.sku = smGenSku(Object.assign({}, d, {variantes:d.variantes.filter(x=>x.sku)}), v.couleur, v.taille, new Set([...taken, ...mine])); if(taken.has(v.sku) || mine.has(v.sku)){ alert('Le SKU '+v.sku+' est déjà utilisé. Change-le.'); return; } mine.add(v.sku); }
       const moves = [];
       d.variantes.forEach(v=>{ const n = Math.floor(trNum(v._stock)); const o = Number(v._orig)||0; if(n!==o && String(v._stock).trim()!=='') moves.push({varId:v.id, delta:n-o}); delete v._stock; delete v._orig; delete v._new; });
-      const prod = {id:d.id, ref:d.ref, nom:d.nom, categorie:String(d.categorie||'').trim(), prix:trNum(d.prix), prixGros:trNum(d.prixGros)||'', prixSGros:trNum(d.prixSGros)||'', cout:trNum(d.cout)||'', seuil:trNum(d.seuil)||'', fournisseurId:d.fournisseurId||'', photo:d.photo||'', catalogueId:d.catalogueId||'', actif:d.actif!==false, variantes:d.variantes.map(v=>({id:v.id, couleur:v.couleur, taille:v.taille, sku:v.sku, prix:trNum(v.prix)||'', cout:trNum(v.cout)||''})), creeLe:d.creeLe||psNow(), source:d.source||''};
+      const prod = {id:d.id, ref:d.ref, nom:d.nom, serie:(d.serie && d.serie.actif) ? d.serie : undefined, categorie:String(d.categorie||'').trim(), prix:trNum(d.prix), prixGros:trNum(d.prixGros)||'', prixSGros:trNum(d.prixSGros)||'', cout:trNum(d.cout)||'', seuil:trNum(d.seuil)||'', fournisseurId:d.fournisseurId||'', photo:d.photo||'', catalogueId:d.catalogueId||'', actif:d.actif!==false, variantes:d.variantes.map(v=>({id:v.id, couleur:v.couleur, taille:v.taille, sku:v.sku, prix:trNum(v.prix)||'', cout:trNum(v.cout)||''})), creeLe:d.creeLe||psNow(), source:d.source||''};
       const i = s.produits.findIndex(p=>p.id===d.id);
       if(i>=0) s.produits[i] = prod; else s.produits.push(prod);
       moves.forEach(x=>s.mouvements.push({id:smId('mv'), date:psNow(), varId:x.varId, prodId:prod.id, delta:x.delta, motif:M.mode==='create'?'initial':'ajustement', note:'fiche produit', par:view.personId||''}));
