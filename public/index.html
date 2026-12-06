@@ -737,6 +737,7 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .sm-colgroups{display:flex;flex-direction:column;gap:6px;margin:8px 0}.sm-colhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;text-align:left;border:2px solid #001D51;border-radius:12px;background:#fff;padding:8px 12px;cursor:pointer;color:#001D51;font:inherit}
 .sm-colhead.on{background:#FFF1C2}.sm-colhead .c{font-weight:900;font-size:14px;min-width:160px}.sm-colhead .t{flex:1;display:flex;flex-wrap:wrap;gap:4px}.sm-colhead .t i{font-style:normal;font-size:11px;border:1px solid #001D51;border-radius:99px;padding:0 6px;background:#F3F6FF}
 .sm-colhead .t i.z{opacity:.45}.sm-colhead .s{font-weight:800;font-size:12px}.sm-colbody{border:2px solid #001D51;border-top:0;border-radius:0 0 12px 12px;margin:-8px 0 0;padding:6px 10px;background:#FFFBF2}.sm-mvh{font-weight:900;margin:8px 0 4px}
+.bl-rem{display:flex;gap:6px}.bl-rem select{width:auto!important;min-width:64px}.sm-bl-tot .rem{color:#1E7A34;font-weight:800}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -2053,8 +2054,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.9.2';
-const APP_BUILD = 134;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.9.3';
+const APP_BUILD = 135;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -5870,7 +5871,7 @@ function smBLHtml(o){
   let pcs = 0;
   const rows = (o.lignes||[]).map(l=>{ pcs += trNum(l.qte); return '<tr><td><b>'+esc(l.nom||'')+'</b>'+(l.ret?'<br><small style="color:#E0392D">'+l.ret+' retourné(s)</small>':'')+'</td><td>'+esc(l.label||'—')+'</td><td><small>'+esc(l.sku||'')+'</small></td><td class="r"><b>'+trNum(l.qte)+'</b></td>'+(o.sansPrix?'':'<td class="r">'+fmtDA(l.prix)+'</td><td class="r">'+fmtDA(trNum(l.qte)*trNum(l.prix))+'</td>')+'</tr>'; }).join('');
   let tot = '<table class="tot"><tr><td>Total pièces</td><td class="r"><b>'+pcs+'</b></td></tr>';
-  if(!o.sansPrix){ if(o.remise) tot += '<tr><td>Sous-total</td><td class="r">'+fmtDA(o.sousTotal)+'</td></tr><tr><td>Remises</td><td class="r">-'+fmtDA(o.remise)+'</td></tr>';
+  if(!o.sansPrix){ if(o.remise) tot += '<tr><td>Sous-total</td><td class="r">'+fmtDA(o.sousTotal)+'</td></tr><tr><td>Remise'+(o.remisePct?' ('+o.remisePct+' %)':'')+'</td><td class="r">-'+fmtDA(o.remise)+'</td></tr>';
     tot += '<tr class="big"><td>Total</td><td class="r">'+fmtDA(o.total)+'</td></tr>';
     if(o.payeTxt) tot += o.payeTxt; }
   tot += '</table>';
@@ -5882,7 +5883,7 @@ function smBLClient(id, nom, tel){ const c = id ? (SMD().clients||[]).find(x=>x.
 function smBLFreePrint(b){
   const st = b.lignes.reduce((a,l)=>a+trNum(l.qte)*trNum(l.prix),0);
   const reste = Math.max(0, trNum(b.total) - trNum(b.paye));
-  docPrint(b.no, smBLHtml({no:b.no, date:b.date, refLabel:b.annule?'<b style="color:#E0392D">ANNULÉ</b>':'', client:smBLClient(b.clientId, b.clientNom, b.clientTel), tarif:b.tarif, lignes:b.lignes, sousTotal:st, remise:trNum(b.remise), total:b.total, sansPrix:b.sansPrix,
+  docPrint(b.no, smBLHtml({no:b.no, date:b.date, refLabel:b.annule?'<b style="color:#E0392D">ANNULÉ</b>':'', client:smBLClient(b.clientId, b.clientNom, b.clientTel), tarif:b.tarif, lignes:b.lignes, sousTotal:st, remise:trNum(b.remise), remisePct:b.remiseType==='pct'?trNum(b.remiseSaisie):0, total:b.total, sansPrix:b.sansPrix,
     payeTxt: (trNum(b.paye)? '<tr><td>Payé</td><td class="r">'+fmtDA(b.paye)+'</td></tr>' : '') + '<tr><td><b>Reste à payer</b></td><td class="r"><b>'+fmtDA(reste)+'</b></td></tr>', note:b.note, par:crPersonName(b.par)||''}));
 }
 function smBLNew(){
@@ -5935,27 +5936,33 @@ function renderSmBlNew(){
   d.lignes.forEach((l,idx)=>{
     const stk = (map[l.varId]||0) + (oldQv[l.varId]||0);
     const r = el('<div class="sm-bl-line"><div class="n"><b>'+esc(l.nom)+'</b><span>'+esc(l.label||'')+(l.sku?' · '+esc(l.sku):'')+'</span>'+(d.stock && trNum(l.qte)>stk?'<span class="smk-err">Stock : '+stk+'</span>':'<span class="ok">Stock : '+stk+'</span>')+'</div></div>');
-    const q = document.createElement('input'); q.type = 'number'; q.min = '1'; q.value = l.qte; q.title = 'Quantité'; q.className = 'q'; q.onchange = ()=>{ l.qte = Math.max(1, Math.floor(trNum(q.value))||1); render(); }; r.appendChild(q);
-    const p = document.createElement('input'); p.type = 'number'; p.min = '0'; p.value = l.prix; p.title = 'Prix unitaire'; p.className = 'p'; p.onchange = ()=>{ l.prix = trNum(p.value); render(); }; r.appendChild(p);
-    r.appendChild(el('<div class="t">'+fmtDA(trNum(l.qte)*trNum(l.prix))+'</div>'));
+    const q = document.createElement('input'); q.type = 'number'; q.min = '1'; q.value = l.qte; q.title = 'Quantité'; q.className = 'q'; q.oninput = ()=>{ l.qte = Math.max(1, Math.floor(trNum(q.value))||1); updTot(); }; r.appendChild(q);
+    const p = document.createElement('input'); p.type = 'number'; p.min = '0'; p.value = l.prix; p.title = 'Prix unitaire'; p.className = 'p'; p.oninput = ()=>{ l.prix = trNum(p.value); updTot(); }; r.appendChild(p);
+    r.appendChild(el('<div class="t" data-li="'+idx+'">'+fmtDA(trNum(l.qte)*trNum(l.prix))+'</div>'));
     const x = el('<button class="smk-x" title="Retirer">✕</button>'); x.onclick = ()=>{ d.lignes.splice(idx,1); render(); }; r.appendChild(x);
     lt.appendChild(r);
   });
-  const st = d.lignes.reduce((a,l)=>a+trNum(l.qte)*trNum(l.prix),0), pcs = d.lignes.reduce((a,l)=>a+trNum(l.qte),0);
-  const tot = Math.max(0, st - trNum(d.remise));
+  const blTot = ()=>{ const st = d.lignes.reduce((a,l)=>a+trNum(l.qte)*trNum(l.prix),0), pcs = d.lignes.reduce((a,l)=>a+trNum(l.qte),0);
+    const rem = d.remiseType==='pct' ? Math.round(st*Math.min(100, trNum(d.remise))/100) : Math.min(st, trNum(d.remise)); return {st, pcs, rem, tot:Math.max(0, st-rem)}; };
+  const totHtml = ()=>{ const T = blTot(); return '<span>'+T.pcs+' pièce(s)</span>'+(T.rem?'<span>Sous-total : '+fmtDA(T.st)+'</span><span class="rem">Remise : -'+fmtDA(T.rem)+'</span>':'')+'<b>Total : '+fmtDA(T.tot)+'</b>'+(trNum(d.paye)<T.tot?'<span class="r">Reste : '+fmtDA(T.tot-trNum(d.paye))+'</span>':''); };
+  function updTot(){ const tb = m.querySelector('.sm-bl-tot'); if(tb) tb.innerHTML = totHtml(); d.lignes.forEach((l,i)=>{ const c = m.querySelector('.sm-bl-line .t[data-li="'+i+'"]'); if(c) c.textContent = fmtDA(trNum(l.qte)*trNum(l.prix)); }); }
+  const T0 = blTot(); const pcs = T0.pcs; let tot = T0.tot;
   const g2 = el('<div class="sm-bl-grid"></div>'); m.appendChild(g2);
-  { const w = el('<div><label>Remise (DA)</label></div>'); const i = document.createElement('input'); i.type = 'number'; i.min = '0'; i.value = d.remise; i.onchange = ()=>{ d.remise = i.value; render(); }; w.appendChild(i); g2.appendChild(w); }
-  { const w = el('<div><label>Montant payé (DA)</label></div>'); const i = document.createElement('input'); i.type = 'number'; i.min = '0'; i.setAttribute('data-k','paye'); i.value = d.paye; i.onchange = ()=>{ d.paye = i.value; render(); }; w.appendChild(i); g2.appendChild(w); }
+  { const w = el('<div><label>Remise</label></div>'); const row = el('<div class="bl-rem"></div>'); const i = document.createElement('input'); i.type = 'number'; i.min = '0'; i.setAttribute('data-k','remise'); i.value = d.remise; i.oninput = ()=>{ d.remise = i.value; updTot(); };
+    const ty = document.createElement('select'); ty.setAttribute('data-k','remiseType'); [['da','DA'],['pct','%']].forEach(([k,l])=>{ const o = new Option(l, k); if((d.remiseType||'da')===k) o.selected = true; ty.appendChild(o); }); ty.onchange = ()=>{ d.remiseType = ty.value; updTot(); };
+    row.appendChild(i); row.appendChild(ty); w.appendChild(row); g2.appendChild(w); }
+  { const w = el('<div><label>Montant payé (DA)</label></div>'); const i = document.createElement('input'); i.type = 'number'; i.min = '0'; i.setAttribute('data-k','paye'); i.value = d.paye; i.oninput = ()=>{ d.paye = i.value; updTot(); }; w.appendChild(i); g2.appendChild(w); }
   { const w = el('<div class="ps-prob-note"><label>Note</label></div>'); const t = document.createElement('textarea'); t.rows = 2; t.value = d.note; t.oninput = ()=>{ d.note = t.value; }; w.appendChild(t); m.appendChild(w); }
   { const w = el('<div class="sm-bl-opts"></div>');
     const c1 = el('<label><input type="checkbox"'+(d.stock?' checked':'')+'> Retirer ces articles du stock</label>'); c1.querySelector('input').onchange = e=>{ d.stock = e.target.checked; render(); }; w.appendChild(c1);
     const c2 = el('<label><input type="checkbox"'+(d.sansPrix?' checked':'')+'> Imprimer sans les prix</label>'); c2.querySelector('input').onchange = e=>{ d.sansPrix = e.target.checked; }; w.appendChild(c2);
     m.appendChild(w); }
-  m.appendChild(el('<div class="sm-bl-tot"><span>'+pcs+' pièce(s)</span><b>Total : '+fmtDA(tot)+'</b>'+(trNum(d.paye)<tot?'<span class="r">Reste : '+fmtDA(tot-trNum(d.paye))+'</span>':'')+'</div>'));
+  m.appendChild(el('<div class="sm-bl-tot">'+totHtml()+'</div>'));
   const a = el('<div class="actions"></div>'); m.appendChild(a);
   const cb = el('<button class="btn">Annuler</button>'); cb.onclick = close; a.appendChild(cb);
   const ok = el('<button class="btn primary sm-bl-save">'+(editB ? 'Enregistrer les modifications' : 'Enregistrer et imprimer le BL')+'</button>'); a.appendChild(ok);
   ok.onclick = ()=>{
+    { const T = blTot(); tot = T.tot; d.remiseDA = T.rem; }
     if(!String(d.clientNom||'').trim()){ alert('Indique le client.'); return; }
     if(!d.lignes.length){ alert('Ajoute au moins un article.'); return; }
     if(view.role!=='admin'){ if(editB) d.date = editB.date; else d.date = todayISO(); }
@@ -5966,7 +5973,7 @@ function renderSmBlNew(){
     if(editB){ smBLApplyEdit(editB, d, tot); view.smBlNew = null; view.smBlView = editB.id; saveState('Bon de livraison '+editB.no+' modifié'); return; }
     const b = {id:d.id, date:d.date, clientId:d.clientId, clientNom:String(d.clientNom).trim(), clientTel:d.clientId ? '' : String(d.clientTel||'').trim(), tarif:d.tarif,
       lignes:d.lignes.map(l=>({prodId:l.prodId, varId:l.varId, nom:l.nom, label:l.label, sku:l.sku, qte:trNum(l.qte), prix:trNum(l.prix), cout:trNum(l.cout)})),
-      remise:trNum(d.remise)||0, total:tot, paye:trNum(d.paye)||0, note:String(d.note||'').trim(), sansPrix:!!d.sansPrix, stockSorti:!!d.stock, par:view.personId||'', creeLe:psNow()};
+      remise:d.remiseDA||0, remiseSaisie:trNum(d.remise)||0, remiseType:d.remiseType||'da', total:tot, paye:trNum(d.paye)||0, note:String(d.note||'').trim(), sansPrix:!!d.sansPrix, stockSorti:!!d.stock, par:view.personId||'', creeLe:psNow()};
     const n = docNumero(b, 'BL'); b.no = n.no;
     smBLs().push(b);
     if(b.stockSorti) b.lignes.forEach(l=>s.mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:-trNum(l.qte), motif:'bl', ref:b.no, note:b.clientNom, par:view.personId||''}));
@@ -6171,7 +6178,7 @@ function smBLEdit(b){
   if(!b || b.annule) return;
   view.smBlView = null;
   view.smBlNew = {id:b.id, editId:b.id, date:b.date, clientId:b.clientId||'', clientNom:b.clientNom||'', clientTel:b.clientTel||'', tarif:b.tarif||'detail',
-    lignes:JSON.parse(JSON.stringify(b.lignes||[])), note:b.note||'', paye:b.paye||'', remise:b.remise||'', sansPrix:!!b.sansPrix, stock:!!b.stockSorti, q:''};
+    lignes:JSON.parse(JSON.stringify(b.lignes||[])), note:b.note||'', paye:b.paye||'', remise:(b.remiseType==='pct' ? b.remiseSaisie : b.remise)||'', remiseType:b.remiseType||'da', sansPrix:!!b.sansPrix, stock:!!b.stockSorti, q:''};
   render();
 }
 function smBLOldQty(b){ const m = {}; if(b && b.stockSorti) (b.lignes||[]).forEach(l=>{ m[l.varId] = (m[l.varId]||0) + trNum(l.qte); }); return m; }
@@ -6182,7 +6189,7 @@ function smBLApplyEdit(b, d, tot){
   const ids = new Set(Object.keys(oldQ).concat(Object.keys(newQ)));
   ids.forEach(vid=>{ const delta = (oldQ[vid]||0) - (newQ[vid]||0); if(delta){ const r = smVar(vid); s.mouvements.push({id:smId('mv'), date:psNow(), varId:vid, prodId:r?r.p.id:'', delta, motif:'bl', ref:b.no, note:'modification du bon', par:view.personId||''}); } });
   Object.assign(b, {date:d.date, clientId:d.clientId, clientNom:String(d.clientNom).trim(), clientTel:d.clientId ? '' : String(d.clientTel||'').trim(), tarif:d.tarif, lignes:nl,
-    remise:trNum(d.remise)||0, total:tot, paye:trNum(d.paye)||0, note:String(d.note||'').trim(), sansPrix:!!d.sansPrix, stockSorti:!!d.stock});
+    remise:d.remiseDA||0, remiseSaisie:trNum(d.remise)||0, remiseType:d.remiseType||'da', total:tot, paye:trNum(d.paye)||0, note:String(d.note||'').trim(), sansPrix:!!d.sansPrix, stockSorti:!!d.stock});
   b.modifs = (b.modifs||[]).concat([{le:psNow(), par:view.personId||''}]);
 }
 function smBLAddSuivi(b, txt){
