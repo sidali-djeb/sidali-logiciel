@@ -2060,8 +2060,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.9.6';
-const APP_BUILD = 138;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 1.9.8';
+const APP_BUILD = 140;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -5731,10 +5731,38 @@ function docNumero(obj, type){
   if(obj.docs[type]) return {no:obj.docs[type], nouveau:false};
   const y = new Date().getFullYear();
   DATA.compteurs = DATA.compteurs || {}; DATA.compteurs[type] = DATA.compteurs[type] || {};
-  const n = (Number(DATA.compteurs[type][y])||0) + 1; DATA.compteurs[type][y] = n;
+  const n = Math.max(Number(DATA.compteurs[type][y])||0, docMaxSeq(type, y)) + 1; DATA.compteurs[type][y] = n;
   obj.docs[type] = type+'-'+y+'-'+String(n).padStart(4,'0'); obj.docs[type+'Le'] = psNow();
   return {no:obj.docs[type], nouveau:true};
 }
+// tous les documents numérotés (BL, FA) de la plateforme
+function docAll(type){
+  const out = [];
+  const add = (o, get, set, le)=>{ const no = get(o); if(no) out.push({o, no, set, le:le(o)}); };
+  (DATA.commandes||[]).forEach(c=>add(c, x=>(x.docs||{})[type], (x,v)=>{ x.docs[type] = v; }, x=>(x.docs||{})[type+'Le']||''));
+  try{ PS().jobs.forEach(j=>add(j, x=>(x.docs||{})[type], (x,v)=>{ x.docs[type] = v; }, x=>(x.docs||{})[type+'Le']||'')); }catch(e){}
+  try{ SMD().ventes.forEach(v=>add(v, x=>(x.docs||{})[type], (x,v2)=>{ x.docs[type] = v2; }, x=>(x.docs||{})[type+'Le']||'')); }catch(e){}
+  if(type==='BL'){ try{ (SMD().bls||[]).forEach(b=>add(b, x=>x.no, (x,v)=>{ x.no = v; if(x.docs) x.docs.BL = v; }, x=>x.creeLe||'')); }catch(e){} }
+  return out;
+}
+function docMaxSeq(type, y){ let m = 0; docAll(type).forEach(d=>{ const r = String(d.no).match(new RegExp('^'+type+'-'+y+'-(\\d+)$')); if(r) m = Math.max(m, Number(r[1])); }); return m; }
+// si deux appareils ont donné le même numéro, le plus récent reçoit un nouveau numéro (l'ancien est gardé en note)
+function docFixDoublons(){
+  let fixed = 0;
+  ['BL','FA'].forEach(type=>{
+    const all = docAll(type); const by = {};
+    all.forEach(d=>{ (by[d.no] = by[d.no] || []).push(d); });
+    Object.keys(by).forEach(no=>{ const L = by[no]; if(L.length<2) return;
+      L.sort((a,b)=>String(a.le).localeCompare(String(b.le)));
+      L.slice(1).forEach(d=>{ const y = (String(no).match(/-(\d{4})-/)||[])[1] || new Date().getFullYear(); DATA.compteurs = DATA.compteurs || {}; DATA.compteurs[type] = DATA.compteurs[type] || {};
+        const n = Math.max(Number(DATA.compteurs[type][y])||0, docMaxSeq(type, y)) + 1; DATA.compteurs[type][y] = n; const nv = type+'-'+y+'-'+String(n).padStart(4,'0');
+        d.o.noAncien = no; d.set(d.o, nv); if(Array.isArray(d.o.suivi) || type==='BL' && d.o.lignes) d.o.suivi = (d.o.suivi||[]).concat([{id:'sv_'+Date.now(), le:psNow(), txt:'Numéro corrigé : '+no+' → '+nv+' (doublon)', par:''}]); fixed++; });
+    });
+  });
+  return fixed;
+}
+// fiches clients des anciens bons de livraison
+function smBLBackfill(){ let n = 0; try{ (SMD().bls||[]).forEach(b=>{ if(!b.clientId && String(b.clientNom||'').trim()){ const c = smEnsureClient(b.clientNom, b.clientTel, 'bl'); if(c){ b.clientId = c.id; n++; } } }); }catch(e){} return n; }
 function docHeader(titre, no, date){
   const s = DATA.settings||{}; const logo = s.logoUrl || DEFAULT_LOGO;
   const legal = [['NIF', s.nif], ['RC', s.rc], ['NIS', s.nis], ['AI', s.ai]].filter(x=>x[1]).map(x=>x[0]+' : '+esc(x[1])).join(' · ');
@@ -5887,6 +5915,17 @@ function smBLHtml(o){
     + (o.note?'<div style="margin-top:10px"><b>Note :</b> '+esc(o.note)+'</div>':'')
     + '<div class="sig"><div>Livré par'+(o.par?'<br>'+esc(o.par):'')+'</div><div>Reçu par le client<br>(nom, date, signature)</div></div><div class="ft">'+esc(R.nom||companyName())+' · Djeb’s Pilot</div>';
 }
+// crée automatiquement la fiche client du magasin si le client n'existe pas encore
+function smEnsureClient(nom, tel, src){
+  nom = String(nom||'').trim(); if(!nom) return null;
+  const s = SMD(); const tk = cliTelKey(tel);
+  let c = s.clients.find(x=>normName(x.nom)===normName(nom)) || (tk ? s.clients.find(x=>cliTelKey(x.tel)===tk) : null);
+  if(!c){ c = {id:smId('smc'), ref:trNextRef('CL', s.clients, 4), nom:smUp(nom), tel:String(tel||'').trim(), email:'', adresse:'', ajustPts:0, creeLe:psNow(), source:src||'bl'};
+    try{ const g = cliAll().find(x=>normName(x.nom)===normName(nom)); if(g){ const i = cliGroupInfo(g); if(!c.tel && i.tel) c.tel = i.tel; if(i.email) c.email = i.email; if(i.wilaya) c.wilaya = i.wilaya; if(i.commune) c.commune = i.commune; if(i.cref) c.cref = i.cref; } }catch(e){}
+    s.clients.push(c); }
+  else if(tel && !c.tel) c.tel = String(tel).trim();
+  return c;
+}
 function smBLClient(id, nom, tel){ const c = id ? (SMD().clients||[]).find(x=>x.id===id) : null; return c ? c : {nom:nom||'', tel:tel||''}; }
 function smBLFreePrint(b){
   const st = b.lignes.reduce((a,l)=>a+trNum(l.qte)*trNum(l.prix),0);
@@ -5985,6 +6024,7 @@ function renderSmBlNew(){
     if(!String(d.clientNom||'').trim()){ alert('Indique le client.'); return; }
     if(!d.lignes.length){ alert('Ajoute au moins un article.'); return; }
     if(view.role!=='admin'){ if(editB) d.date = editB.date; else d.date = todayISO(); }
+    if(!d.clientId && String(d.clientNom||'').trim()){ const nc = smEnsureClient(d.clientNom, d.clientTel, 'bl'); if(nc){ d.clientId = nc.id; d.clientNom = nc.nom; } }
     { const diff = Math.abs(Date.parse(String(d.date||todayISO()).slice(0,10)) - Date.parse(todayISO()))/86400000;
       if(diff>20 && !confirm('Attention : la date du bon est le '+fmtDate(d.date)+' (aujourd’hui : '+fmtDate(todayISO())+'). C’est bien la bonne date ?\n\nOK = garder cette date · Annuler = corriger')) return; }
     const oldQ = editB ? smBLOldQty(editB) : {};
@@ -6033,7 +6073,7 @@ function smPanelBLLibres(panel){
     if(!b.annule && reste>0) acts.push(trBtn('Paiement', ()=>smBLPayer(b)));
     if(!b.annule && smIsAdmin()) acts.push(trBtn('Annuler', ()=>smBLAnnuler(b)));
     const ls = (b.suivi||[]).slice(-1)[0];
-    return ['<b class="sm-bl-no">'+esc(b.no)+'</b>'+(b.annule?'<br><small style="color:#E0392D;font-weight:800">ANNULÉ</small>':'')+(ls?'<br><small class="bl-last">📍 '+esc(ls.txt)+'</small>':''), fmtDate(b.date), esc(b.clientNom||'')+(b.tarif&&b.tarif!=='detail'?'<br><small>'+esc(smTarifLabel(b.tarif))+'</small>':''), String(pcs), '<b>'+fmtDA(b.total)+'</b>',
+    return ['<b class="sm-bl-no">'+esc(b.no)+'</b>'+(b.noAncien?'<br><small>ancien n° '+esc(b.noAncien)+'</small>':'')+(b.annule?'<br><small style="color:#E0392D;font-weight:800">ANNULÉ</small>':'')+(ls?'<br><small class="bl-last">📍 '+esc(ls.txt)+'</small>':''), fmtDate(b.date), esc(b.clientNom||'')+(b.tarif&&b.tarif!=='detail'?'<br><small>'+esc(smTarifLabel(b.tarif))+'</small>':''), String(pcs), '<b>'+fmtDA(b.total)+'</b>',
       reste>0 && !b.annule ? fmtDA(b.paye)+'<br><b style="color:#E0392D">reste '+fmtDA(reste)+'</b>' : '<span style="color:#1E7A34;font-weight:800">'+(b.annule?'—':'payé')+'</span>', trActions(acts)];
   })));
 }
@@ -6094,7 +6134,7 @@ function smFindPublic(ref){
   let s; try{ s = SMD(); }catch(e){ return null; }
   const latest = (arr, key)=>arr.filter(x=>docRefMatch(ref, key(x))).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];
   const v = latest(s.ventes||[], x=>x.ref); if(v) return {type:'vente', v};
-  const bl = latest(s.bls||[], x=>x.no); if(bl) return {type:'bl', b:bl};
+  const bl = latest(s.bls||[], x=>x.no) || latest(s.bls||[], x=>x.noAncien); if(bl) return {type:'bl', b:bl};
   const vb = latest(s.ventes||[], x=>x.docs && x.docs.BL); if(vb) return {type:'vente', v:vb, viaBL:true};
   const cb = (DATA.commandes||[]).filter(c=>c.docs && docRefMatch(ref, c.docs.BL)).pop(); if(cb) return {type:'cmd', c:cb};
   const pb = (((DATA.perso||{}).jobs)||[]).filter(j=>j.docs && docRefMatch(ref, j.docs.BL)).pop(); if(pb) return {type:'ps', j:pb};
@@ -7271,6 +7311,7 @@ function renderStockMarket(w, wrap, opts){
     bar.appendChild(el('<div class="dept-title">Département Stock Market · '+esc(s.reglages.nom)+'</div>'));
     wrap.appendChild(bar);
   }
+  if(!view.smFixDone){ view.smFixDone = true; let ch = 0; try{ ch += docFixDoublons(); ch += smBLBackfill(); }catch(e){} if(ch) setTimeout(()=>saveState('Fiches clients et numéros des bons mis à jour'), 0); }
   const map = smStockMap();
   const jour = smStats('jour', adm ? null : me), mois = smStats('mois', adm ? null : me);
   const pieces = s.produits.filter(p=>p.actif!==false).reduce((a,p)=>a+Math.max(0, smProdStock(p, map)), 0);
@@ -11415,7 +11456,7 @@ function renderModal(){
     if(mode==='create' && !data.commercialId){ alert('Choisis le commercial responsable de cette commande.'); return; }
     if(!String(data.client||'').trim() && !data.pourSM){ alert('Indique le client.'); return; }
     if(!data.pourSM && (mode==='create' || String(data.clientTel||'').trim() || String(data.clientEmail||'').trim())){ const er = cliCheck(data); if(er){ alert(er); return; } }
-    if(String(data.client||'').trim() && (data.clientTel || data.clientEmail)) cliStoreConf(data.client, cliTelOk(data.clientTel) ? data.clientTel : '', cliMailOk(data.clientEmail) ? data.clientEmail : '');
+    if(String(data.client||'').trim()) cliStoreConf(data.client, cliTelOk(data.clientTel) ? data.clientTel : '', cliMailOk(data.clientEmail) ? data.clientEmail : '');
     data.client = String(data.client||'').trim(); data.article = String(data.article||'').trim();
     data.tissusSup = (Array.isArray(data.tissusSup) ? data.tissusSup : []).filter(t=>t && t.tissu);
     data.lignes = data.lignes.filter((l,i)=>l.couleur || Object.keys(l.tailles||{}).length || data.lignes.length===1);
@@ -13801,6 +13842,7 @@ function renderEsModal(){
     const old = L.find(x=>x.id===data.id);
     if(old && old.statut!==data.statut){ data.etapesDates = data.etapesDates || {}; data.etapesDates[data.statut] = psNow(); }
     if(!data.ref) data.ref = trNextRef('ES', L, 4);
+    if(data.pour==='client' && String(data.client||'').trim()){ try{ cliStoreConf(String(data.client).trim(), '', ''); }catch(e){} }
     const i = L.findIndex(x=>x.id===data.id); if(i>=0) L[i] = data; else L.push(data);
     const pj = esSendPerso(data); if(pj){ data.persoEnvoyeLe = psNow(); data.persoPhotos = []; }
     view.esModal = null;
@@ -15001,6 +15043,7 @@ async function doSave(){
       BASE = cloneJSON(remote);
       REMOTE_REV = Number(remote._rev||0);
       merged = true;
+      try{ docFixDoublons(); }catch(e){}
     }
     return false;
   } catch(e){
