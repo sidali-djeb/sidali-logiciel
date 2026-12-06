@@ -2061,8 +2061,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 1.9.9';
-const APP_BUILD = 141;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.0.0';
+const APP_BUILD = 142;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -8452,7 +8452,13 @@ function renderAdminScreen(extra){
   if(isAdminHub && view.adminDept==='cli' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderClientsDept(w, wrap); }
   if(isAdminHub && view.adminDept==='glob' && view.role==='admin' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderGlobal(w, wrap); }
   if(isAdminHub && view.adminDept==='sauv' && view.role==='admin' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderSauvegardes(w, wrap); }
-  if(isAdminHub && view.adminDept && view.adminDept!=='confection' && view.adminDept!=='sm' && view.adminDept!=='sav' && view.adminDept!=='cli' && view.adminDept!=='glob' && view.adminDept!=='sauv' && !deptList().some(d=>d.id===view.adminDept)) view.adminDept = null;
+  if(isAdminHub && view.adminDept==='eval' && view.role==='admin' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false;
+    const bar0 = el('<div class="dept-bar"></div>'); const back = el('<button class="btn small">← Départements</button>'); back.onclick = ()=>{ view.adminDept = null; try{ localStorage.removeItem('dj_dept'); }catch(e){} render(); };
+    bar0.appendChild(back); bar0.appendChild(el('<div class="dept-title">Évaluation de l’équipe</div>')); wrap.appendChild(bar0);
+    const sec = el('<div class="section-body"></div>'); sec.appendChild(renderTeamPanel()); wrap.appendChild(sec);
+    wrap.appendChild(el('<div class="gl-note" style="margin-top:8px">Personnalisation et Tricotage ont aussi leur propre « Évaluation » dans leur département. Les vendeurs du magasin ont leurs points dans Stock Market → Tableau de bord.</div>'));
+    w.appendChild(wrap); return w; }
+  if(isAdminHub && view.adminDept && view.adminDept!=='confection' && view.adminDept!=='sm' && view.adminDept!=='sav' && view.adminDept!=='cli' && view.adminDept!=='glob' && view.adminDept!=='sauv' && view.adminDept!=='eval' && !deptList().some(d=>d.id===view.adminDept)) view.adminDept = null;
   if(isAdminHub && view.adminDept==='tricotage' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderTricotage(w, wrap); }
   if(isAdminHub && view.adminDept==='personnalisation' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderPerso(w, wrap); }
   if(isAdminHub && view.adminDept==='crea' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderCrea(w, wrap); }
@@ -8588,7 +8594,13 @@ function renderAdminScreen(extra){
         t13.appendChild(el('<div class="dept-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3Z"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></div>'));
         t13.appendChild(el('<div><div class="dept-name">Sauvegardes & journal</div><div class="dept-sub">Retrouver ce qui a été supprimé<br>Qui a modifié quoi, et quand</div></div>'));
         t13.onclick = ()=>{ view.adminDept = 'sauv'; view.adminOpen = {}; view.bk = null; try{ localStorage.setItem('dj_dept','sauv'); }catch(e){} render(); };
-        grid.appendChild(t13); }
+        grid.appendChild(t13);
+        { const rows = teamRows(); const rated = rows.filter(r=>r.e.stars!==null); const avg = avgOf(rated.map(r=>r.e.stars)); const com = rows.filter(r=>r.p.role==='commercial');
+          const t14 = el('<button class="dept-tile" style="background:#B8860B;color:#fff;"></button>');
+          t14.appendChild(el('<div class="dept-ic" style="color:#fff">★</div>'));
+          t14.appendChild(el('<div><div class="dept-name">Évaluation de l’équipe</div><div class="dept-sub" style="color:#fff;opacity:.9">Commerciaux, découpe, confection, emballage, stock<br>'+(avg!==null?'Moyenne <b>'+fmt1(avg)+' ★</b> · ':'')+com.length+' commercial(aux)</div></div>'));
+          t14.onclick = ()=>{ view.adminDept = 'eval'; view.adminOpen = {}; try{ localStorage.setItem('dj_dept','eval'); }catch(e){} render(); };
+          grid.appendChild(t14); } }
       t9.onclick = ()=>{ view.adminDept = 'sm'; view.adminOpen = {}; view.smk = {open:''}; try{ localStorage.setItem('dj_dept','sm'); }catch(e){} render(); };
       grid.appendChild(t9);
     }
