@@ -747,6 +747,8 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .ps-bl-tag{display:inline-block;margin-top:3px;background:#F7B2D3;border:1px solid #001D51;border-radius:99px;padding:0 7px;font-size:10px;font-weight:800}
 .team-info{font-size:12px;font-weight:800;margin-top:6px;background:#F3F6FF;border:1px dashed #001D51;border-radius:8px;padding:4px 8px}
 .com-pts{margin-top:10px;border:2px solid #001D51;border-radius:12px;background:#FFF1C2;padding:8px 12px;font-size:13px}.ov-histo{font-size:12.5px;line-height:1.7;border:2px solid #001D51;border-radius:10px;padding:6px 10px;background:#fff;max-height:220px;overflow:auto}
+.bl-etats{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:2px 0 10px}.bl-etats span{font-size:12px;font-weight:800;margin-right:2px}
+.bl-etat-b{border:2px solid #001D51;background:#fff;border-radius:99px;padding:3px 10px;font:800 12px Arial,sans-serif;cursor:pointer;color:#001D51}.bl-etat-b.on{background:#001D51;color:#FFC933}.bl-etat-b i{font-style:normal;opacity:.75;margin-left:2px}
 .smk-float{display:none}
 @media(max-width:860px){.smk-float{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;background:#FFC933;color:#001D51;border:3px solid #001D51;border-radius:14px;box-shadow:4px 4px 0 #001D51;padding:12px;font:800 14px Arial,sans-serif;cursor:pointer}}
 em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
@@ -2063,8 +2065,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.0.4';
-const APP_BUILD = 146;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.0.5';
+const APP_BUILD = 147;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -6101,6 +6103,15 @@ function smBLPayer(b){
   b.paye = trNum(b.paye) + v; b.paiements = (b.paiements||[]).concat([{date:psNow(), montant:v, par:view.personId||''}]);
   saveState(b.no+' : paiement de '+fmtDA(v));
 }
+// état de livraison d'un bon : dernière étape rapide du suivi (En préparation, Expédié…)
+function blEtat(b){
+  if(b.annule) return 'annule';
+  const L = (b.suivi||[]);
+  for(let i=L.length-1;i>=0;i--){ const t = String(L[i].txt||''); const k = BL_SUIVI_RAPIDE.find(x=>t===x || t.indexOf(x)===0); if(k) return k; if(/^Yalidine : .*livr[ée]/i.test(t) && !/tentative|sorti|échec|echec/i.test(t)) return 'Livré au client'; }
+  if(b.persoId){ const pj = psJob(b.persoId); if(pj && !pj.recuLe) return 'perso'; }
+  return 'aucun';
+}
+const BL_ETAT_LBL = {aucun:'Sans suivi', perso:'En personnalisation', annule:'Annulés'};
 function smPanelBLLibres(panel){
   const st = view.smk; st.bl = st.bl || {per:'mois', q:'', f:''};
   const body = trSection(panel, 'Bons de livraison (séparés du comptoir)');
@@ -6109,8 +6120,15 @@ function smPanelBLLibres(panel){
   row.appendChild(trBtn('+ Nouveau bon de livraison', smBLNew, true));
   body.appendChild(row);
   const t = normName(st.bl.q||'');
-  const list = smBLs().filter(b=>(smInPeriod(b.date+'T12:00:00', st.bl.per) || (b.creeLe && smInPeriod(b.creeLe, st.bl.per))) && (!t || normName([b.no, b.clientNom, b.note].join(' ')).indexOf(t)>=0)).slice().sort((a,b)=>String(b.creeLe||b.date).localeCompare(String(a.creeLe||a.date)));
-  if(!list.length){ trEmpty(body, smBLs().length ? 'Aucun bon de livraison sur cette période.' : 'Aucun bon de livraison. Clique sur « + Nouveau bon de livraison ».'); return; }
+  const base = smBLs().filter(b=>(smInPeriod(b.date+'T12:00:00', st.bl.per) || (b.creeLe && smInPeriod(b.creeLe, st.bl.per))) && (!t || normName([b.no, b.clientNom, b.note].join(' ')).indexOf(t)>=0));
+  { const fr = el('<div class="bl-etats"><span>Filtrer :</span></div>'); const cnt = {}; base.forEach(b=>{ const e = blEtat(b); cnt[e] = (cnt[e]||0)+1; });
+    const keys = [['','Tous']].concat(BL_SUIVI_RAPIDE.map(x=>[x,x])).concat([['aucun',BL_ETAT_LBL.aucun],['perso',BL_ETAT_LBL.perso],['nonpaye','Reste à payer'],['annule',BL_ETAT_LBL.annule]]);
+    const nonPaye = base.filter(b=>!b.annule && trNum(b.total)-trNum(b.paye)>0.5).length;
+    keys.forEach(([k,l])=>{ const n = k==='' ? base.length : (k==='nonpaye' ? nonPaye : (cnt[k]||0)); if(k && !n && st.bl.etat!==k && BL_SUIVI_RAPIDE.indexOf(k)<0) return; const b = el('<button type="button" class="bl-etat-b'+((st.bl.etat||'')===k?' on':'')+'" data-etat="'+esc(k)+'">'+esc(l)+' <i>'+n+'</i></button>'); b.onclick = ()=>{ st.bl.etat = k; render(); }; fr.appendChild(b); });
+    body.appendChild(fr); }
+  const ef = st.bl.etat || '';
+  const list = base.filter(b=>!ef || (ef==='nonpaye' ? (!b.annule && trNum(b.total)-trNum(b.paye)>0.5) : blEtat(b)===ef)).slice().sort((a,b)=>String(b.creeLe||b.date).localeCompare(String(a.creeLe||a.date)));
+  if(!list.length){ trEmpty(body, smBLs().length ? (ef ? 'Aucun bon de livraison dans ce filtre.' : 'Aucun bon de livraison sur cette période.') : 'Aucun bon de livraison. Clique sur « + Nouveau bon de livraison ».'); return; }
   body.appendChild(trTable(['N° BL','Date','Client','Pièces','Total','Payé / reste',''], list.map(b=>{
     const pcs = b.lignes.reduce((a,l)=>a+trNum(l.qte),0), reste = Math.max(0, trNum(b.total)-trNum(b.paye));
     const acts = [trBtn('Afficher', ()=>{ view.smBlView = b.id; render(); }, true), trBtn('🖨 Imprimer', ()=>smBLFreePrint(b))];
