@@ -747,6 +747,13 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .ps-bl-tag{display:inline-block;margin-top:3px;background:#F7B2D3;border:1px solid #001D51;border-radius:99px;padding:0 7px;font-size:10px;font-weight:800}
 .team-info{font-size:12px;font-weight:800;margin-top:6px;background:#F3F6FF;border:1px dashed #001D51;border-radius:8px;padding:4px 8px}
 .com-pts{margin-top:10px;border:2px solid #001D51;border-radius:12px;background:#FFF1C2;padding:8px 12px;font-size:13px}.ov-histo{font-size:12.5px;line-height:1.7;border:2px solid #001D51;border-radius:10px;padding:6px 10px;background:#fff;max-height:220px;overflow:auto}
+.tr-clos{display:inline-block;font-size:10px;font-weight:800;background:#001D51;color:#FFC933;border-radius:6px;padding:1px 6px;margin-top:2px}
+.tr-perte{font-size:11px;font-weight:800;color:#E0392D}
+.tr-perte-box{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin:0 0 12px}.tr-perte-box div{border:2px solid #001D51;border-radius:10px;padding:6px 8px;background:#F4F7FF}.tr-perte-box span{display:block;font-size:11px;opacity:.75}.tr-perte-box b{font-size:14px}
+.tr-perte-lots{display:flex;flex-direction:column;gap:4px;max-height:240px;overflow:auto;margin:4px 0 8px}
+.tr-perte-lot{display:flex;align-items:center;gap:6px;border:2px solid #CBD5E1;border-radius:9px;padding:5px 8px;font-size:13px;cursor:pointer}.tr-perte-lot.on{border-color:#001D51;background:#FFF8E1}.tr-perte-lot span{flex:1;font-size:12px;opacity:.8}.tr-perte-lot i{margin-left:auto;padding-left:8px;font-style:normal;font-weight:800;color:#E0392D}
+.tr-perte-res{background:#001D51;color:#fff;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:8px}.tr-perte-res b{color:#FFC933}
+.tr-clos-chk{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:700;margin:4px 0}
 .bl-etats{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:2px 0 10px}.bl-etats span{font-size:12px;font-weight:800;margin-right:2px}
 .bl-etat-b{border:2px solid #001D51;background:#fff;border-radius:99px;padding:3px 10px;font:800 12px Arial,sans-serif;cursor:pointer;color:#001D51}.bl-etat-b.on{background:#001D51;color:#FFC933}.bl-etat-b i{font-style:normal;opacity:.75;margin-left:2px}
 .smk-float{display:none}
@@ -2065,8 +2072,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.0.5';
-const APP_BUILD = 147;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.0.7';
+const APP_BUILD = 149;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -4676,7 +4683,7 @@ function genericClientImport(f, arr, refFn, idp, label){
 }
 
 // ---------------- TRICOTAGE ----------------
-function trExportFils(){ csvFile('tricotage_fils_'+todayISO()+'.csv', ['Réf','Fil','Couleur','Fournisseur','Seuil (kg)','Stock (kg)','Entrées (kg)','Consommé (kg)'], TR().fils.map(f=>{ const s = trFilStock(f.id); return [f.ref||'', f.nom, f.couleur||'', f.fournisseur||'', trNum(f.seuil)||'', Math.round(s.stock*100)/100, Math.round(s.entree*100)/100, Math.round(s.conso*100)/100]; })); }
+function trExportFils(){ csvFile('tricotage_fils_'+todayISO()+'.csv', ['Réf','Fil','Couleur','Fournisseur','Seuil (kg)','Stock (kg)','Entrées (kg)','Consommé (kg)','Perte du lot (kg)','Lot clôturé'], TR().fils.map(f=>{ const s = trFilStock(f.id); return [f.ref||'', f.nom, f.couleur||'', f.fournisseur||'', trNum(f.seuil)||'', Math.round(s.stock*100)/100, Math.round(s.entree*100)/100, Math.round(s.conso*100)/100, Math.round(s.perte*100)/100||'', f.clos?'oui':'']; })); }
 function trImportFils(f){
   readCSVFile(f).then(d=>{
     if(d.idx(['fil','nom'])<0) throw new Error('col');
@@ -4689,7 +4696,7 @@ function trImportFils(f){
     });
   }).catch(()=>importFail('Fichier non reconnu. Il faut au moins la colonne « Fil » (facultatif : Couleur, Fournisseur, Seuil, Stock, Prix kg).'));
 }
-function trExportProds(){ csvFile('tricotage_lots_'+todayISO()+'.csv', ['Réf','Date','Machine','Tissu','Couleur','Fils utilisés','Produit (kg)','Rouleaux','Statut','Étape','Note'], TR().prods.map(p=>[p.ref||'', p.date||'', p.machine||'', p.tissu||'', p.couleur||'', (p.fils||[]).map(u=>trFilLabel(trFil(u.filId))+' '+trNum(u.qte)+' kg').join(' + '), trNum(p.qteProduite)||'', trNum(p.rouleaux)||'', p.statut||'', trStage(p).label, p.note||''])); }
+function trExportProds(){ csvFile('tricotage_lots_'+todayISO()+'.csv', ['Réf','Date','Machine','Tissu','Couleur','Fils utilisés','Perte fil répartie (kg)','Produit (kg)','Rouleaux','Statut','Étape','Note'], TR().prods.map(p=>[p.ref||'', p.date||'', p.machine||'', p.tissu||'', p.couleur||'', (p.fils||[]).map(u=>trFilLabel(trFil(u.filId))+' '+trNum(u.qte)+' kg').join(' + '), Math.round(trPertePart(p).kg*100)/100||'', trNum(p.qteProduite)||'', trNum(p.rouleaux)||'', p.statut||'', trStage(p).label, p.note||''])); }
 function trExportVentes(){ csvFile('tricotage_ventes_'+todayISO()+'.csv', ['Réf','Date','Client','Tissu','Couleur','Quantité (kg)','Prix / kg (DA)','Total (DA)','Payé (DA)','Note'], TR().ventes.map(v=>[v.ref||'', v.date||'', v.client||'', v.tissu||'', v.couleur||'', trNum(v.qte)||'', trMoney()?trNum(v.prixKg)||'':'', trMoney()?trNum(v.qte)*trNum(v.prixKg):'', trMoney()?trNum(v.paye)||'':'', v.note||''])); }
 function trExportStock(){ csvFile('tricotage_stock_tissu_fini_'+todayISO()+'.csv', ['Tissu','Couleur','Stock (kg)'], trFiniStock().map(x=>[x.tissu||'', x.couleur||'', Math.round(trNum(x.stock)*100)/100])); }
 function trExportClients(){ csvFile('tricotage_clients_'+todayISO()+'.csv', ['Réf','Nom','Téléphone','Adresse','Wilaya','Commune','Note'], TR().clients.map(c=>[c.ref||'', c.nom, c.tel||'', c.adresse||'', c.wilaya||'', c.commune||'', c.note||''])); }
@@ -11682,12 +11689,34 @@ const TR_ICON_FIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const TR_STEPS = [['lavage','Lavage'],['repassage','Repassage'],['grattage','Grattage']];
 function trFil(id){ return TR().fils.find(f=>f.id===id); }
 function trFilLabel(f){ return f ? (f.nom + (f.couleur ? ' · '+f.couleur : '')) : '—'; }
-function trFilStock(id){
+function trFilStock(id, sansMvt){
   const t = TR();
-  let s = 0, entree = 0, conso = 0;
-  t.mvtFil.forEach(m=>{ if(m.filId!==id) return; if(m.type==='entree'){ s+=trNum(m.qte); entree+=trNum(m.qte); } else { s-=trNum(m.qte); conso+=trNum(m.qte); } });
-  t.prods.forEach(p=>(p.fils||[]).forEach(u=>{ if(u.filId===id){ s-=trNum(u.qte); conso+=trNum(u.qte); } }));
-  return {stock:s, entree:entree, conso:conso};
+  let s = 0, entree = 0, conso = 0, perte = 0, prod = 0, sortie = 0;
+  t.mvtFil.forEach(m=>{ if(m.filId!==id || (sansMvt && m.id===sansMvt)) return; if(m.type==='entree'){ s+=trNum(m.qte); entree+=trNum(m.qte); } else { s-=trNum(m.qte); conso+=trNum(m.qte); if(m.motif==='perteLot') perte+=trNum(m.qte); else sortie+=trNum(m.qte); } });
+  t.prods.forEach(p=>(p.fils||[]).forEach(u=>{ if(u.filId===id){ s-=trNum(u.qte); conso+=trNum(u.qte); prod+=trNum(u.qte); } }));
+  return {stock:s, entree:entree, conso:conso, perte:perte, prod:prod, sortie:sortie};
+}
+// Chaque réf. de fil = un lot. La perte du lot (fil manquant) est répartie à parts égales sur les lots de production qui l'ont utilisé.
+function trPerteMvt(filId){ return TR().mvtFil.find(m=>m.filId===filId && m.motif==='perteLot'); }
+function trPertePart(p){
+  let kg = 0; const det = [];
+  TR().mvtFil.forEach(m=>{ if(m.motif!=='perteLot') return; (m.repartition||[]).forEach(r=>{ if(r.prodId===p.id){ kg += trNum(r.qte); det.push({filId:m.filId, qte:trNum(r.qte)}); } }); });
+  return {kg:kg, det:det};
+}
+function trPerteCell(p){
+  const pp = trPertePart(p); if(!pp.kg) return '<span style="opacity:.5">—</span>';
+  const kg = Math.round(pp.kg*100)/100, n = trNum(p.rouleaux);
+  return '<b class="tr-perte" style="font-size:13px">'+trKg(kg)+'</b>'+(n>0 ? '<br><span style="font-size:11px;">÷ '+n+' rouleau'+(n>1?'x':'')+' = <b>'+trKg(Math.round(kg/n*100)/100)+'</b> / rouleau</span>' : '')+'<br><span style="font-size:10px;opacity:.7">'+pp.det.map(x=>esc((trFil(x.filId)||{}).ref||'')).join(', ')+'</span>';
+}
+function trLotsDuFil(filId){ return TR().prods.filter(p=>(p.fils||[]).some(u=>u.filId===filId && trNum(u.qte)>0)); }
+function trOpenPerte(f){
+  const ex = trPerteMvt(f.id);
+  const lots = trLotsDuFil(f.id);
+  const d = ex ? JSON.parse(JSON.stringify(ex)) : {id:'mv_'+Date.now(), filId:f.id, type:'sortie', motif:'perteLot', date:todayISO(), qte:'', note:'', repartition:[]};
+  const sel = ex ? (ex.repartition||[]).map(r=>r.prodId) : lots.map(p=>p.id);
+  d._sel = sel; d._clos = ex ? !!f.clos : true;
+  d.restant = ex ? Math.round((trFilStock(f.id, ex.id).stock - trNum(ex.qte))*100)/100 : '';
+  view.tricoModal = {type:'perte', mode: ex ? 'edit' : 'create', data:d}; render();
 }
 function trStage(p){
   if(p.dateStock) return {key:'stock', label:'En stock tissu fini', cls:'prete'};
@@ -11713,7 +11742,7 @@ function trFilPrixMoyen(id){
 }
 function trLotCout(p){
   const c = trCouts(); const qp = trNum(p.qteProduite);
-  const fil = (p.fils||[]).reduce((a,u)=>a+trNum(u.qte)*trFilPrixMoyen(u.filId),0);
+  const fil = (p.fils||[]).reduce((a,u)=>a+trNum(u.qte)*trFilPrixMoyen(u.filId),0) + trPertePart(p).det.reduce((a,x)=>a+x.qte*trFilPrixMoyen(x.filId),0);
   const f = p.finition || {};
   let fac = trNum(c.tricotageKg) + trNum(c.autresKg);
   TR_STEPS.forEach(([k])=>{ if(!(f[k] && f[k].statut==='Non requis')) fac += trNum(c[k+'Kg']); });
@@ -11795,7 +11824,7 @@ function trDelai(p){
   return {done:false, late:r<0, jours:r, txt: r<0 ? '⚠ '+(-r)+' j de retard' : (r===0 ? 'à finir aujourd\'hui' : 'reste '+r+' j')};
 }
 function trEvalCfg(){ const t = TR(); t.evalCfg = t.evalCfg || {}; return {dechet: t.evalCfg.dechet!=null && t.evalCfg.dechet!=='' ? trNum(t.evalCfg.dechet) : 5, perte: t.evalCfg.perte!=null && t.evalCfg.perte!=='' ? trNum(t.evalCfg.perte) : 10}; }
-function trDechet(p){ const fil = (p.fils||[]).reduce((a,u)=>a+trNum(u.qte),0); const q = trNum(p.qteProduite); return (fil && q) ? 100*(fil-q)/fil : null; }
+function trDechet(p){ const fil = (p.fils||[]).reduce((a,u)=>a+trNum(u.qte),0) + trPertePart(p).kg; const q = trNum(p.qteProduite); return (fil && q) ? 100*(fil-q)/fil : null; }
 function trPerte(p){ const q = trNum(p.qteProduite), f = trNum(p.qteFinie); return (p.dateStock && q && f) ? 100*(q-f)/q : null; }
 function trEvalStats(lots){
   const cfg = trEvalCfg();
@@ -11872,7 +11901,7 @@ function renderTricotage(w, wrap, opts){
   if(!opts.embedded) wrap.appendChild(bar);
 
   const filTotal = t.fils.reduce((a,f)=>a+trFilStock(f.id).stock,0);
-  const filAlert = t.fils.filter(f=>trNum(f.seuil)>0 && trFilStock(f.id).stock < trNum(f.seuil)).length;
+  const filAlert = t.fils.filter(f=>!f.clos && trNum(f.seuil)>0 && trFilStock(f.id).stock < trNum(f.seuil)).length;
   const enTricot = t.prods.filter(p=>trStage(p).key==='tricot').length;
   const enFini = t.prods.filter(p=>{ const k=trStage(p).key; return k==='finition'||k==='pret'; }).length;
   const finiTotal = trFiniStock().reduce((a,x)=>a+x.stock,0);
@@ -11952,18 +11981,20 @@ function trPanelFil(panel){
   }
   body.appendChild(row);
   if(!t.fils.length){ trEmpty(body, 'Aucun fil. Commence par « + Nouveau fil » (ex : Coton peigné 30/1, Polyester 150D…).'); return; }
-  body.appendChild(trTable(['Réf.','Fil','Fournisseur','Entrées','Consommé','Stock',''], t.fils.map(f=>{
-    const s = trFilStock(f.id); const low = trNum(f.seuil)>0 && s.stock < trNum(f.seuil);
-    return ['<b>'+esc(f.ref)+'</b>', esc(trFilLabel(f)), esc(f.fournisseur||'—'), trKg(s.entree), trKg(s.conso),
-      '<b style="color:'+(low||s.stock<0?'#E0392D':'#1E7A34')+'">'+trKg(s.stock)+'</b>'+(low?' <span class="pill" style="background:#FF5A4D;color:#fff;padding:1px 6px;border-radius:8px;font-size:11px;">sous le seuil</span>':''),
-      trActions([trBtn('Modifier', ()=>{ view.tricoModal = {type:'fil', mode:'edit', data:JSON.parse(JSON.stringify(f))}; render(); })])];
+  body.appendChild(el('<div style="font-size:12px;margin:0 0 8px;opacity:.85;">Chaque réf. de fil = un lot. Quand le lot est fini, clique « Perte du lot » : le fil manquant est réparti à parts égales sur les lots de production.</div>'));
+  body.appendChild(trTable(['Réf. (lot)','Fil','Fournisseur','Entrées','Production','Perte du lot','Stock',''], t.fils.map(f=>{
+    const s = trFilStock(f.id); const low = !f.clos && trNum(f.seuil)>0 && s.stock < trNum(f.seuil); const pm = trPerteMvt(f.id);
+    return ['<b>'+esc(f.ref)+'</b>'+(f.clos?'<br><span class="tr-clos">lot clôturé</span>':''), esc(trFilLabel(f)), esc(f.fournisseur||'—'), trKg(s.entree), trKg(s.prod)+(s.sortie?'<br><span style="font-size:11px;opacity:.75">+ sorties '+trKg(s.sortie)+'</span>':''),
+      pm ? '<b style="color:#E0392D">'+trKg(pm.qte)+'</b><br><span style="font-size:11px;">'+(s.entree?(Math.round(1000*trNum(pm.qte)/s.entree)/10).toLocaleString('fr-FR')+' % · ':'')+(pm.repartition||[]).length+' lot(s) × '+trKg((pm.repartition||[])[0] ? (pm.repartition[0].qte) : 0)+'</span>' : '—',
+      '<b style="color:'+(low||s.stock<-0.005?'#E0392D':'#1E7A34')+'">'+trKg(Math.round(s.stock*100)/100)+'</b>'+(low?' <span class="pill" style="background:#FF5A4D;color:#fff;padding:1px 6px;border-radius:8px;font-size:11px;">sous le seuil</span>':''),
+      trActions([trBtn(pm?'Perte du lot ✓':'Perte du lot', ()=>trOpenPerte(f), !pm && s.entree>0), trBtn('Modifier', ()=>{ view.tricoModal = {type:'fil', mode:'edit', data:JSON.parse(JSON.stringify(f))}; render(); })])];
   })));
   const mv = t.mvtFil.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,15);
   if(mv.length){
     body.appendChild(el('<div style="font-weight:700;margin:14px 0 6px;">Derniers mouvements</div>'));
     body.appendChild(trTable(['Date','Fil','Type','Quantité','Prix / kg','Note',''], mv.map(m=>[
-      fmtDate(m.date), esc(trFilLabel(trFil(m.filId))), m.type==='entree'?'Réception':'Sortie', trKg(m.qte), m.prixKg?fmtDA(m.prixKg):'—', esc(m.note||''),
-      trActions([trBtn('Modifier', ()=>{ view.tricoModal = {type:'mvt', mode:'edit', data:JSON.parse(JSON.stringify(m))}; render(); })])
+      fmtDate(m.date), esc(((trFil(m.filId)||{}).ref ? trFil(m.filId).ref+' · ' : '')+trFilLabel(trFil(m.filId))), m.motif==='perteLot' ? '<b style="color:#E0392D">Perte du lot</b> (÷ '+(m.repartition||[]).length+' lots)' : (m.type==='entree'?'Réception':'Sortie'), trKg(m.qte), m.prixKg?fmtDA(m.prixKg):'—', esc(m.note||''),
+      trActions([trBtn('Modifier', ()=>{ if(m.motif==='perteLot'){ const f = trFil(m.filId); if(f) trOpenPerte(f); return; } view.tricoModal = {type:'mvt', mode:'edit', data:JSON.parse(JSON.stringify(m))}; render(); })])
     ])));
   }
 }
@@ -11974,17 +12005,17 @@ function trPanelProd(panel){
   const row = el('<div class="add-row"></div>');
   row.appendChild(trBtn('+ Nouveau lot de tricotage', ()=>{
     if(!t.fils.length){ alert('Ajoute d\'abord un fil dans « Stock de fil ».'); return; }
-    view.tricoModal = {type:'prod', mode:'create', data:{id:'tr_'+Date.now(), ref:trNextRef('TR', t.prods, 4), date:todayISO(), machine:'', tissu:'', couleur:'ÉCRU', fils:[{filId:t.fils[0].id, qte:''}], qteProduite:'', rouleaux:'', statut:'En cours', note:'', finition:{}}};
+    view.tricoModal = {type:'prod', mode:'create', data:{id:'tr_'+Date.now(), ref:trNextRef('TR', t.prods, 4), date:todayISO(), machine:'', tissu:'', couleur:'ÉCRU', fils:[{filId:(t.fils.find(f=>!f.clos)||t.fils[0]).id, qte:''}], qteProduite:'', rouleaux:'', statut:'En cours', note:'', finition:{}}};
     render();
   }, true));
   body.appendChild(row);
   if(!t.prods.length){ trEmpty(body, 'Aucun lot. Crée un lot de tricotage : la consommation de fil est déduite du stock automatiquement.'); return; }
-  body.appendChild(trTable(['Réf.','Date','Machine','Tissu','Fils utilisés','Produit','Rouleaux','Fin prévue','État',''], t.prods.slice().reverse().map(p=>{
+  body.appendChild(trTable(['Réf.','Date','Machine','Tissu','Fils utilisés','Produit','Rouleaux','Perte (parts égales)','Fin prévue','État',''], t.prods.slice().reverse().map(p=>{
     const st = trStage(p);
     const dl = trDelai(p);
     return ['<b>'+esc(p.ref)+'</b>', fmtDate(p.date), esc(p.machine||'—'), esc(p.tissu||'—'),
-      (p.fils||[]).map(u=>esc(trFilLabel(trFil(u.filId)))+' : '+trKg(u.qte)).join('<br>') || '—',
-      p.qteProduite?trKg(p.qteProduite):'—', esc(p.rouleaux||'—'),
+      ((p.fils||[]).map(u=>esc(trFilLabel(trFil(u.filId)))+' : '+trKg(u.qte)).join('<br>') || '—'),
+      p.qteProduite?trKg(p.qteProduite):'—', esc(p.rouleaux||'—'), trPerteCell(p),
       dl ? fmtDate(p.finPrevue)+'<br><span style="font-size:11px;font-weight:700;color:'+(dl.late?'#E0392D':(dl.done?'#1E7A34':'#001D51'))+'">'+dl.txt+'</span>' : '—',
       '<span class="pill '+st.cls+'">'+st.label+'</span>',
       trActions([
@@ -12138,7 +12169,7 @@ function renderTricoModal(){
   const {type, mode, data} = view.tricoModal; const t = TR();
   const overlay = el('<div class="modal-overlay"></div>');
   const m = el('<div class="modal"></div>');
-  const titles = {evalcfg:'Seuils de l\'évaluation', client: mode==='create'?'Nouveau client':'Client '+(data.ref||''), couts:'Réglages des coûts de production', fil: mode==='create'?'Nouveau fil':'Modifier le fil '+data.ref, mvt: data.type==='entree'?'Réception de fil':'Sortie / ajustement de fil', prod: (mode==='create'?'Nouveau lot de tricotage ':'Lot ')+data.ref, stock:'Envoyer '+data.ref+' au stock tissu fini', ajust:'Stock initial / ajustement', vente:(mode==='create'?'Nouvelle vente ':'Vente ')+data.ref};
+  const titles = {perte:'Perte du lot de fil '+((trFil(data.filId)||{}).ref||''), evalcfg:'Seuils de l\'évaluation', client: mode==='create'?'Nouveau client':'Client '+(data.ref||''), couts:'Réglages des coûts de production', fil: mode==='create'?'Nouveau fil':'Modifier le fil '+data.ref, mvt: data.type==='entree'?'Réception de fil':'Sortie / ajustement de fil', prod: (mode==='create'?'Nouveau lot de tricotage ':'Lot ')+data.ref, stock:'Envoyer '+data.ref+' au stock tissu fini', ajust:'Stock initial / ajustement', vente:(mode==='create'?'Nouvelle vente ':'Vente ')+data.ref};
   m.appendChild(el('<h2>'+esc(titles[type])+'</h2>'));
   function frow(fields){ const r = el('<div class="frow"></div>'); fields.forEach(f=>r.appendChild(f)); m.appendChild(r); }
   function field(label, key, opt){
@@ -12193,6 +12224,34 @@ function renderTricoModal(){
     frow([field('Date','date',{type:'date'}), field('Quantité (kg) *','qte',{type:'number'})]);
     frow([field('Prix par kg (DA)','prixKg',{type:'number'}), field('Note','note',{ph:'ex : bon de livraison n°…'})]);
   }
+  if(type==='perte'){
+    const f = trFil(data.filId) || {}; const s = trFilStock(data.filId, data.id); const lots = trLotsDuFil(data.filId);
+    m.appendChild(el('<div class="tr-perte-box"><div><span>Lot de fil</span><b>'+esc(f.ref||'')+' · '+esc(trFilLabel(f))+'</b></div><div><span>Reçu</span><b>'+trKg(s.entree)+'</b></div><div><span>Utilisé en production</span><b>'+trKg(Math.round(s.prod*100)/100)+'</b></div>'+(s.sortie?'<div><span>Autres sorties</span><b>'+trKg(s.sortie)+'</b></div>':'')+'<div><span>Reste en théorie</span><b>'+trKg(Math.round(s.stock*100)/100)+'</b></div></div>'));
+    const res = el('<div class="tr-perte-res"></div>'); const tb = el('<div></div>');
+    const fRest = field('Fil qui reste vraiment (kg) *','restant',{type:'number', ph:'ex : 0 si le lot est fini', onchange:()=>{ data.qte = data.restant==='' ? '' : Math.max(0, Math.round((s.stock - trNum(data.restant))*100)/100); const q = m.querySelector('input[data-k=qte]'); if(q) q.value = data.qte; draw(); }});
+    const fPerte = field('Perte du lot (kg)','qte',{type:'number', onchange:()=>{ data.restant = data.qte==='' ? '' : Math.round((s.stock - trNum(data.qte))*100)/100; const r = m.querySelector('input[data-k=restant]'); if(r) r.value = data.restant; draw(); }});
+    frow([fRest, fPerte]);
+    frow([field('Date','date',{type:'date'}), field('Note','note',{ph:'ex : pesée fin de lot'})]);
+    m.appendChild(el('<label style="display:block;margin-top:4px;">Lots de production qui partagent la perte (à parts égales)</label>'));
+    m.appendChild(tb); m.appendChild(res);
+    const cl = el('<label class="tr-clos-chk"><input type="checkbox"> Clôturer ce lot de fil (il ne sera plus proposé dans les nouveaux lots)</label>'); const cb = cl.querySelector('input'); cb.checked = !!data._clos; cb.onchange = ()=>{ data._clos = cb.checked; }; m.appendChild(cl);
+    function parts(){ const ids = lots.filter(p=>data._sel.indexOf(p.id)>=0).map(p=>p.id); const tot = Math.round(trNum(data.qte)*100); const n = ids.length; if(!n) return []; const base = Math.floor(tot/n); let r = tot - base*n; return ids.map(id=>{ const c = base + (r>0?1:0); if(r>0) r--; return {prodId:id, ref:(lots.find(p=>p.id===id)||{}).ref||'', qte:c/100}; }); }
+    function draw(){
+      tb.innerHTML = '';
+      if(!lots.length){ tb.appendChild(el('<div style="font-size:13px;opacity:.75">Aucun lot de production n\'a utilisé ce fil.</div>')); }
+      const pr = parts(); const map = {}; pr.forEach(x=>map[x.prodId]=x.qte);
+      const box = el('<div class="tr-perte-lots"></div>');
+      lots.forEach(p=>{ const u = (p.fils||[]).filter(x=>x.filId===data.filId).reduce((a,x)=>a+trNum(x.qte),0); const on = data._sel.indexOf(p.id)>=0;
+        const r = el('<label class="tr-perte-lot'+(on?' on':'')+'"><input type="checkbox"'+(on?' checked':'')+'> <b>'+esc(p.ref)+'</b> <span>'+fmtDate(p.date)+' · '+esc(p.tissu||'')+' · fil '+trKg(u)+'</span><i>'+(on && map[p.id]!=null ? '+ '+trKg(map[p.id]) : '—')+'</i></label>');
+        r.querySelector('input').onchange = (e)=>{ if(e.target.checked){ if(data._sel.indexOf(p.id)<0) data._sel.push(p.id); } else data._sel = data._sel.filter(x=>x!==p.id); draw(); };
+        box.appendChild(r); });
+      tb.appendChild(box);
+      const n = pr.length; const q = trNum(data.qte);
+      res.innerHTML = q>0 ? 'Perte <b>'+trKg(q)+'</b>'+(s.entree?' ('+(Math.round(1000*q/s.entree)/10).toLocaleString('fr-FR')+' % du lot)':'')+(n ? ' ÷ '+n+' lot(s) = <b>'+trKg(pr[0].qte)+'</b> par lot' : ' · coche au moins un lot') : (data.restant!=='' && data.restant!=null && trNum(data.restant) >= s.stock ? 'Pas de perte : le fil restant est égal ou supérieur au stock théorique.' : 'Saisis le fil qui reste vraiment (ou la perte).');
+      data.repartition = pr;
+    }
+    draw();
+  }
   if(type==='prod'){
     frow([field('Date','date',{type:'date'}), field('Machine','machine',{ph:'ex : Machine 3'})]);
     frow([field('Tissu produit *','tissu',{list:'dl-tr-tissus', ph:'ex : MOLLETON, JERSEY…'}), field('Couleur','couleur',{ph:'ÉCRU'})]);
@@ -12204,14 +12263,15 @@ function renderTricoModal(){
       data.fils.forEach((u,i)=>{
         const r = el('<div style="display:flex;gap:6px;margin-bottom:6px;align-items:center;"></div>');
         const s = document.createElement('select'); s.style.flex='2';
-        filOpts.forEach(([v,l])=>{ const o=document.createElement('option'); o.value=v; o.textContent=l; if(v===u.filId) o.selected=true; s.appendChild(o); });
+        filOpts.filter(([v])=>v===u.filId || !(trFil(v)||{}).clos).forEach(([v,l])=>{ const o=document.createElement('option'); o.value=v; o.textContent=l; if(v===u.filId) o.selected=true; s.appendChild(o); });
         s.onchange = ()=>u.filId=s.value;
         const q = document.createElement('input'); q.type='number'; q.step='any'; q.min='0'; q.placeholder='kg'; q.value=u.qte||''; q.style.flex='1'; q.oninput=()=>u.qte=q.value;
         const x = el('<button class="btn small">✕</button>'); x.onclick = ()=>{ data.fils.splice(i,1); drawFils(); };
         r.appendChild(s); r.appendChild(q); r.appendChild(x); fbox.appendChild(r);
       });
-      const add = el('<button class="btn small">+ Ajouter un fil</button>'); add.onclick = ()=>{ data.fils.push({filId:(t.fils[0]||{}).id, qte:''}); drawFils(); };
+      const add = el('<button class="btn small">+ Ajouter un fil</button>'); add.onclick = ()=>{ data.fils.push({filId:(t.fils.find(f=>!f.clos)||t.fils[0]||{}).id, qte:''}); drawFils(); };
       fbox.appendChild(add);
+      const pp = trPertePart(data); if(pp.kg) fbox.appendChild(el('<div class="tr-perte" style="margin-top:4px">+ perte du lot de fil répartie sur ce lot : '+pp.det.map(x=>esc((trFil(x.filId)||{}).ref||'')+' '+trKg(x.qte)).join(', ')+'</div>'));
     }
     drawFils();
     frow([field('Quantité produite (kg)','qteProduite',{type:'number'}), field('Nombre de rouleaux','rouleaux',{type:'number'})]);
@@ -12249,7 +12309,7 @@ function renderTricoModal(){
 
   const actions = el('<div class="actions"></div>');
   const cancel = el('<button class="btn">Annuler</button>'); cancel.onclick = ()=>{ view.tricoModal=null; render(); };
-  const lists = {fil:'fils', mvt:'mvtFil', prod:'prods', ajust:'ajustFini', vente:'ventes', client:'clients'};
+  const lists = {perte:'mvtFil', fil:'fils', mvt:'mvtFil', prod:'prods', ajust:'ajustFini', vente:'ventes', client:'clients'};
   let del = null;
   if(mode==='edit' && type!=='stock' && type!=='couts' && type!=='evalcfg'){
     del = el('<button class="btn" style="color:#A42834;border-color:#A42834;">Supprimer</button>');
@@ -12258,6 +12318,7 @@ function renderTricoModal(){
       if(type==='prod' && data.dateStock){ alert('Impossible : ce lot est déjà dans le stock tissu fini.'); return; }
       if(type==='client' && trClientStats(Object.assign({}, data, {nom:view.tricoModal.oldName||data.nom})).n){ alert('Impossible : ce client a des ventes.'); return; }
       if(!confirm('Supprimer définitivement ?')) return;
+      if(type==='perte'){ const f = trFil(data.filId); if(f) f.clos = false; }
       t[lists[type]] = t[lists[type]].filter(x=>x.id!==data.id);
       view.tricoModal=null; saveState('Supprimé');
     };
@@ -12273,6 +12334,16 @@ function renderTricoModal(){
       data.nom = nom; data.tel = String(data.tel||'').trim();
       const oldName = view.tricoModal.oldName;
       if(mode==='edit' && oldName && normName(oldName)!==normName(nom)) t.ventes.forEach(v=>{ if(normName(v.client)===normName(oldName)) v.client = nom; });
+    }
+    if(type==='perte'){
+      if(data.restant==='' && data.qte===''){ alert('Indique le fil qui reste vraiment (ou la perte).'); return; }
+      if(!(trNum(data.qte)>0)){ alert('Pas de perte à enregistrer (0 kg).'); return; }
+      if(!(data.repartition||[]).length){ alert('Coche au moins un lot de production.'); return; }
+      const f = trFil(data.filId); if(f){ f.clos = !!data._clos; }
+      data.qte = Math.round(trNum(data.qte)*100)/100; data.par = data.par || view.personId; data.le = psNow();
+      delete data._sel; delete data._clos; delete data.restant;
+      const i = t.mvtFil.findIndex(x=>x.id===data.id); if(i>=0) t.mvtFil[i] = data; else t.mvtFil.push(data);
+      view.tricoModal = null; saveState('Perte du lot '+((f||{}).ref||'')+' : '+trKg(data.qte)+' répartie sur '+data.repartition.length+' lot(s)'); return;
     }
     if(type==='fil' && !String(data.nom||'').trim()){ alert('Le nom du fil est obligatoire.'); return; }
     if(type==='mvt' && !(trNum(data.qte)>0)){ alert('Indique une quantité.'); return; }
