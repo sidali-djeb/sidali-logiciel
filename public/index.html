@@ -754,6 +754,9 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .tr-perte-lot{display:flex;align-items:center;gap:6px;border:2px solid #CBD5E1;border-radius:9px;padding:5px 8px;font-size:13px;cursor:pointer}.tr-perte-lot.on{border-color:#001D51;background:#FFF8E1}.tr-perte-lot span{flex:1;font-size:12px;opacity:.8}.tr-perte-lot i{margin-left:auto;padding-left:8px;font-style:normal;font-weight:800;color:#E0392D}
 .tr-perte-res{background:#001D51;color:#fff;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:8px}.tr-perte-res b{color:#FFC933}
 .tr-clos-chk{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:700;margin:4px 0}
+.sm-bl-pick{position:relative;display:flex;flex-wrap:wrap;gap:5px;border:2px solid #001D51;border-radius:10px;background:#FFF8E1;padding:8px 30px 8px 8px;margin:-4px 0 10px}.sm-bl-pick-t{width:100%;font-size:12px;font-weight:800}
+.sm-bl-pick-b{border:2px solid #001D51;background:#fff;border-radius:8px;padding:4px 8px;font:12px Arial,sans-serif;cursor:pointer;color:#001D51;text-align:left}.sm-bl-pick-b i{font-style:normal;color:#1E7A34;font-weight:800;margin-left:4px}.sm-bl-pick-b.zero i{color:#E0392D}.sm-bl-pick-b:hover{background:#FFC933}
+.sm-bl-pick-x{position:absolute;top:4px;right:4px;border:0;background:none;font-size:15px;cursor:pointer;color:#001D51}
 .bl-etats{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:2px 0 10px}.bl-etats span{font-size:12px;font-weight:800;margin-right:2px}
 .bl-etat-b{border:2px solid #001D51;background:#fff;border-radius:99px;padding:3px 10px;font:800 12px Arial,sans-serif;cursor:pointer;color:#001D51}.bl-etat-b.on{background:#001D51;color:#FFC933}.bl-etat-b i{font-style:normal;opacity:.75;margin-left:2px}
 .smk-float{display:none}
@@ -2072,8 +2075,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.0.7';
-const APP_BUILD = 149;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.0.8';
+const APP_BUILD = 150;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -6022,11 +6025,17 @@ function renderSmBlNew(){
     const dl = document.createElement('datalist'); dl.id = 'sm-bl-dlv';
     smAllVariants().filter(x=>x.p.actif!==false).forEach(x=>dl.appendChild(new Option((x.v.sku||'')+' — '+x.p.nom+' '+smVarLabel(x.v)+' ('+(map[x.v.id]||0)+' en stock)')));
     const addFrom = ()=>{ const v = i.value.trim(); if(!v) return; let hit = smFindSku(v.split(' — ')[0]);
-      if(!hit){ const vars = []; s.produits.filter(p=>p.actif!==false && smMatch(p, v)).forEach(p=>(p.variantes||[]).forEach(x=>vars.push({p, v:x}))); if(vars.length===1) hit = vars[0]; else { showToast(vars.length ? 'Plusieurs articles : choisis dans la liste (couleur / taille)' : '⚠ Article introuvable : '+v); return; } }
-      smBLAdd(d, hit.v.id); d.q = ''; view.smBlFocus = true; render(); };
+      if(!hit){ const vars = []; s.produits.filter(p=>p.actif!==false).forEach(p=>(p.variantes||[]).forEach(x=>{ if(smVarMatch(p, x, v)) vars.push({p, v:x}); })); if(vars.length===1) hit = vars[0]; else { d.q = v; d.pick = vars.slice(0,40).map(x=>x.v.id); if(!vars.length) showToast('⚠ Article introuvable : '+v); render(); return; } }
+      smBLAdd(d, hit.v.id); d.q = ''; d.pick = null; view.smBlFocus = true; render(); };
     i.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); addFrom(); } };
     i.onchange = ()=>{ if(i.value.indexOf(' — ')>0) addFrom(); };
     w.appendChild(i); w.appendChild(dl); m.appendChild(w);
+    if(d.pick){ const pk = el('<div class="sm-bl-pick"></div>');
+      if(!d.pick.length) pk.appendChild(el('<div class="sm-bl-pick-t">Aucun article ne correspond à « '+esc(d.q||'')+' ». Essaie un autre mot (ex : le nom du produit ou la couleur).</div>'));
+      else { pk.appendChild(el('<div class="sm-bl-pick-t">'+d.pick.length+' article(s) trouvé(s) — clique pour ajouter :</div>'));
+        d.pick.forEach(id=>{ const x = smAllVariants().find(y=>y.v.id===id); if(!x) return; const st = map[id]||0; const b = el('<button type="button" class="sm-bl-pick-b'+(st>0?'':' zero')+'"><b>'+esc(x.p.nom)+'</b> '+esc(smVarLabel(x.v))+' <i>'+st+' en stock</i></button>'); b.onclick = ()=>{ smBLAdd(d, id); d.pick = null; d.q = ''; view.smBlFocus = true; render(); }; pk.appendChild(b); }); }
+      const xb = el('<button type="button" class="sm-bl-pick-x">✕</button>'); xb.onclick = ()=>{ d.pick = null; render(); }; pk.appendChild(xb);
+      m.appendChild(pk); }
     const sp = s.produits.filter(p=>p.actif!==false && smSerieOf(p));
     if(sp.length){ const sw = el('<div class="sm-bl-serie"><label>Ajouter des séries</label></div>'); const row = el('<div class="bl-rem"></div>');
       const ss = document.createElement('select'); ss.className = 'bl-serie-sel'; ss.appendChild(new Option('— Produit · couleur —', ''));
@@ -7521,10 +7530,19 @@ function smFindSku(code){
   code = smUp(code); if(!code) return null;
   return smAllVariants().find(x=>smUp(x.v.sku)===code && x.p.actif!==false) || null;
 }
+// recherche : sans accents, mots dans n'importe quel ordre, couleurs FR/EN (noir = black…)
+const SM_COUL_SYN = [['noir','black','nior','kahla'],['blanc','white','bayda'],['bleu','blue','zarga'],['gris','grey','gray'],['rouge','red','hamra'],['vert','green','khadra'],['marron','brown','chocolat'],['beige','sable','camel'],['rose','pink'],['jaune','yellow'],['violet','purple','mauve'],['orange'],['kaki','khaki','olive']];
+function smNorm(x){ return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+function smSynHay(txt){ const h = smNorm(txt); const ws = h.split(/[^a-z0-9]+/); const add = []; SM_COUL_SYN.forEach(g=>{ if(ws.some(w=>g.indexOf(w)>=0)) add.push(g.join(' ')); }); return h+' '+add.join(' '); }
+function smVarMatch(p, v, q){
+  const toks = smNorm(q).split(/\s+/).filter(Boolean); if(!toks.length) return true;
+  const hay = smSynHay([p.nom, p.ref, p.categorie, v.sku, v.couleur, v.taille].join(' '));
+  return toks.every(t=>hay.indexOf(t)>=0 || (t.length>3 && /s$/.test(t) && hay.indexOf(t.slice(0,-1))>=0));
+}
 function smMatch(p, q){
-  const toks = String(q||'').toLowerCase().split(/\s+/).filter(Boolean); if(!toks.length) return true;
-  const hay = [p.nom, p.ref, p.categorie].concat((p.variantes||[]).map(v=>[v.sku, v.couleur, v.taille].join(' '))).join(' ').toLowerCase();
-  return toks.every(t=>hay.indexOf(t)>=0);
+  const toks = smNorm(q).split(/\s+/).filter(Boolean); if(!toks.length) return true;
+  const hay = smSynHay([p.nom, p.ref, p.categorie].concat((p.variantes||[]).map(v=>[v.sku, v.couleur, v.taille].join(' '))).join(' '));
+  return toks.every(t=>hay.indexOf(t)>=0 || (t.length>3 && /s$/.test(t) && hay.indexOf(t.slice(0,-1))>=0)) || (p.variantes||[]).some(v=>smVarMatch(p, v, q));
 }
 function smPanelComptoir(panel){
   const s = SMD(), pos = smPos(), adm = smIsAdmin();
@@ -7571,7 +7589,7 @@ function smPanelComptoir(panel){
     const code = inp.value.trim(); if(!code) return;
     const hit = smFindSku(code);
     if(hit){ if(smCartAdd(hit.v.id, 1)){ pos.q = ''; view.smk.focusSearch = true; render(); } else { inp.select(); } return; }
-    const vars = []; s.produits.filter(p=>p.actif!==false && smMatch(p, code)).forEach(p=>(p.variantes||[]).forEach(v=>{ if((map[v.id]||0)>0) vars.push(v); }));
+    const vars = []; s.produits.filter(p=>p.actif!==false).forEach(p=>(p.variantes||[]).forEach(v=>{ if((map[v.id]||0)>0 && smVarMatch(p, v, code)) vars.push(v); }));
     if(vars.length===1){ if(smCartAdd(vars[0].id, 1)){ pos.q = ''; view.smk.focusSearch = true; render(); } return; }
     showToast(vars.length ? 'Plusieurs articles : choisis la couleur / taille' : '⚠ Code introuvable : '+code);
   };
