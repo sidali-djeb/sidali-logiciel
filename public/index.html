@@ -2104,8 +2104,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.1.4';
-const APP_BUILD = 156;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.1.5';
+const APP_BUILD = 157;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -7808,6 +7808,8 @@ function smCartAdd(varId, n){
   if(l) l.qte += (n||1); else pos.cart.push({varId, qte:n||1});
   return true;
 }
+// comptoir : on ajoute l'article sans remonter la page (on reste où on est)
+function smKeepScroll(){ const y = window.scrollY || document.documentElement.scrollTop || 0; view.smk.focusSearch = false; render(); const back = ()=>window.scrollTo(0, y); back(); requestAnimationFrame(back); setTimeout(back, 30); }
 function smFindSku(code){
   code = smUp(code); if(!code) return null;
   return smAllVariants().find(x=>smUp(x.v.sku)===code && x.p.actif!==false) || null;
@@ -7853,12 +7855,12 @@ function smPanelComptoir(panel){
       smSortVars(p.variantes||[]).forEach(v=>{
         const q = map[v.id]||0;
         const b = el('<button class="smk-chip'+(q<=0?' off':'')+'" title="'+esc(v.sku||'')+'">'+esc(smVarLabel(v)||'Unique')+' <i>'+q+'</i>'+((pos.tarif||'detail')==='detail'&&trNum(v.prix)&&trNum(v.prix)!==trNum(p.prix)?' <u>'+fmtDA(v.prix)+'</u>':'')+'</button>');
-        b.onclick = ()=>{ if(q<=0){ showToast('⚠ Plus de stock pour '+p.nom+' '+smVarLabel(v)); return; } if(smCartAdd(v.id, 1)){ view.smk.focusSearch = true; render(); } };
+        b.onclick = ()=>{ if(q<=0){ showToast('⚠ Plus de stock pour '+p.nom+' '+smVarLabel(v)); return; } if(smCartAdd(v.id, 1)){ smKeepScroll(); } };
         chips.appendChild(b);
       });
       card.appendChild(chips);
       if(smSerieOf(p)){ const sr = el('<div class="smk-series"><span>📦 Par série ('+esc(smSerieTxt(p))+(smSeriePrixPiece(p)!=null?' · '+fmtDA(smSerieOf(p).prix)+' la série':'')+') :</span></div>');
-        smSerieCouleurs(p).forEach(co=>{ const dispo = smSerieDispo(p, co, map); const b = el('<button class="smk-chip smk-serie'+(dispo<=0?' off':'')+'">'+esc(co||'Série')+' <i>'+dispo+'</i></button>'); b.onclick = ()=>{ if(dispo<=0){ showToast('⚠ Pas assez de stock pour une série complète '+p.nom+' '+co); return; } if(smCartAddSerie(p, co, 1)){ view.smk.focusSearch = true; render(); } }; sr.appendChild(b); });
+        smSerieCouleurs(p).forEach(co=>{ const dispo = smSerieDispo(p, co, map); const b = el('<button class="smk-chip smk-serie'+(dispo<=0?' off':'')+'">'+esc(co||'Série')+' <i>'+dispo+'</i></button>'); b.onclick = ()=>{ if(dispo<=0){ showToast('⚠ Pas assez de stock pour une série complète '+p.nom+' '+co); return; } if(smCartAddSerie(p, co, 1)){ smKeepScroll(); } }; sr.appendChild(b); });
         card.appendChild(sr); }
       res.appendChild(card);
     });
@@ -7889,13 +7891,13 @@ function smPanelComptoir(panel){
     const row = el('<div class="smk-line"></div>');
     row.appendChild(el('<div class="smk-line-n"><b>'+esc(l.nom)+'</b><span>'+esc(l.label||'')+(l.sku?' · '+esc(l.sku):'')+'</span>'+(l.qte>l.stock?'<span class="smk-err">Stock : '+l.stock+'</span>':'')+'</div>'));
     const qb = el('<div class="smk-qty"></div>');
-    const mn = el('<button>−</button>'); mn.onclick = ()=>{ const c = pos.cart.find(x=>x.varId===l.varId); if(c){ c.qte--; if(c.qte<=0) pos.cart.splice(pos.cart.indexOf(c),1); } render(); };
-    const pl = el('<button>+</button>'); pl.onclick = ()=>{ smCartAdd(l.varId, 1); render(); };
+    const mn = el('<button>−</button>'); mn.onclick = ()=>{ const c = pos.cart.find(x=>x.varId===l.varId); if(c){ c.qte--; if(c.qte<=0) pos.cart.splice(pos.cart.indexOf(c),1); } smKeepScroll(); };
+    const pl = el('<button>+</button>'); pl.onclick = ()=>{ smCartAdd(l.varId, 1); smKeepScroll(); };
     qb.appendChild(mn); qb.appendChild(el('<b>'+l.qte+'</b>')); qb.appendChild(pl);
     row.appendChild(qb);
     if(adm){ const pi = document.createElement('input'); pi.type = 'number'; pi.min = '0'; pi.className = 'smk-price'; pi.value = l.prix; pi.title = 'Prix unitaire'; pi.onchange = ()=>{ const c = pos.cart.find(x=>x.varId===l.varId); if(c){ c.prix = pi.value; } render(); }; row.appendChild(pi); }
     row.appendChild(el('<div class="smk-line-t">'+fmtDA(l.prix*l.qte)+'</div>'));
-    const rm = el('<button class="smk-x" title="Retirer">✕</button>'); rm.onclick = ()=>{ pos.cart = pos.cart.filter(x=>x.varId!==l.varId); render(); };
+    const rm = el('<button class="smk-x" title="Retirer">✕</button>'); rm.onclick = ()=>{ pos.cart = pos.cart.filter(x=>x.varId!==l.varId); smKeepScroll(); };
     row.appendChild(rm);
     right.appendChild(row);
   });
@@ -7953,7 +7955,7 @@ function smPanelComptoir(panel){
   lay.appendChild(right);
   panel.appendChild(lay);
   if(qt.lines.length){ const fl = el('<button class="smk-float">🛒 Panier · '+qt.lines.reduce((a,l)=>a+l.qte,0)+' article(s) · <b>'+fmtDA(qt.total)+'</b></button>'); fl.onclick = ()=>right.scrollIntoView({behavior:'smooth', block:'start'}); panel.appendChild(fl); }
-  if(view.smk.focusSearch !== false){ setTimeout(()=>{ const i = document.querySelector('.smk-search'); const fine = window.matchMedia && window.matchMedia('(pointer:fine)').matches; if(i && !view.smModal && (fine || view.smk.focusSearch) && (!document.activeElement || document.activeElement===document.body)) i.focus(); view.smk.focusSearch = false; }, 0); }
+  if(view.smk.focusSearch !== false){ setTimeout(()=>{ const i = document.querySelector('.smk-search'); const fine = window.matchMedia && window.matchMedia('(pointer:fine)').matches; if(i && !view.smModal && (fine || view.smk.focusSearch) && (!document.activeElement || document.activeElement===document.body)){ try{ i.focus({preventScroll:true}); }catch(e){ i.focus(); } } view.smk.focusSearch = false; }, 0); }
 }
 function smQuickClient(){
   const s = SMD();
