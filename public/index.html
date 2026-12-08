@@ -775,6 +775,13 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .cli-f-row{margin:0 0 10px}.cli-f-row label{display:block}.cli-f-search{width:100%;box-sizing:border-box;border:2px solid #001D51 !important;background:#EAF1FF !important}
 .cli-card{border:2px solid #001D51;border-radius:12px;background:#F4F7FF;padding:8px 10px;margin:0 0 10px;font-size:12.5px;color:#001D51}.cli-card-h{font-size:14px;margin-bottom:6px}.cli-card-h .cli-src{font-size:10px}
 .cli-card-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px}.cli-card-g span{display:block;font-size:10px;text-transform:uppercase;opacity:.65}.cli-card-g b{font-size:12.5px;word-break:break-word}.cli-card-f{margin-top:6px;font-size:12px;border-top:1px dashed #94A3B8;padding-top:5px}
+.apercu-bar{position:sticky;top:0;z-index:300;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#FFC933;color:#001D51;border-bottom:3px solid #001D51;padding:8px 14px;font-size:14px}.apercu-bar button{border:2px solid #001D51;background:#001D51;color:#FFC933;border-radius:99px;padding:5px 14px;font:800 13px Arial,sans-serif;cursor:pointer}
+.dv-h{font-weight:900;font-size:15px;color:#001D51;margin:14px 0 8px}.dv-h small{font-weight:600;opacity:.7;font-size:12px}
+.dv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.dv-card{border:2px solid #001D51;border-radius:12px;padding:10px;background:#fff;display:flex;flex-direction:column;gap:6px}.dv-n{font-weight:900;font-size:16px;color:#001D51}
+.dv-k{display:flex;gap:6px}.dv-k div{flex:1;background:#F4F7FF;border-radius:8px;padding:5px;text-align:center}.dv-k b{display:block;font-size:18px;color:#001D51}.dv-k span{font-size:10.5px;opacity:.75}
+.dv-last{font-size:11.5px;opacity:.8}.dv-cmds{display:flex;flex-wrap:wrap;gap:4px}.dv-cmds span{font-size:11px;background:#FFF1C9;border-radius:6px;padding:1px 6px}
+.dv-tab td,.dv-tab th{white-space:nowrap}.dv-tab input[type=checkbox]{width:20px;height:20px;cursor:pointer}.dv-all{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .bl-etats{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:2px 0 10px}.bl-etats span{font-size:12px;font-weight:800;margin-right:2px}
 .bl-etat-b{border:2px solid #001D51;background:#fff;border-radius:99px;padding:3px 10px;font:800 12px Arial,sans-serif;cursor:pointer;color:#001D51}.bl-etat-b.on{background:#001D51;color:#FFC933}.bl-etat-b i{font-style:normal;opacity:.75;margin-left:2px}
 .smk-float{display:none}
@@ -1988,6 +1995,7 @@ function probTexte(p){ if(!p) return ''; return (p.type && p.type!=='Autre' ? p.
 // the user shared) — hand-drawn here as inline SVG so the page stays fully
 // self-contained (no external icon font / CDN).
 const ICONS = {
+  decvue: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8l11.3 9M8.2 16L19.5 7"/></svg>',
   reclam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10v4a1 1 0 0 0 1 1H7l6 4V5L7 9H4.5a1 1 0 0 0-1 1Z"/><path d="M16.5 9a4 4 0 0 1 0 6"/><path d="M19 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
   delai: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="3"/><path d="M12 13.6V15l1 .8"/></svg>',
   clients: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c.4-3.6 3-5.6 6.5-5.6s6.1 2 6.5 5.6"/><circle cx="17" cy="9" r="2.6"/><path d="M17.5 14.2c2.4.2 3.8 1.9 4 4.3"/></svg>',
@@ -2093,8 +2101,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.1.1';
-const APP_BUILD = 153;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.1.2';
+const APP_BUILD = 154;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2246,6 +2254,7 @@ function render(){
   HUB_MAIN = false;
   if(view.screen!=='login' && view.personId){ const av = el('<div class="app-ver">'+esc(APP_VERSION)+' </div>'); const ub = el('<button class="upd-mini">↻ Mettre à jour</button>'); ub.onclick = appUpdate; av.appendChild(ub); app.appendChild(av); }
   if(NEW_VERSION) setTimeout(showUpdateBanner, 0);
+  if(view.apercu){ const ab = el('<div class="apercu-bar"><span>👁 Aperçu de l\'écran de <b>'+esc(view.apercu.nom)+'</b> — lecture seule, rien n\'est enregistré</span></div>'); const bb = el('<button>← Revenir à l\'admin</button>'); bb.onclick = apercuStop; ab.appendChild(bb); app.insertBefore(ab, app.firstChild); }
   if(view.modal) app.appendChild(renderModal());
   if(view.personModal) app.appendChild(renderPersonModal());
   if(view.catalogueModal) app.appendChild(renderCatalogueModal());
@@ -2801,7 +2810,7 @@ function topbar(title, badgeCount){
   upd.onclick = appUpdate;
   bar.appendChild(upd);
   const out = el('<button class="link">Se déconnecter</button>');
-  out.onclick = ()=>{ stopScanner(); view.scanModal=false; clearSession(); view.homeSpace=null; view.homeDept=undefined; view.sav=null; view.savModal=null; view.smk=null; view.smModal=null; smStopScan(); view.screen='login'; view.role=null; view.personId=null; view.discussionOpen=false; view.todoOpen=false; view.td=null; render(); };
+  out.onclick = ()=>{ if(view.apercu){ apercuStop(); return; } stopScanner(); view.scanModal=false; clearSession(); view.homeSpace=null; view.homeDept=undefined; view.sav=null; view.savModal=null; view.smk=null; view.smModal=null; smStopScan(); view.screen='login'; view.role=null; view.personId=null; view.discussionOpen=false; view.todoOpen=false; view.td=null; render(); };
   bar.appendChild(out);
   return bar;
 }
@@ -3053,7 +3062,7 @@ function renderDeptScreen(){
   const ecarts = dept==='emballage' ? ecartsAGerer() : [];
   w.appendChild(topbar('Espace '+DEPT_LABEL[view.role], newCount+ecarts.length));
   const wrap = el('<div class="wrap"></div>');
-  myEvalSection(wrap);
+  if(!DEPT_VUE[dept] || vueOn(dept,'eval')) myEvalSection(wrap);
   if(!HUB_MAIN && allowedTiles(currentPerson()).length) wrap.appendChild(renderAdminScreen(true));
   if(dept==='emballage') psReceptionBlock(wrap, 'emballage');
   appendDeptExtras(wrap);
@@ -3099,10 +3108,11 @@ function renderDeptScreen(){
     if(dept==='stock') return c.emballage.statut==='Prête' && c.stock.quantiteRecue!=='' && c.stock.quantiteRecue!=null;
     return c[dept].statut==='Prête' || c[dept].statut==='Annulée';
   });
+  const showT = !DEPT_VUE[dept] || vueOn(dept,'terminees');
   const toggle = el('<button class="collapse-toggle">'+(view.showDone[dept]?'Masquer':'Voir')+' les commandes terminées ('+doneList.length+')</button>');
   toggle.onclick = ()=>{ view.showDone[dept]=!view.showDone[dept]; render(); };
-  wrap.appendChild(toggle);
-  if(view.showDone[dept]){
+  if(showT) wrap.appendChild(toggle);
+  if(showT && view.showDone[dept]){
     const dl = el('<div class="done-list"></div>');
     doneList.forEach(c=>{
       const st = dept==='stock' ? statutReception(c) : c[dept].statut;
@@ -3494,19 +3504,20 @@ function renderDeptDetails(c, dept){
   }
   const prod = c.catalogueId ? catalogueById(c.catalogueId) : null;
   if(dept==='decoupe'){
-    item('Référence produit', prod && prod.refPatron);
-    item('Tissu', c.tissu);
-    if((c.tissusSup||[]).some(t=>t.tissu)) item('Autres tissus', (c.tissusSup||[]).filter(t=>t.tissu).map(t=>t.tissu+' '+(t.couleur||'(même couleur)')).join(' · '), true);
-    item('Couleur', c.couleur);
-    item('Quantité à couper', has(c.quantite)?c.quantite+' pièces':'');
-    { const rows = consoPrevueCmd(c); if(rows.length){ const by = {}; rows.forEach(r=>{ (by[r.couleur] = by[r.couleur]||[]).push(esc(r.tissu)+' '+fmtKg(r.total)+' '+esc(r.unite)); }); const d = el('<div class="full"><div class="k">Tissu à couper par couleur</div></div>'); const v = document.createElement('div'); v.innerHTML = Object.keys(by).map(k=>'<b>'+esc(k)+'</b> : '+by[k].join(' · ')).join('<br>'); d.appendChild(v); box.appendChild(d); } }
-    { const t = matParCouleurTexte(c); if(t) item('Conso réelle par couleur (découpe)', t, true); }
-    if(prod && has(prod.consoMoyenne)){
+    const V = k=>vueOn('decoupe', k);
+    if(V('refProduit')) item('Référence produit', prod && prod.refPatron);
+    if(V('tissu')) item('Tissu', c.tissu);
+    if(V('tissu') && (c.tissusSup||[]).some(t=>t.tissu)) item('Autres tissus', (c.tissusSup||[]).filter(t=>t.tissu).map(t=>t.tissu+' '+(t.couleur||'(même couleur)')).join(' · '), true);
+    if(V('couleur')) item('Couleur', c.couleur);
+    if(V('quantite')) item('Quantité à couper', has(c.quantite)?c.quantite+' pièces':'');
+    if(V('consoPrevue')){ const rows = consoPrevueCmd(c); if(rows.length){ const by = {}; rows.forEach(r=>{ (by[r.couleur] = by[r.couleur]||[]).push(esc(r.tissu)+' '+fmtKg(r.total)+' '+esc(r.unite)); }); const d = el('<div class="full"><div class="k">Tissu à couper par couleur</div></div>'); const v = document.createElement('div'); v.innerHTML = Object.keys(by).map(k=>'<b>'+esc(k)+'</b> : '+by[k].join(' · ')).join('<br>'); d.appendChild(v); box.appendChild(d); } }
+    if(V('consoReelle')){ const t = matParCouleurTexte(c); if(t) item('Conso réelle par couleur (découpe)', t, true); }
+    if(V('consoMoy') && prod && has(prod.consoMoyenne)){
       const u = prod.consoUnite||'kg';
       item('Conso moyenne', prod.consoMoyenne+' '+u+' / pièce');
       if(Number(c.quantite)>0) item('Conso estimée (commande)', (Math.round(Number(prod.consoMoyenne)*Number(c.quantite)*10)/10).toLocaleString('fr-FR')+' '+u);
     }
-    tailles();
+    if(V('tailles')) tailles();
   } else if(dept==='confection'){
     item('Référence produit', prod && prod.refPatron);
     item('Tissu', c.tissu);
@@ -3529,7 +3540,7 @@ function renderDeptDetails(c, dept){
     item('Livraison prévue', c.dateLivraisonPrevue ? fmtDate(c.dateLivraisonPrevue) : '');
     tailles();
   }
-  if(c.notes && String(c.notes).trim()){
+  if(c.notes && String(c.notes).trim() && (dept!=='decoupe' || vueOn('decoupe','notes'))){
     const d = el('<div class="full"><div class="k">Notes</div></div>');
     const v = document.createElement('div'); v.className='v note'; v.textContent = c.notes;
     d.appendChild(v); box.appendChild(d);
@@ -3540,7 +3551,7 @@ function renderDeptDetails(c, dept){
 function renderDeptCard(c, dept){
   const card = el('<div class="dept-card'+(c.urgent?' urgent':'')+'"></div>');
   const head = el('<div class="head"></div>');
-  head.appendChild(el('<div><div class="ref">'+c.reference+'</div><div class="art">'+c.article+' · '+c.client+' · '+c.quantite+' pièces</div></div>'));
+  head.appendChild(el('<div><div class="ref">'+c.reference+'</div><div class="art">'+esc(c.article)+((dept!=='decoupe' || vueOn('decoupe','client')) ? ' · '+esc(c.client) : '')+((dept!=='decoupe' || vueOn('decoupe','quantite')) ? ' · '+c.quantite+' pièces' : '')+'</div></div>'));
   const tags = el('<div style="display:flex;gap:6px;"></div>');
   if(isNewForDept(c,dept)) tags.appendChild(el('<span class="pill nouveau">NOUVEAU</span>'));
   if(Number(c.priorite)>0) tags.appendChild(el(prioTag(c)));
@@ -3551,7 +3562,7 @@ function renderDeptCard(c, dept){
   card.appendChild(head);
   card.appendChild(renderDeptDetails(c, dept));
   { const pbs = probActifs(c); if(pbs.length) card.appendChild(el('<div class="prob-show">'+pbs.map(x=>'⚠ <b>Problème '+esc(x.dept)+'</b> : '+esc(probTexte(x.p))+(x.p.le?' <span>· '+fmtDT(x.p.le)+(x.p.par?' · '+esc(crPersonName(x.p.par)):'')+'</span>':'')).join('<br>')+'</div>')); }
-  if(dept==='decoupe'){
+  if(dept==='decoupe' && vueOn('decoupe','qr')){
     const qrRow = el('<div class="dept-qr"></div>');
     const qrBox = el('<div class="dept-qr-img"></div>');
     qrBox.innerHTML = qrSvg(orderUrl(c), 104);
@@ -4001,6 +4012,72 @@ function renderConsoPanel(){
 // L'admin ne note rien à la main. Barème : ≥95 % = 5★ · 85–94 % = 4★ · 70–84 % = 3★ · 50–69 % = 2★ · <50 % = 1★.
 function roleCount(role){ return (DATA.people||[]).filter(x=>x.role===role && x.active!==false).length; }
 // Une étape est attribuée à la personne qui a cliqué « Enregistrer » ; avant ça, au seul employé du rôle
+// ===== Ce que voit chaque compte (réglé par l'admin) =====
+const DEPT_VUE = {decoupe:[['client','Nom du client'],['refProduit','Référence produit (patron)'],['tissu','Tissu et autres tissus'],['couleur','Couleur'],['quantite','Quantité à couper'],['consoPrevue','Consommation prévue par couleur'],['consoReelle','Consommation réelle par couleur'],['consoMoy','Conso moyenne / estimée'],['tailles','Répartition par taille'],['notes','Notes de la commande'],['qr','Code QR / étiquette du lot'],['eval','Son évaluation'],['terminees','Commandes terminées']]};
+function vueOn(dept, key, p){
+  if(!p){ if(view.role!==dept) return true; p = currentPerson(); }
+  const o = ((p && p.vue) || {})[dept] || {}; if(o[key]!=null) return !!o[key];
+  const d = (((DATA.settings||{}).vueDept)||{})[dept] || {}; return d[key]!==false;
+}
+function deptPeople(dept){ return (DATA.people||[]).filter(p=>p.role===dept && p.active!==false); }
+// aperçu : l'admin voit l'écran exactement comme le compte (rien n'est enregistré)
+function apercuStart(p){
+  if(!p || view.apercu) return;
+  view.apercu = {personId:p.id, nom:p.name, snap:JSON.stringify(DATA), back:{role:view.role, personId:view.personId, screen:view.screen, homeDept:view.homeDept, adminDept:view.adminDept, adminOpen:view.adminOpen}};
+  view.role = p.role; view.personId = p.id; view.screen = screenForRole(p.role); view.homeDept = undefined; view.focusId = null;
+  window.scrollTo(0,0); render();
+}
+function apercuStop(){
+  const a = view.apercu; if(!a) return;
+  try{ DATA = JSON.parse(a.snap); }catch(e){}
+  Object.assign(view, a.back); view.apercu = null; view.modal = null; view.focusId = null;
+  window.scrollTo(0,0); render();
+}
+function renderDeptComptes(dept){
+  const box = el('<div></div>'); const lab = DEPT_LABEL[dept]; const ppl = deptPeople(dept);
+  if(!ppl.length){ box.appendChild(el('<div class="empty-msg">Aucun compte '+esc(lab)+' actif. Crée-le dans « Gérer les accès ».</div>')); return box; }
+  const cmds = (DATA.commandes||[]).filter(c=>c[dept]);
+  const wk = (()=>{ const d = new Date(); d.setDate(d.getDate()-7); return d.toISOString().slice(0,10); })();
+  // 1. les comptes
+  box.appendChild(el('<div class="dv-h">👥 Les comptes '+esc(lab)+'</div>'));
+  const grid = el('<div class="dv-grid"></div>'); box.appendChild(grid);
+  ppl.forEach(p=>{
+    const mine = cmds.filter(c=>{ const o = c[dept]; const ids = new Set((o.histo||[]).map(h=>h.par).concat([o.par, o.parPrete]).filter(Boolean)); return ids.has(p.id); });
+    const enCours = mine.filter(c=>c[dept].statut==='En cours' || c[dept].statut==='Problème');
+    const faites = mine.filter(c=>c[dept].statut==='Prête' && (c[dept].parPrete||c[dept].par)===p.id);
+    const sem = faites.filter(c=>String(c[dept].faiteLe || ((c[dept].histo||[]).filter(h=>h.statut==='Prête').slice(-1)[0]||{}).le || '').slice(0,10) >= wk);
+    const acts = []; cmds.forEach(c=>(c[dept].histo||[]).forEach(h=>{ if(h.par===p.id) acts.push(h.le); })); acts.sort(); const last = acts[acts.length-1];
+    const card = el('<div class="dv-card"><div class="dv-n">'+esc(p.name)+'</div><div class="dv-k"><div><b>'+enCours.length+'</b><span>en cours</span></div><div><b>'+sem.length+'</b><span>finies (7 j)</span></div><div><b>'+faites.length+'</b><span>finies (total)</span></div></div><div class="dv-last">'+(last?'Dernière action : '+fmtDT(last):'Aucune action enregistrée')+'</div>'+(enCours.length?'<div class="dv-cmds">'+enCours.slice(0,6).map(c=>'<span>'+esc(c.reference)+' · '+esc(c[dept].statut)+'</span>').join('')+'</div>':'')+'</div>');
+    const b = el('<button class="btn primary small">👁 Voir son écran</button>'); b.onclick = ()=>apercuStart(p); card.appendChild(b);
+    grid.appendChild(card);
+  });
+  // 2. ce que voit chaque compte
+  const items = DEPT_VUE[dept] || [];
+  if(items.length){
+    box.appendChild(el('<div class="dv-h">⚙️ Ce que voit chaque compte <small>(coche = visible sur son écran)</small></div>'));
+    const S = DATA.settings = DATA.settings || {}; S.vueDept = S.vueDept || {}; const def = S.vueDept[dept] = S.vueDept[dept] || {};
+    const t = el('<table class="main dv-tab"><thead><tr><th>Élément</th>'+ppl.map(p=>'<th>'+esc(p.name)+'</th>').join('')+'<th>Nouveaux comptes</th></tr></thead><tbody></tbody></table>');
+    const tb = t.querySelector('tbody');
+    items.forEach(([k,l])=>{
+      const tr = document.createElement('tr'); { const t0 = document.createElement('td'); t0.innerHTML = '<b>'+esc(l)+'</b>'; tr.appendChild(t0); }
+      ppl.forEach(p=>{ const td = document.createElement('td'); td.style.textAlign = 'center'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'dv-cb'; cb.setAttribute('data-p', p.id); cb.setAttribute('data-k', k); cb.checked = vueOn(dept, k, p);
+        cb.onchange = ()=>{ p.vue = p.vue || {}; p.vue[dept] = p.vue[dept] || {}; p.vue[dept][k] = cb.checked; saveState(p.name+' : « '+l+' » '+(cb.checked?'visible':'caché')); }; td.appendChild(cb); tr.appendChild(td); });
+      { const td = document.createElement('td'); td.style.textAlign = 'center'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = def[k]!==false; cb.onchange = ()=>{ def[k] = cb.checked; saveState('Par défaut : « '+l+' » '+(cb.checked?'visible':'caché')); }; td.appendChild(cb); tr.appendChild(td); }
+      tb.appendChild(tr);
+    });
+    const wrapT = el('<div style="overflow-x:auto"></div>'); wrapT.appendChild(t); box.appendChild(wrapT);
+    const allRow = el('<div class="dv-all"></div>');
+    ppl.forEach(p=>{ const a = el('<button class="btn small">'+esc(p.name)+' : tout afficher</button>'); a.onclick = ()=>{ p.vue = p.vue || {}; p.vue[dept] = {}; items.forEach(([k])=>p.vue[dept][k] = true); saveState(p.name+' : tout est visible'); }; allRow.appendChild(a); });
+    box.appendChild(allRow);
+    box.appendChild(el('<div class="gl-note">Les boutons de travail (statut, dates, tissu / matière, problème) restent toujours visibles pour que le compte puisse travailler.</div>'));
+  }
+  // 3. activité récente
+  const hist = []; cmds.forEach(c=>(c[dept].histo||[]).forEach(h=>hist.push({c, h}))); hist.sort((a,b)=>String(b.h.le).localeCompare(String(a.h.le)));
+  box.appendChild(el('<div class="dv-h">🕒 Ce qu\'ils font — dernières actions</div>'));
+  if(!hist.length) box.appendChild(el('<div class="empty-msg">Aucune action enregistrée pour l\'instant (elles apparaissent quand un compte change le statut d\'une commande).</div>'));
+  else box.appendChild(trTable(['Date','Compte','Commande','Action'], hist.slice(0,40).map(x=>[fmtDT(x.h.le), '<b>'+esc(crPersonName(x.h.par)||'—')+'</b>', '<b>'+esc(x.c.reference||'')+'</b><br><span style="font-size:11px">'+esc((x.c.article||'')+' · '+(x.c.quantite||'')+' pcs')+'</span>', (x.h.de?esc(x.h.de)+' → ':'')+'<b>'+esc(x.h.statut||'')+'</b>'])));
+  return box;
+}
 function personHandles(c, dept, p){
   const par = dept==='stock' ? (c.stock||{}).par : ((c[dept]||{}).parPrete || (c[dept]||{}).par);
   if(par) return par===p.id;
@@ -8860,6 +8937,7 @@ function renderAdminScreen(extra){
     {key:'conso', label:'Consommation tissu', badge: nbConso},
     {key:'ecarts', label:'Gestion écarts stock', badge: ecartsAGerer().length},
     {key:'equipe', label:'Évaluation équipe', badge: null},
+    {key:'decvue', label:'Découpe — les comptes', badge: deptPeople('decoupe').length || null},
     {key:'recherche', label:'Recherche par référence', badge: null},
     {key:'paiements', label:'Paiements', badge: nbNonSoldes()},
     {key:'clients', label:'Clients', badge: (DATA.clients||[]).length},
@@ -8869,7 +8947,7 @@ function renderAdminScreen(extra){
     {key:'acces', label:'Gérer les accès', badge: (DATA.people||[]).length}
   ];
   const iconGrid = el('<div class="icon-grid"></div>');
-  tiles.filter(it=>(!isCrea || CREA_KEYS.indexOf(it.key)>=0) && (it.key!=='reclam' || view.role==='admin')).forEach(it=>{
+  tiles.filter(it=>(!isCrea || CREA_KEYS.indexOf(it.key)>=0) && (it.key!=='reclam' || view.role==='admin') && (it.key!=='decvue' || view.role==='admin')).forEach(it=>{
     const isOpen = !!view.adminOpen[it.key];
     const tile = el('<button class="icon-tile'+(isOpen?' active':'')+'"></button>');
     tile.appendChild(el('<div class="icon-tile-ic">'+ICONS[it.key]+'</div>'));
@@ -8960,6 +9038,10 @@ function renderAdminScreen(extra){
     settingsBody.appendChild(renderPhotoOptBlock());
     settingsBody.appendChild(renderFullBackupBlock());
     panel.appendChild(settingsBody);
+  }
+  if(view.adminOpen.decvue && view.role==='admin'){
+    panel.appendChild(el('<div class="section-title" style="background:'+DEPT_COLOR.decoupe+'">Découpe — les comptes, ce qu\'ils voient et ce qu\'ils font</div>'));
+    const dBody = el('<div class="section-body"></div>'); dBody.appendChild(renderDeptComptes('decoupe')); panel.appendChild(dBody);
   }
   if(view.adminOpen.equipe){
     panel.appendChild(el('<div class="section-title">Évaluation de l\'équipe</div>'));
@@ -15506,6 +15588,7 @@ async function patchIfRev(doc, rev){
 let saveChain = Promise.resolve(true);
 let lastMergeNotice = 0;
 function saveToSupabase(){
+  if(view && view.apercu) return Promise.resolve(true);
   SAVE_PENDING++; saveIndicator();
   saveChain = saveChain.then(doSave, doSave).then(ok=>{ SAVE_PENDING = Math.max(0, SAVE_PENDING-1); SAVE_FAILED = !ok; saveIndicator(); return ok; });
   return saveChain;
@@ -15547,6 +15630,7 @@ async function doSave(){
 }
 
 async function saveState(toastMsg){
+  if(view.apercu){ render(); showToast('👁 Aperçu : rien n\'est enregistré'); return; }
   try{ matSync(); }catch(e){ console.log('matSync', e); }
   try{ cliSyncAll(); }catch(e){ console.log('cliSync', e); }
   render();
