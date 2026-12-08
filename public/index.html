@@ -2104,8 +2104,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.1.3';
-const APP_BUILD = 155;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.1.4';
+const APP_BUILD = 156;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -5566,6 +5566,17 @@ function cliFinderModal(m, nameSel, telSel, onPick, cardAfter, nom, tel){
   const ni = nameSel ? m.querySelector(nameSel) : null, ti = telSel ? m.querySelector(telSel) : null;
   if(ni) cliFinder(ni, onPick); if(ti) cliFinder(ti, onPick);
   if(cardAfter && (String(nom||'').trim() || cliTelKey(tel))){ const c = cliCardEl(nom, tel); if(c) cardAfter.parentNode.insertBefore(c, cardAfter.nextSibling); }
+}
+// Créa / échantillons : champs client (nom, téléphone, email) avec recherche plateforme + fiche complète
+function cliCreaBlock(m, data, frow, mkField, onPickExtra){
+  const fN = mkField('Client (nom ou téléphone)', 'client', {ph:'Tape un nom ou 0555… — facultatif'}); const iN = fN.querySelector('input'); iN.setAttribute('data-k','client');
+  const fT = mkField('Téléphone du client', 'clientTel', {type:'tel', ph:'facultatif'}); const iT = fT.querySelector('input'); iT.setAttribute('data-k','clientTel');
+  const fE = mkField('Email du client', 'clientEmail', {type:'email', ph:'facultatif'}); fE.querySelector('input').setAttribute('data-k','clientEmail');
+  frow([fN, fT]); frow([fE]);
+  const pick = (i)=>{ data.client = i.nom; if(i.tel) data.clientTel = i.tel; if(i.email) data.clientEmail = i.email; if(onPickExtra) onPickExtra(i); render(); };
+  cliFinder(iN, pick); cliFinder(iT, pick);
+  iN.addEventListener('change', ()=>{ const c = cliLookup(iN.value); if(c){ if(!data.clientTel && c.tel){ data.clientTel = c.tel; iT.value = c.tel; } if(!data.clientEmail && c.email){ data.clientEmail = c.email; const e = m.querySelector('input[data-k=clientEmail]'); if(e) e.value = c.email; } } });
+  if(String(data.client||'').trim() || cliTelKey(data.clientTel)){ const c = cliCardEl(data.client, data.clientTel); if(c) m.appendChild(c); }
 }
 function cliDupMsg(nom, tel, src){ const tk = cliTelKey(tel); if(!tk) return ''; const g = cliGroupsCached(true).find(x=>Array.from(x.tels).some(t=>cliTelKey(t)===tk)); if(!g) return '';
   if(Array.from(g.noms).some(n=>normName(n)===normName(nom))) return ''; return 'Ce numéro existe déjà pour « '+cliGroupInfo(g).nom+' » ('+Array.from(g.src).map(k=>(CLI_SRC[k]||[k])[0]).join(', ')+'). Enregistrer quand même ?'; }
@@ -14254,7 +14265,7 @@ function esLancerCommande(e){
   c.reference = nextReference(); c.catalogueId = e.catalogueId||''; c.article = e.article||''; c.tissu = e.tissu || (p && p.tissu) || '';
   c.lignes = (s.lignes||[]).filter(l=>Object.values(l.tailles||{}).some(v=>Number(v)>0)).map(l=>({couleur:String(l.couleur||e.couleur||'').toUpperCase(), tailles:Object.assign({}, l.tailles)}));
   if(!c.lignes.length) c.lignes = [{couleur:String(e.couleur||'').toUpperCase(), tailles:{}}];
-  c.quantite = esSuiteQte(e) || ''; c.client = e.client || ''; c.commercialId = e.commercialId || (view.role==='commercial' ? view.personId : '');
+  c.quantite = esSuiteQte(e) || ''; c.client = e.client || ''; c.clientTel = e.clientTel || ((cliLookup(e.client)||{}).tel) || ''; c.clientEmail = e.clientEmail || ((cliLookup(e.client)||{}).email) || ''; c.commercialId = e.commercialId || (view.role==='commercial' ? view.personId : '');
   c.dateLivraisonPrevue = s.dateLivraison || ''; c.urgent = !!e.urgent;
   c.notes = 'Commande lancée depuis l\u2019échantillon '+e.ref+(s.note ? ' · '+s.note : '');
   cmdPrefillTissus(c, p);
@@ -14362,7 +14373,7 @@ function renderEsModal(){
   const ps = document.createElement('select'); const o0 = document.createElement('option'); o0.value=''; o0.textContent='— Choisir un produit —'; ps.appendChild(o0);
   (DATA.catalogue||[]).filter(x=>x && x.article).slice().sort((a,b)=>String(a.refPatron||'').localeCompare(String(b.refPatron||''))).forEach(x=>{ const o=document.createElement('option'); o.value=x.id; o.textContent=(x.refPatron?x.refPatron+' · ':'')+x.article; if(x.id===data.catalogueId) o.selected=true; ps.appendChild(o); });
   ps.onchange = ()=>{ const np = catalogueById(ps.value); data.catalogueId = ps.value; data.article = np ? np.article : ''; data.refProduit = np ? (np.refPatron||'') : ''; data.tailles = {}; data.tissu = np ? String(np.tissu||'').toUpperCase() : ''; data.tissusSup = np ? catTissus(np).slice(1).map(t=>({tissu:String(t.tissu||'').toUpperCase(), couleur:''})) : []; data.couleur = ''; render(); };
-  pw.appendChild(ps); m.appendChild(pw);
+  pw.appendChild(ps); m.appendChild(pw); selFinder(ps, '🔍 Chercher le produit : tape le nom ou la réf. (ex : sweat boxy)');
   if(p){ const ph = catPhotos(p); if(ph.length){ const g = el('<div class="cat-thumbs"></div>'); ph.forEach(u=>{ const t = el('<img src="'+u+'" alt="">'); t.onclick = ()=>psOpenImg(u); t.style.opacity = '1'; g.appendChild(t); }); m.appendChild(g); } }
   const frow = arr=>{ const r = el('<div class="frow"></div>'); arr.forEach(x=>r.appendChild(x)); m.appendChild(r); };
   const fld = (label, key, opt)=>{ opt = opt||{}; const w = el('<div><label>'+label+'</label></div>'); const i = document.createElement(opt.area?'textarea':'input'); if(opt.area) i.rows = 3; else i.type = opt.type||'text'; if(opt.list) i.setAttribute('list', opt.list); if(opt.ph) i.placeholder = opt.ph; if(opt.type==='number'){ i.min='0'; } i.value = data[key]==null?'':data[key]; i.oninput = ()=>{ data[key] = opt.type==='number' ? (i.value===''?'':Number(i.value)) : i.value; }; w.appendChild(i); return w; };
@@ -14466,7 +14477,8 @@ function renderEsModal(){
         bx.appendChild(r2);
       }
     } }
-  frow([sel('Pour','pour', ES_POUR), fld('Client / destinataire','client',{ph:'facultatif'})]);
+  frow([sel('Pour','pour', ES_POUR)]);
+  cliCreaBlock(m, data, frow, fld, ()=>{ if(!data.pour || data.pour==='interne') data.pour = 'client'; });
   frow([sel('Commercial','commercialId', [['','—']].concat((DATA.people||[]).filter(x=>x.role==='commercial' && (x.active!==false || x.id===data.commercialId)).map(x=>[x.id, x.name]))), dateLockWrap(fld('Souhaité pour le','dateSouhaitee',{type:'date'}), mode==='edit' && ((ESL().find(x=>x.id===data.id)||{}).dateSouhaitee))]);
   frow([sel('Statut','statut', ES_STATUTS.map(s=>[s[0], s[1]]))]);
   { const u = el('<label style="display:flex;align-items:center;gap:6px;font-size:13px;margin:0 0 8px;"></label>'); const cb = document.createElement('input'); cb.type='checkbox'; cb.checked=!!data.urgent; cb.style.width='auto'; cb.onchange=()=>{ data.urgent = cb.checked; }; u.appendChild(cb); u.appendChild(document.createTextNode('Urgent')); m.appendChild(u); }
@@ -14504,7 +14516,7 @@ function renderEsModal(){
     const old = L.find(x=>x.id===data.id);
     if(old && old.statut!==data.statut){ data.etapesDates = data.etapesDates || {}; data.etapesDates[data.statut] = psNow(); }
     if(!data.ref) data.ref = trNextRef('ES', L, 4);
-    if(data.pour==='client' && String(data.client||'').trim()){ try{ cliStoreConf(String(data.client).trim(), '', ''); }catch(e){} }
+    if(String(data.client||'').trim()){ data.client = String(data.client).trim(); try{ cliStoreConf(data.client, cliTelOk(data.clientTel) ? data.clientTel : '', cliMailOk(data.clientEmail) ? data.clientEmail : ''); }catch(e){} }
     const i = L.findIndex(x=>x.id===data.id); if(i>=0) L[i] = data; else L.push(data);
     const pj = esSendPerso(data); if(pj){ data.persoEnvoyeLe = psNow(); data.persoPhotos = []; }
     view.esModal = null;
@@ -14735,7 +14747,8 @@ function renderCrModal(){
   sec('1. Identité du produit');
   frow([field('Nom du produit *','nom',{ph:'ex : Hoodie Oversize Signature'}), field('Collection','collection',{list:'dl-cr-col', ph:'ex : Été 2027'})]);
   frow([select('Catégorie','categorie', CR_CATS.map(v=>[v,v])), select('Cible','cible', CR_CIBLES.map(v=>[v,v]))]);
-  frow([field('Client (si création sur demande)','client',{ph:'facultatif'}), select('Commercial qui valide le prototype','commercialId', [['','Tous les commerciaux']].concat((DATA.people||[]).filter(p=>p.role==='commercial' && (p.active!==false || p.id===data.commercialId)).map(p=>[p.id, p.name])))]);
+  cliCreaBlock(m, data, frow, field);
+  frow([select('Commercial qui valide le prototype','commercialId', [['','Tous les commerciaux']].concat((DATA.people||[]).filter(p=>p.role==='commercial' && (p.active!==false || p.id===data.commercialId)).map(p=>[p.id, p.name])))]);
   frow([field('Saison','saison',{ph:'ex : Printemps-Été'}), select('Responsable (accès Créa)','responsable', [['','—']].concat((DATA.people||[]).filter(p=>crHasAccess(p) || p.id===data.responsable).map(p=>[p.id, p.name+' ('+(ROLE_LABEL[p.role]||p.role)+')'])))]);
   frow([dateLockWrap(field('Date objectif (lancement)','dateObjectif',{type:'date'}), mode==='edit' && ((c.produits.find(x=>x.id===data.id)||{}).dateObjectif)), select('Étape','etape', CR_STEPS.slice(0,7).map((s,i)=>[i,(i+1)+'. '+s]))]);
   frow([field('Description / idée','description',{area:true, ph:'Style, coupe, détails, inspiration…'})]);
@@ -14822,6 +14835,7 @@ function renderCrModal(){
   save.onclick = ()=>{
     if(!String(data.nom||'').trim()){ alert('Le nom du produit est obligatoire.'); return; }
     data.nom = String(data.nom).trim();
+    if(String(data.client||'').trim()){ data.client = String(data.client).trim(); try{ cliStoreConf(data.client, cliTelOk(data.clientTel) ? data.clientTel : '', cliMailOk(data.clientEmail) ? data.clientEmail : ''); }catch(e){} }
     { const usedCat = (DATA.catalogue||[]).some(p=>p.id!==data.catalogueId && catNormRef(p.refPatron)===catNormRef(data.refProduit)); const usedCr = c.produits.some(x=>x.id!==data.id && catNormRef(x.refProduit)===catNormRef(data.refProduit)); if(!data.refProduit || usedCat || usedCr){ const keep = data.refProduit; data.refProduit = ''; data.refProduit = nextCatRef(); if(keep) showToast('Référence '+keep+' déjà prise : nouvelle référence '+data.refProduit); } }
     data.tissus = (data.tissus||[]).filter(t=>String(t.tissu||'').trim());
     data.fournitures = (data.fournitures||[]).filter(f=>String(f.nom||'').trim());
