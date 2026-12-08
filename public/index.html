@@ -782,6 +782,9 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .dv-k{display:flex;gap:6px}.dv-k div{flex:1;background:#F4F7FF;border-radius:8px;padding:5px;text-align:center}.dv-k b{display:block;font-size:18px;color:#001D51}.dv-k span{font-size:10.5px;opacity:.75}
 .dv-last{font-size:11.5px;opacity:.8}.dv-cmds{display:flex;flex-wrap:wrap;gap:4px}.dv-cmds span{font-size:11px;background:#FFF1C9;border-radius:6px;padding:1px 6px}
 .dv-tab td,.dv-tab th{white-space:nowrap}.dv-tab input[type=checkbox]{width:20px;height:20px;cursor:pointer}.dv-all{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.dec-q{border:2px solid #001D51;border-radius:10px;padding:8px 10px;font-size:14px;flex:1 1 260px;min-width:200px;box-sizing:border-box;background:#fff}
+.dec-pb{font-size:11px;color:#E0392D;font-weight:700;margin-top:3px;white-space:normal;max-width:220px}
+.dec-open{border:3px solid #6B4226;border-radius:14px;padding:10px;margin-top:12px;background:#FFF8EE}.dec-open-h{font-weight:900;color:#6B4226;margin-bottom:8px;font-size:14px}
 .bl-etats{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:2px 0 10px}.bl-etats span{font-size:12px;font-weight:800;margin-right:2px}
 .bl-etat-b{border:2px solid #001D51;background:#fff;border-radius:99px;padding:3px 10px;font:800 12px Arial,sans-serif;cursor:pointer;color:#001D51}.bl-etat-b.on{background:#001D51;color:#FFC933}.bl-etat-b i{font-style:normal;opacity:.75;margin-left:2px}
 .smk-float{display:none}
@@ -2101,8 +2104,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.1.2';
-const APP_BUILD = 154;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.1.3';
+const APP_BUILD = 155;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -4077,6 +4080,83 @@ function renderDeptComptes(dept){
   if(!hist.length) box.appendChild(el('<div class="empty-msg">Aucune action enregistrée pour l\'instant (elles apparaissent quand un compte change le statut d\'une commande).</div>'));
   else box.appendChild(trTable(['Date','Compte','Commande','Action'], hist.slice(0,40).map(x=>[fmtDT(x.h.le), '<b>'+esc(crPersonName(x.h.par)||'—')+'</b>', '<b>'+esc(x.c.reference||'')+'</b><br><span style="font-size:11px">'+esc((x.c.article||'')+' · '+(x.c.quantite||'')+' pcs')+'</span>', (x.h.de?esc(x.h.de)+' → ':'')+'<b>'+esc(x.h.statut||'')+'</b>'])));
   return box;
+}
+// ===== Département Découpe (admin) : tout voir =====
+function decStats(){
+  const today = todayISO(); const wk = (()=>{ const d = new Date(); d.setDate(d.getDate()-7); return d.toISOString().slice(0,10); })();
+  const all = (DATA.commandes||[]).filter(c=>c.decoupe);
+  const finLe = c=>String(c.decoupe.faiteLe || ((c.decoupe.histo||[]).filter(h=>h.statut==='Prête').slice(-1)[0]||{}).le || '').slice(0,10);
+  const L = {
+    file: all.filter(c=>c.decoupe.statut==='En attente'),
+    cours: all.filter(c=>c.decoupe.statut==='En cours'),
+    prob: all.filter(c=>c.decoupe.statut==='Problème' || c.decoupe.statut==='Tissu non disponible'),
+    retard: all.filter(c=>c.decoupe.prevueLe && c.decoupe.prevueLe < today && ['Prête','Annulée'].indexOf(c.decoupe.statut)<0),
+    fini: all.filter(c=>c.decoupe.statut==='Prête'),
+    annule: all.filter(c=>c.decoupe.statut==='Annulée')
+  };
+  const sem = L.fini.filter(c=>finLe(c) >= wk), auj = L.fini.filter(c=>finLe(c)===today);
+  return {L, sem, auj, finLe, pcsSem: sem.reduce((a,c)=>a+trNum(c.quantite),0), pcsFile: L.file.concat(L.cours).reduce((a,c)=>a+trNum(c.quantite),0)};
+}
+function decTable(list, st, opts){
+  opts = opts || {}; const today = todayISO();
+  const cmp = (a,b)=>prioRank(a)-prioRank(b) || ((a.urgent?0:1)-(b.urgent?0:1)) || String(a.decoupe.prevueLe||a.dateLivraisonPrevue||'9999').localeCompare(String(b.decoupe.prevueLe||b.dateLivraisonPrevue||'9999')) || String(a.dateCommande||'').localeCompare(String(b.dateCommande||''));
+  const L = list.slice().sort(opts.fini ? (a,b)=>String(st.finLe(b)).localeCompare(String(st.finLe(a))) : cmp);
+  const box = el('<div></div>');
+  if(!L.length){ box.appendChild(el('<div class="empty-msg">'+(opts.vide||'Aucune commande.')+'</div>')); return box; }
+  const sel = view.dec.sel;
+  const t = trTable(['Réf.','Client · article','Tissu · couleur','Qté', opts.fini?'Finie le':'Prévue le','Compte','Statut',''], L.map(c=>{
+    const d = c.decoupe; const late = d.prevueLe && d.prevueLe < today && ['Prête','Annulée'].indexOf(d.statut)<0;
+    const tags = [c.urgent?'<span class="urgent-tag">URGENT</span>':'', prioTag(c), c.pourSM?'<span class="sm-tag">🛍 SM</span>':''].filter(Boolean).join(' ');
+    const pb = (d.statut==='Problème' || d.statut==='Tissu non disponible') && d.probleme ? '<div class="dec-pb">⚠ '+esc(probTexte(d.probleme))+'</div>' : '';
+    const conso = opts.fini ? (()=>{ const r = matParCouleurTexte(c); return r ? '<div style="font-size:11px">conso réelle : '+esc(r)+'</div>' : ''; })() : '';
+    return ['<b>'+esc(c.reference)+'</b>'+(tags?'<br>'+tags:''), esc(c.client||'—')+'<br><span style="font-size:11px">'+esc(c.article||'')+'</span>', esc(c.tissu||'—')+(c.couleur?'<br><span style="font-size:11px">'+esc(c.couleur)+'</span>':''), '<b>'+esc(c.quantite||'—')+'</b>',
+      opts.fini ? (st.finLe(c)?fmtDate(st.finLe(c)):'—') : (d.prevueLe ? '<span style="'+(late?'color:#E0392D;font-weight:800':'')+'">'+fmtDate(d.prevueLe)+(late?' ⚠':'')+'</span>' : '<span style="opacity:.6">—</span>')+(c.dateLivraisonPrevue?'<br><span style="font-size:11px">livraison '+fmtDate(c.dateLivraisonPrevue)+'</span>':''),
+      parStepTag(d) || '<span style="opacity:.6">—</span>', pill(d.statut)+pb+conso,
+      trActions([trBtn(sel===c.id?'Fermer':'Ouvrir', ()=>{ view.dec.sel = sel===c.id ? null : c.id; render(); }, sel!==c.id), trBtn('Fiche', ()=>{ view.orderView = c.id; render(); })])];
+  }));
+  box.appendChild(t);
+  const sc = sel ? L.find(c=>c.id===sel) : null;
+  if(sc){ const h = el('<div class="dec-open"><div class="dec-open-h">Commande '+esc(sc.reference)+' — tu peux agir comme un compte Découpe (statut, dates, matière, étiquette)</div></div>'); h.appendChild(renderDeptCard(sc, 'decoupe')); box.appendChild(h); }
+  return box;
+}
+function renderDecoupeAdmin(w, wrap){
+  view.dec = view.dec || {open:'file', q:'', per:'mois'};
+  const st = decStats(); const L = st.L;
+  const bar = el('<div class="dept-bar"></div>'); const back = el('<button class="btn small">← Départements</button>');
+  back.onclick = ()=>{ view.adminDept = null; view.dec = null; try{ localStorage.removeItem('dj_dept'); }catch(e){} render(); };
+  bar.appendChild(back); bar.appendChild(el('<div class="dept-title">Département Découpe</div>')); wrap.appendChild(bar);
+  const kpi = el('<div class="kpi-row"></div>');
+  [[L.file.length,'À couper',''],[L.cours.length,'En cours','background:#BFD2FF'],[L.prob.length,'Problèmes',L.prob.length?'background:#FF5A4D;color:#fff':''],[L.retard.length,'En retard',L.retard.length?'background:#FFC933':''],[st.auj.length+' / '+st.sem.length,'Finies aujourd\'hui / 7 jours','background:#37D6A5'],[st.pcsSem.toLocaleString('fr-FR'),'Pièces coupées (7 j)',''],[st.pcsFile.toLocaleString('fr-FR'),'Pièces à couper','']]
+    .forEach(([n,l,css])=>kpi.appendChild(el('<div class="kpi" style="'+css+'"><div class="num" style="font-size:20px">'+n+'</div><div class="label">'+l+'</div></div>')));
+  wrap.appendChild(kpi);
+  const tiles = [['file','À couper',L.file.length],['cours','En cours',L.cours.length],['prob','Problèmes',L.prob.length],['retard','En retard',L.retard.length],['fini','Terminées',L.fini.length],['comptes','Comptes, vue & activité',deptPeople('decoupe').length],['reglages','Paramètres découpe',null]];
+  const grid = el('<div class="icon-grid"></div>');
+  tiles.forEach(([k,l,b])=>{ const on = view.dec.open===k; const tl = el('<button class="icon-tile'+(on?' active':'')+'" data-dec="'+k+'"><div class="icon-tile-ic">'+(k==='comptes'?(ICONS.equipe||''):k==='reglages'?(ICONS.parametres||''):JOURNEY_ICONS.decoupe)+'</div><div class="icon-tile-lbl">'+l+'</div>'+(b?'<div class="icon-tile-badge">'+b+'</div>':'')+'</button>'); tl.onclick = ()=>{ view.dec.open = on ? '' : k; view.dec.sel = null; render(); }; grid.appendChild(tl); });
+  wrap.appendChild(grid);
+  const o = view.dec.open; if(!o){ w.appendChild(wrap); return w; }
+  const panel = el('<div class="section-body"></div>');
+  const titles = {file:'À couper — classées par priorité, urgence et date', cours:'En cours de découpe', prob:'Problèmes signalés', retard:'En retard (date de découpe prévue dépassée)', fini:'Découpes terminées', comptes:'Les comptes Découpe, ce qu\'ils voient et ce qu\'ils font', reglages:'Paramètres de la découpe'};
+  wrap.appendChild(el('<div class="section-title" style="background:'+DEPT_COLOR.decoupe+'">'+titles[o]+'</div>'));
+  const q = normName(view.dec.q||'');
+  const filt = list=>!q ? list : list.filter(c=>normName([c.reference,c.client,c.article,c.tissu,c.couleur].join(' ')).indexOf(q)>=0);
+  if(['file','cours','prob','retard','fini'].indexOf(o)>=0){
+    const fr = el('<div class="add-row" style="gap:8px;flex-wrap:wrap;align-items:center"></div>'); const si = document.createElement('input'); si.placeholder = 'Rechercher : réf., client, article, tissu…'; si.value = view.dec.q||''; si.style.flex = '1'; si.style.minWidth = '200px';
+    si.oninput = ()=>{ view.dec.q = si.value; clearTimeout(si._t); si._t = setTimeout(()=>{ render(); const n = document.querySelector('.dec-q'); if(n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 300); }; si.className = 'dec-q'; fr.appendChild(si);
+    let list = L[o];
+    if(o==='fini'){ const ps = document.createElement('select'); [['sem','7 derniers jours'],['mois','Ce mois'],['tout','Tout']].forEach(([v,l])=>{ const op = new Option(l, v); if(view.dec.per===v) op.selected = true; ps.appendChild(op); }); ps.onchange = ()=>{ view.dec.per = ps.value; render(); }; fr.appendChild(ps);
+      const m0 = todayISO().slice(0,7); const wk = (()=>{ const d = new Date(); d.setDate(d.getDate()-7); return d.toISOString().slice(0,10); })();
+      list = list.filter(c=>view.dec.per==='tout' || (view.dec.per==='mois' ? st.finLe(c).slice(0,7)===m0 : st.finLe(c)>=wk));
+      const pcs = list.reduce((a,c)=>a+trNum(c.quantite),0); fr.appendChild(el('<span style="font-size:13px;font-weight:800">'+list.length+' commande(s) · '+pcs.toLocaleString('fr-FR')+' pièces</span>')); }
+    panel.appendChild(fr);
+    panel.appendChild(decTable(filt(list), st, {fini:o==='fini', vide:{file:'Rien à couper pour le moment.', cours:'Aucune découpe en cours.', prob:'Aucun problème signalé. 👍', retard:'Aucune découpe en retard. 👍', fini:'Aucune découpe terminée sur cette période.'}[o]}));
+  }
+  if(o==='comptes') panel.appendChild(renderDeptComptes('decoupe'));
+  if(o==='reglages'){
+    panel.appendChild(el('<div class="gl-note" style="margin:0 0 10px">Les comptes Découpe se créent et se modifient dans Département Confection → « Gérer les accès » (rôle : Découpe). Ici tu règles ce qu\'ils voient : voir « Comptes, vue & activité ».</div>'));
+    const ppl = deptPeople('decoupe'); panel.appendChild(trTable(['Compte','Code d\'accès','Actif'], ppl.map(p=>['<b>'+esc(p.name)+'</b>', p.code ? '••••' : '—', p.active!==false ? '✓' : '—'])));
+  }
+  wrap.appendChild(panel);
+  w.appendChild(wrap); return w;
 }
 function personHandles(c, dept, p){
   const par = dept==='stock' ? (c.stock||{}).par : ((c[dept]||{}).parPrete || (c[dept]||{}).par);
@@ -8750,7 +8830,8 @@ function renderAdminScreen(extra){
     const sec = el('<div class="section-body"></div>'); sec.appendChild(renderTeamPanel()); wrap.appendChild(sec);
     wrap.appendChild(el('<div class="gl-note" style="margin-top:8px">Personnalisation et Tricotage ont aussi leur propre « Évaluation » dans leur département. Les vendeurs du magasin ont leurs points dans Stock Market → Tableau de bord.</div>'));
     w.appendChild(wrap); return w; }
-  if(isAdminHub && view.adminDept && view.adminDept!=='confection' && view.adminDept!=='sm' && view.adminDept!=='sav' && view.adminDept!=='cli' && view.adminDept!=='glob' && view.adminDept!=='sauv' && view.adminDept!=='eval' && !deptList().some(d=>d.id===view.adminDept)) view.adminDept = null;
+  if(isAdminHub && view.adminDept==='decoupe' && view.role==='admin' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderDecoupeAdmin(w, wrap); }
+  if(isAdminHub && view.adminDept && view.adminDept!=='confection' && view.adminDept!=='decoupe' && view.adminDept!=='sm' && view.adminDept!=='sav' && view.adminDept!=='cli' && view.adminDept!=='glob' && view.adminDept!=='sauv' && view.adminDept!=='eval' && !deptList().some(d=>d.id===view.adminDept)) view.adminDept = null;
   if(isAdminHub && view.adminDept==='tricotage' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderTricotage(w, wrap); }
   if(isAdminHub && view.adminDept==='personnalisation' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderPerso(w, wrap); }
   if(isAdminHub && view.adminDept==='crea' && !Object.keys(view.adminOpen||{}).length){ RO_MODE = false; return renderCrea(w, wrap); }
@@ -8788,6 +8869,11 @@ function renderAdminScreen(extra){
     dt.appendChild(txt);
     dt.onclick = ()=>{ view.adminDept='confection'; try{ localStorage.setItem('dj_dept','confection'); }catch(e){} render(); };
     grid.appendChild(dt);
+    if(view.role==='admin'){ const ds = decStats(); const td = el('<button class="dept-tile" style="background:#F2C894;"></button>');
+      td.appendChild(el('<div class="dept-ic">'+JOURNEY_ICONS.decoupe+'</div>'));
+      td.appendChild(el('<div><div class="dept-name">Département Découpe</div><div class="dept-sub">'+ds.L.file.length+' à couper · '+ds.L.cours.length+' en cours'+(ds.L.prob.length?' · <b>'+ds.L.prob.length+' problème(s)</b>':'')+(ds.L.retard.length?' · <b>'+ds.L.retard.length+' en retard</b>':'')+'<br>'+deptPeople('decoupe').length+' compte(s) · '+ds.sem.length+' finie(s) en 7 j</div></div>'));
+      td.onclick = ()=>{ view.adminDept='decoupe'; view.adminOpen={}; view.dec = null; try{ localStorage.setItem('dj_dept','decoupe'); }catch(e){} render(); };
+      grid.appendChild(td); }
     {
       const tt = TR();
       const filKg = tt.fils.reduce((a,f)=>a+trFilStock(f.id).stock,0);
