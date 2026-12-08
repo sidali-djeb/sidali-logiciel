@@ -766,6 +766,14 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .trv-tot{display:flex;flex-wrap:wrap;gap:6px;background:#001D51;color:#fff;border-radius:12px;padding:8px 10px;margin:4px 0 10px}.trv-tot div{flex:1;min-width:90px}.trv-tot span{display:block;font-size:11px;opacity:.75}.trv-tot b{font-size:15px}.trv-tot .big b{font-size:18px;color:#FFC933}
 .trv-art{font-size:12px;white-space:nowrap}
 @media (max-width:600px){.trv-line{grid-template-columns:1fr 1fr 1fr auto}.trv-line .nm{grid-column:1/-1}.trv-line.hd{display:none}.trv-line .lt{grid-column:1/-2;text-align:left}}
+.cli-f-host{position:relative}
+.cli-f-dd{position:absolute;left:0;right:0;top:100%;z-index:60;background:#fff;border:2px solid #001D51;border-radius:10px;box-shadow:0 8px 22px rgba(0,29,81,.25);max-height:330px;overflow:auto;margin-top:2px;min-width:260px}
+.cli-f-h{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;padding:6px 10px;background:#001D51;color:#FFC933}
+.cli-f-it{padding:7px 10px;border-bottom:1px solid #E2E8F0;cursor:pointer;text-align:left}.cli-f-it.on,.cli-f-it:hover{background:#FFF1C9}
+.cli-f-n{font-size:13px;color:#001D51}.cli-f-n small{opacity:.7}.cli-f-d{font-size:11.5px;color:#334155;margin-top:1px}.cli-f-s{margin-top:3px}.cli-f-s .cli-src{font-size:9.5px;padding:0 5px}
+.cli-f-row{margin:0 0 10px}.cli-f-row label{display:block}.cli-f-search{width:100%;box-sizing:border-box;border:2px solid #001D51 !important;background:#EAF1FF !important}
+.cli-card{border:2px solid #001D51;border-radius:12px;background:#F4F7FF;padding:8px 10px;margin:0 0 10px;font-size:12.5px;color:#001D51}.cli-card-h{font-size:14px;margin-bottom:6px}.cli-card-h .cli-src{font-size:10px}
+.cli-card-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px}.cli-card-g span{display:block;font-size:10px;text-transform:uppercase;opacity:.65}.cli-card-g b{font-size:12.5px;word-break:break-word}.cli-card-f{margin-top:6px;font-size:12px;border-top:1px dashed #94A3B8;padding-top:5px}
 .bl-etats{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:2px 0 10px}.bl-etats span{font-size:12px;font-weight:800;margin-right:2px}
 .bl-etat-b{border:2px solid #001D51;background:#fff;border-radius:99px;padding:3px 10px;font:800 12px Arial,sans-serif;cursor:pointer;color:#001D51}.bl-etat-b.on{background:#001D51;color:#FFC933}.bl-etat-b i{font-style:normal;opacity:.75;margin-left:2px}
 .smk-float{display:none}
@@ -2084,8 +2092,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.0.9';
-const APP_BUILD = 151;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.1.0';
+const APP_BUILD = 152;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -5323,6 +5331,79 @@ function cliAll(){
   return groups;
 }
 function cliCanAccess(){ return view.role==='admin' || hasX('cli'); }
+// ===== Recherche client unique (nom, téléphone ou DJ-…) dans tous les départements =====
+let CLI_CACHE = null, CLI_CACHE_T = 0;
+function cliGroupsCached(force){ if(force || !CLI_CACHE || Date.now()-CLI_CACHE_T > 5000){ CLI_CACHE = cliAll(); CLI_CACHE_T = Date.now(); } return CLI_CACHE; }
+function cliDigits(x){ let d = String(x||'').replace(/\D/g,''); if(d.indexOf('213')===0 && d.length>9) d = '0'+d.slice(3); return d; }
+function cliSearch(q, max){
+  q = String(q||'').trim(); const t = normName(q), td = cliDigits(q);
+  const isTel = td.length>=3 && td.length >= q.replace(/[\s.\-+]/g,'').length-1;
+  if(!isTel && t.length<2) return [];
+  const ql = q.toLowerCase(); const res = [];
+  cliGroupsCached().forEach(g=>{
+    let sc = 0;
+    if(isTel){ const tels = Array.from(g.tels).map(cliDigits); if(tels.some(x=>x.indexOf(td)===0)) sc = 3; else if(td.length>=4 && tels.some(x=>x.indexOf(td)>=0)) sc = 2; }
+    else { const noms = Array.from(g.noms).map(normName); if(noms.some(n=>n===t)) sc = 3; else if(noms.some(n=>n.indexOf(t)===0)) sc = 2.5; else if(noms.some(n=>n.indexOf(t)>=0)) sc = 1.5; else if(normName(cliGroupRef(g)).indexOf(t)>=0 || Array.from(g.emails).some(e=>e.indexOf(ql)>=0)) sc = 1; }
+    if(sc) res.push({g, sc});
+  });
+  return res.sort((a,b)=>b.sc-a.sc || (b.g.nb-a.g.nb) || String(a.g.nom).localeCompare(String(b.g.nom),'fr')).slice(0, max||8).map(x=>x.g);
+}
+function cliSrcBadges(g){ return Array.from(g.src).map(k=>'<span class="cli-src" style="background:'+(CLI_SRC[k]||['',''])[1]+'">'+esc((CLI_SRC[k]||[k])[0])+'</span>').join(' '); }
+function cliRowHtml(g){ const i = cliGroupInfo(g);
+  return '<div class="cli-f-n"><b>'+esc(i.nom)+'</b>'+(i.cref?' <span class="cli-ref">'+esc(i.cref)+'</span>':'')+(g.nb?' <small>· '+g.nb+' achat'+(g.nb>1?'s':'')+'</small>':'')+'</div>'
+    +'<div class="cli-f-d">'+(g.tels.size?'📞 '+esc(Array.from(g.tels).join(' / ')):'<i>pas de téléphone</i>')+(i.email?' · ✉ '+esc(i.email):'')+((i.wilaya||i.commune)?' · 📍 '+esc([i.wilaya,i.commune].filter(Boolean).join(', ')):'')+'</div>'
+    +'<div class="cli-f-s">'+cliSrcBadges(g)+'</div>'; }
+function cliFinder(input, onPick){
+  if(!input || input._cliF) return; input._cliF = true; input.removeAttribute('list'); input.setAttribute('autocomplete','off');
+  const host = input.parentNode; host.classList.add('cli-f-host');
+  const dd = el('<div class="cli-f-dd" style="display:none"></div>'); host.appendChild(dd);
+  let items = [], hi = 0;
+  const close = ()=>{ dd.style.display = 'none'; items = []; };
+  const mark = ()=>dd.querySelectorAll('.cli-f-it').forEach((x,i)=>x.classList.toggle('on', i===hi));
+  const pick = i=>{ const g = items[i]; if(!g) return; close(); const inf = cliGroupInfo(g); const isT = input.type==='tel' || /tel/i.test(input.getAttribute('data-k')||''); input.value = isT ? (inf.tel||input.value) : inf.nom; onPick(inf, g); };
+  const draw = ()=>{ items = cliSearch(input.value, 8); dd.innerHTML = ''; hi = 0; if(!items.length){ dd.style.display = 'none'; return; }
+    dd.appendChild(el('<div class="cli-f-h">Clients de la plateforme — clique pour remplir toute la fiche</div>'));
+    items.forEach((g,i)=>{ const r = el('<div class="cli-f-it">'+cliRowHtml(g)+'</div>'); r.onmousedown = (e)=>{ e.preventDefault(); pick(i); }; dd.appendChild(r); });
+    mark(); dd.style.display = 'block'; };
+  input.addEventListener('input', draw);
+  input.addEventListener('focus', ()=>{ if(String(input.value||'').trim()) draw(); });
+  input.addEventListener('blur', ()=>setTimeout(close, 180));
+  input.addEventListener('keydown', e=>{ if(dd.style.display==='none' || !items.length) return;
+    if(e.key==='ArrowDown' || e.key==='ArrowUp'){ e.preventDefault(); hi = (hi + (e.key==='ArrowDown'?1:-1) + items.length) % items.length; mark(); }
+    else if(e.key==='Enter'){ e.preventDefault(); e.stopImmediatePropagation(); pick(hi); }
+    else if(e.key==='Escape'){ close(); } }, true);
+}
+function cliFindGroup(nom, tel){ const tk = cliTelKey(tel), nk = normName(nom); if(!tk && !nk) return null; const gs = cliGroupsCached();
+  return (tk && gs.find(g=>Array.from(g.tels).some(x=>cliTelKey(x)===tk))) || (nk && gs.find(g=>Array.from(g.noms).some(n=>normName(n)===nk))) || null; }
+// fiche complète du client (toutes les infos de tous les départements)
+function cliCardEl(nom, tel){
+  const g = cliFindGroup(nom, tel); if(!g) return null; const i = cliGroupInfo(g); const adm = view.role==='admin';
+  const parts = []; if(g.cmds.length) parts.push(g.cmds.length+' commande'+(g.cmds.length>1?'s':'')+' confection'); if(g.ps.length) parts.push(g.ps.length+' personnalisation'+(g.ps.length>1?'s':'')); if(g.tr.length) parts.push(g.tr.length+' vente'+(g.tr.length>1?'s':'')+' tissu'); if(g.sm.length) parts.push(g.sm.length+' achat'+(g.sm.length>1?'s':'')+' magasin');
+  return el('<div class="cli-card"><div class="cli-card-h">👤 <b>'+esc(i.nom)+'</b>'+(i.cref?' <span class="cli-ref">'+esc(i.cref)+'</span>':'')+' '+cliSrcBadges(g)+'</div>'
+    +'<div class="cli-card-g"><div><span>Téléphone</span><b>'+esc(Array.from(g.tels).join(' / ')||'—')+'</b></div><div><span>Email</span><b>'+esc(Array.from(g.emails).join(', ')||'—')+'</b></div><div><span>Adresse</span><b>'+esc(i.adresse||'—')+'</b></div><div><span>Wilaya / commune</span><b>'+esc([i.wilaya,i.commune].filter(Boolean).join(', ')||'—')+'</b></div></div>'
+    +'<div class="cli-card-f">'+(parts.length?parts.join(' · '):'Aucun achat pour l\'instant')+(g.last && g.last!=='9999'?' · dernier : '+fmtDate(g.last):'')+(adm && g.ca?' · CA <b>'+fmtDA(g.ca)+'</b>':'')+(g.noms.size>1?'<br><small>Aussi enregistré sous : '+esc(Array.from(g.noms).slice(1).join(', '))+'</small>':'')+'</div></div>');
+}
+// branche la recherche sur une fenêtre (champ nom + champ téléphone) ; onPick remplit les données puis render()
+function cliFinderModal(m, nameSel, telSel, onPick, cardAfter, nom, tel){
+  const ni = nameSel ? m.querySelector(nameSel) : null, ti = telSel ? m.querySelector(telSel) : null;
+  if(ni) cliFinder(ni, onPick); if(ti) cliFinder(ti, onPick);
+  if(cardAfter && (String(nom||'').trim() || cliTelKey(tel))){ const c = cliCardEl(nom, tel); if(c) cardAfter.parentNode.insertBefore(c, cardAfter.nextSibling); }
+}
+function cliDupMsg(nom, tel, src){ const tk = cliTelKey(tel); if(!tk) return ''; const g = cliGroupsCached(true).find(x=>Array.from(x.tels).some(t=>cliTelKey(t)===tk)); if(!g) return '';
+  if(Array.from(g.noms).some(n=>normName(n)===normName(nom))) return ''; return 'Ce numéro existe déjà pour « '+cliGroupInfo(g).nom+' » ('+Array.from(g.src).map(k=>(CLI_SRC[k]||[k])[0]).join(', ')+'). Enregistrer quand même ?'; }
+// synchronise les fiches d'un même client entre départements : on complète seulement les cases vides (rien n'est écrasé)
+function cliSyncAll(){
+  const recs = []; (DATA.clients||[]).forEach(c=>recs.push(c)); try{ PS().clients.forEach(c=>recs.push(c)); TR().clients.forEach(c=>recs.push(c)); SMD().clients.forEach(c=>recs.push(c)); }catch(e){}
+  const byTel = new Map(), byName = new Map(), groups = [];
+  recs.forEach(r=>{ if(!r) return; const nk = normName(r.nom); if(!nk) return; const tk = cliTelKey(r.tel);
+    let g = tk ? byTel.get(tk) : null;
+    if(!g){ const gn = byName.get(nk); if(gn && (!tk || !gn.tk || gn.tk===tk)) g = gn; }
+    if(!g){ g = {recs:[], tk:''}; groups.push(g); }
+    g.recs.push(r); if(tk){ if(!g.tk) g.tk = tk; if(!byTel.has(tk)) byTel.set(tk, g); } if(!byName.has(nk)) byName.set(nk, g); });
+  let n = 0;
+  groups.forEach(g=>{ if(g.recs.length<2) return; ['tel','email','adresse','wilaya','commune','cref'].forEach(k=>{ const v = g.recs.map(r=>r[k]).find(x=>x!=null && String(x).trim()); if(!v) return; g.recs.forEach(r=>{ if(r[k]==null || !String(r[k]).trim()){ r[k] = v; n++; } }); }); });
+  if(n) CLI_CACHE = null; return n;
+}
 function renderClientsDept(w, wrap){
   const adm = view.role==='admin';
   view.cli = view.cli || {q:'', src:'', manque:false};
@@ -6024,6 +6105,9 @@ function renderSmBlNew(){
       render(); };
     w.appendChild(ci); w.appendChild(dl); g.appendChild(w); }
   { const w = el('<div><label>Téléphone du client</label></div>'); const i = document.createElement('input'); i.setAttribute('data-k','tel'); i.value = d.clientTel; i.disabled = !!d.clientId; i.oninput = ()=>{ d.clientTel = i.value; }; w.appendChild(i); g.appendChild(w); }
+  { const pickBL = (ci, grp)=>{ const c = cliAddTo('sm', grp); if(!c) return; d.clientId = c.id; d.clientNom = c.nom; d.clientTel = c.tel||''; if(c.tarif && c.tarif!==d.tarif){ d.tarif = c.tarif; d.lignes.forEach(l=>{ l.prix = smBLPrix(d, l.varId); }); } render(); };
+    cliFinder(g.querySelector('input[data-k=client]'), pickBL); const ti = g.querySelector('input[data-k=tel]'); if(ti && !ti.disabled) cliFinder(ti, pickBL);
+    const c0 = d.clientId ? s.clients.find(x=>x.id===d.clientId) : null; const cc = cliCardEl(c0 ? c0.nom : d.clientNom, c0 ? c0.tel : d.clientTel); if(cc){ cc.style.gridColumn = '1/-1'; g.appendChild(cc); } }
   { const w = el('<div><label>Date'+(view.role==='admin'?'':' (fixée automatiquement)')+'</label></div>'); const i = document.createElement('input'); i.type = 'date'; i.value = d.date; i.setAttribute('data-k','date');
     if(view.role!=='admin'){ i.disabled = true; if(!d.editId) d.date = todayISO(); i.value = d.date; }
     i.onchange = ()=>{ if(view.role!=='admin') return; d.date = i.value || todayISO(); }; w.appendChild(i); g.appendChild(w); }
@@ -7634,6 +7718,8 @@ function smPanelComptoir(panel){
   smPoolOthers().forEach(g=>dl.appendChild(new Option(smPoolLabel(g))));
   ci.onchange = ()=>{ const v = ci.value.trim(); { const pg = smPoolFind(v); if(pg){ const nc = cliAddTo('sm', pg); if(nc){ pos.clientId = nc.id; if(nc.tarif && nc.tarif!==(pos.tarif||'detail')){ pos.tarif = nc.tarif; } saveState('Client '+nc.nom+' ajouté au magasin'); return; } } } const c = s.clients.find(x=>smClientLabel(x)===v) || s.clients.find(x=>v && (smUp(x.tel)===smUp(v) || smUp(x.ref)===smUp(v) || normName(x.nom)===normName(v))); pos.clientId = c ? c.id : ''; if(c && c.tarif && c.tarif!==(pos.tarif||'detail')){ pos.tarif = c.tarif; (pos.cart||[]).forEach(x=>{ delete x.prix; }); showToast('Tarif '+smTarifLabel(c.tarif)+' appliqué pour '+c.nom); } if(!c && v) showToast('Client introuvable : clique sur « + Nouveau »'); render(); };
   crow.appendChild(ci); crow.appendChild(dl);
+  { const w0 = el('<div style="flex:1;min-width:0"></div>'); crow.appendChild(w0); w0.appendChild(ci); ci.style.width = '100%'; ci.placeholder = 'Client de passage — ou nom / téléphone';
+    cliFinder(ci, (inf, grp)=>{ const had = SMD().clients.length; const c = cliAddTo('sm', grp); if(!c) return; pos.clientId = c.id; if(c.tarif && c.tarif!==(pos.tarif||'detail')){ pos.tarif = c.tarif; (pos.cart||[]).forEach(x=>{ delete x.prix; }); showToast('Tarif '+smTarifLabel(c.tarif)+' appliqué pour '+c.nom); } if(SMD().clients.length>had) saveState('Client '+c.nom+' ajouté au magasin'); else render(); }); }
   const nc = el('<button class="btn small" type="button">+ Nouveau</button>'); nc.onclick = ()=>{ const c = smQuickClient(); if(c){ pos.clientId = c.id; saveState('Client ajouté : '+c.nom); } };
   crow.appendChild(nc);
   if(pos.clientId){ const x = el('<button class="btn small" type="button">✕</button>'); x.onclick = ()=>{ pos.clientId = ''; pos.pts = ''; render(); }; crow.appendChild(x); }
@@ -8425,6 +8511,7 @@ function renderSmModal(){
     m.appendChild(el('<h2>'+(M.mode==='create' ? (isF?'Nouveau fournisseur':'Nouveau client '+esc(d.ref)) : (isF?'Fournisseur ':'Client ')+esc(d.nom))+'</h2>'));
     let r = frow(); field(r, 'Nom *', d, 'nom'); if(isF) field(r, 'Contact', d, 'contact');
     r = frow(); field(r, isF?'Téléphone':'Téléphone *', d, 'tel'); field(r, isF?'Email':'Email *', d, 'email', {type:'email'});
+    if(!isF && M.mode==='create'){ const pickS = (i)=>{ const ex = s.clients.find(c=>normName(c.nom)===normName(i.nom) || (i.tel && cliTelKey(c.tel)===cliTelKey(i.tel))); if(ex){ if(confirm('« '+ex.nom+' » existe déjà dans les clients du magasin. Ouvrir sa fiche ?')){ view.smModal = {type:'client', mode:'edit', data:JSON.parse(JSON.stringify(ex))}; render(); } return; } ['nom','tel','email','adresse','wilaya','commune','cref'].forEach(k=>{ if(i[k]) d[k] = i[k]; }); render(); }; cliFinder(m.querySelector('input[data-k=nom]'), pickS); cliFinder(m.querySelector('input[data-k=tel]'), pickS); }
     r = frow(); if(isF){ field(r, 'Ville', d, 'ville'); field(r, 'Délai de livraison (jours)', d, 'delai', {type:'number'}); } else { field(r, 'Wilaya', d, 'wilaya'); field(r, 'Commune', d, 'commune'); }
     if(!isF){ r = frow(); field(r, 'Adresse', d, 'adresse'); field(r, 'Solde / crédit (DA)', d, 'solde', {type:'number'}); field(r, 'Code client (ancien logiciel)', d, 'codeExt');
       r = frow(); { const w = el('<div><label>Tarif habituel (appliqué en caisse)</label></div>'); const sl = document.createElement('select'); sl.setAttribute('data-k','tarif'); SM_TARIFS.forEach(([k,l])=>{ const o = document.createElement('option'); o.value = k; o.textContent = l; if(k===(d.tarif||'detail')) o.selected = true; sl.appendChild(o); }); sl.onchange = ()=>{ d.tarif = sl.value; }; w.appendChild(sl); r.appendChild(w); } }
@@ -8437,6 +8524,7 @@ function renderSmModal(){
       if(!isF && !cliTelOk(d.tel)){ alert('Le téléphone du client est obligatoire.'); return; }
       if(!isF && !cliMailOk(d.email)){ alert('L’email du client est obligatoire (ex : nom@gmail.com).'); return; }
       if(!isF && String(d.tel||'').trim()){ const o = s.clients.find(c=>c.id!==d.id && smUp(c.tel)===smUp(d.tel)); if(o && !confirm('Ce numéro existe déjà pour '+o.nom+' ('+(o.ref||'')+'). Enregistrer quand même ?')) return; }
+      if(!isF && M.mode==='create' && !s.clients.some(c=>smUp(c.tel)===smUp(d.tel))){ const dm = cliDupMsg(d.nom, d.tel); if(dm && !confirm(dm)) return; }
       const i = arr.findIndex(x=>x.id===d.id); if(i>=0) arr[i] = d; else { d.creeLe = psNow(); arr.push(d); }
       view.smModal = null; saveState((isF?'Fournisseur':'Client')+' enregistré : '+d.nom);
     };
@@ -11127,6 +11215,7 @@ function renderClientModal(){
   }
   frow([ field('Nom du client *', data.nom, v=>data.nom=v, 'text', 'ex : Boutique Amel') ]);
   frow([ field('Téléphone *', data.tel, v=>data.tel=v, 'tel', 'ex : 0555 12 34 56'), field('Email *', data.email, v=>data.email=v, 'email', 'ex : nom@gmail.com') ]);
+  if(mode==='create'){ const ins = m.querySelectorAll('input'); const pickC = (i)=>{ const ex = (DATA.clients||[]).find(c=>normName(c.nom)===normName(i.nom) || (i.tel && cliTelKey(c.tel)===cliTelKey(i.tel))); if(ex){ if(confirm('« '+ex.nom+' » existe déjà dans les clients Confection. Ouvrir sa fiche ?')){ view.clientModal = {mode:'edit', data:JSON.parse(JSON.stringify(ex)), oldName:ex.nom}; render(); } return; } ['nom','tel','email','adresse','wilaya','commune','cref'].forEach(k=>{ if(i[k]) data[k] = i[k]; }); render(); }; cliFinder(ins[0], pickC); cliFinder(ins[1], pickC); }
   frow([ field('Adresse', data.adresse, v=>data.adresse=v, 'text', 'N°, rue, quartier…') ]);
   const wWrap = el('<div></div>'); wWrap.appendChild(el('<label>Wilaya</label>'));
   const wSel = document.createElement('select');
@@ -11155,6 +11244,7 @@ function renderClientModal(){
     if(!cliTelOk(data.tel)){ alert('Le téléphone du client est obligatoire.'); return; }
     if(!cliMailOk(data.email)){ alert('L’email du client est obligatoire (ex : nom@gmail.com).'); return; }
     if((DATA.clients||[]).some(c=>c.id!==data.id && normName(c.nom)===normName(nom))){ alert('Un client avec ce nom existe déjà.'); return; }
+    if(mode==='create'){ const dm = cliDupMsg(nom, data.tel); if(dm && !confirm(dm)) return; }
     data.nom = nom; data.tel = String(data.tel||'').trim(); data.email = String(data.email||'').trim(); data.adresse = String(data.adresse||'').trim(); data.commune = String(data.commune||'').trim();
     DATA.clients = DATA.clients || [];
     if(mode==='create'){
@@ -11366,9 +11456,12 @@ function renderModal(){
     comboField('Client *', data.client, clientNames(), v=>{ data.client=v; const c = cliLookup(v); if(c){ const ti = m.querySelector('input[data-k=clientTel]'), ei = m.querySelector('input[data-k=clientEmail]'); if(ti && !ti.value.trim() && c.tel){ ti.value = c.tel; data.clientTel = c.tel; } if(ei && !ei.value.trim() && c.email){ ei.value = c.email; data.clientEmail = c.email; } } }, 'Nouveau client…')
   ]);
   { cliPrefill(data);
+    { const sw = el('<div class="cli-f-row"><label>🔍 Chercher le client (nom, téléphone ou DJ-…)</label></div>'); const si = document.createElement('input'); si.className = 'cli-f-search'; si.placeholder = 'ex : 0555 12 34 56 ou Boutique Amel'; sw.appendChild(si); m.appendChild(sw);
+      cliFinder(si, (i)=>{ data.client = i.nom; if(i.tel) data.clientTel = i.tel; if(i.email) data.clientEmail = i.email; render(); }); }
     const cr = el('<div class="frow cli-contact"></div>');
     [['Téléphone du client *','clientTel','tel','0555 12 34 56'],['Email du client *','clientEmail','email','nom@gmail.com']].forEach(([l,k,t,ph])=>{ const w0 = el('<div><label>'+l+'</label></div>'); const i = document.createElement('input'); i.type = t; i.placeholder = ph; i.value = data[k]||''; i.setAttribute('data-k', k); i.oninput = ()=>{ data[k] = i.value; }; w0.appendChild(i); cr.appendChild(w0); });
     m.appendChild(cr);
+    cliFinderModal(m, null, 'input[data-k=clientTel]', (i)=>{ data.client = i.nom; if(i.tel) data.clientTel = i.tel; if(i.email) data.clientEmail = i.email; render(); }, cr, data.client, data.clientTel);
     if(!data.pourSM) m.appendChild(el('<div class="cli-hint">Téléphone et email obligatoires : sans eux, la commande n’est pas acceptée.</div>')); }
   // Commercial responsable du suivi de cette commande
   const comWrap = el('<div></div>');
@@ -12279,6 +12372,7 @@ function renderTricoModal(){
       m.appendChild(el('<div class="cl-kpis" style="margin:0 0 12px"><div class="cl-kpi"><span>Chiffre d\'affaires</span><b>'+fmtDA(st.ca)+'</b></div><div class="cl-kpi"><span>Payé</span><b>'+fmtDA(st.paye)+'</b></div><div class="cl-kpi"><span>Reste</span><b style="color:'+(st.reste>0?'#E0392D':'#1E7A34')+'">'+fmtDA(st.reste)+'</b></div></div>'));
     }
     frow([field('Nom du client *','nom',{ph:'ex : Atelier Amine'}), field('Téléphone','tel',{type:'tel', ph:'ex : 0555 12 34 56'})]);
+    if(mode==='create'){ const pickT = (i)=>{ const ex = t.clients.find(c=>normName(c.nom)===normName(i.nom) || (i.tel && cliTelKey(c.tel)===cliTelKey(i.tel))); if(ex){ if(confirm('« '+ex.nom+' » existe déjà dans les clients Tricotage. Ouvrir sa fiche ?')){ view.tricoModal = {type:'client', mode:'edit', data:JSON.parse(JSON.stringify(ex)), oldName:ex.nom}; render(); } return; } ['nom','tel','email','adresse','wilaya','commune','cref'].forEach(k=>{ if(i[k]) data[k] = i[k]; }); render(); }; cliFinder(m.querySelector('input[data-k=nom]'), pickT); cliFinder(m.querySelector('input[data-k=tel]'), pickT); }
     frow([field('Adresse','adresse')]);
     frow([select('Wilaya','wilaya',[['','— Choisir —']].concat((typeof WILAYA_LABELS!=='undefined'?WILAYA_LABELS:[]).map(l=>[l,l]))), field('Commune','commune')]);
     frow([field('Note','note')]);
@@ -12377,6 +12471,7 @@ function renderTricoModal(){
     const fC = field('Client *','client',{list:'dl-tr-clients', ph:'Nom du client'}); fC.querySelector('input').addEventListener('change', ()=>{ cliPrefill(data); const a = m.querySelector('input[data-k=clientTel]'), b = m.querySelector('input[data-k=clientEmail]'); if(a && !a.value) a.value = data.clientTel||''; if(b && !b.value) b.value = data.clientEmail||''; });
     frow([fD, fC]);
     cliPrefill(data); frow([field('Téléphone du client *','clientTel',{type:'tel', ph:'0555 12 34 56'}), field('Email du client *','clientEmail',{type:'email', ph:'nom@gmail.com'})]);
+    cliFinderModal(m, 'input[data-k=client]', 'input[data-k=clientTel]', (ci)=>{ data.client = ci.nom; if(ci.tel) data.clientTel = ci.tel; if(ci.email) data.clientEmail = ci.email; render(); }, m.querySelector('input[data-k=clientTel]').closest('.frow'), data.client, data.clientTel);
     // stock disponible : cliquer pour ajouter
     const dispo = trFiniStock(mode==='edit'?data.id:null).filter(x=>x.stock>0.01);
     const lotsDispo = t.prods.filter(p=>p.dateStock && trLotVendu(p, mode==='edit'?data.id:null).reste>0.01);
@@ -12438,6 +12533,7 @@ function renderTricoModal(){
       const nom = String(data.nom||'').trim();
       if(!nom){ alert('Le nom du client est obligatoire.'); return; }
       if(t.clients.some(c=>c.id!==data.id && normName(c.nom)===normName(nom))){ alert('Un client avec ce nom existe déjà.'); return; }
+      if(mode==='create'){ const dm = cliDupMsg(nom, data.tel); if(dm && !confirm(dm)) return; }
       data.nom = nom; data.tel = String(data.tel||'').trim();
       const oldName = view.tricoModal.oldName;
       if(mode==='edit' && oldName && normName(oldName)!==normName(nom)) t.ventes.forEach(v=>{ if(normName(v.client)===normName(oldName)) v.client = nom; });
@@ -13454,6 +13550,7 @@ function renderPsModal(){
       });
       tw.appendChild(row); frow([tw, field('Client *','client',{list:'dl-ps-clients'})]); }
     if(!data.cmdId && data.auto!=='echantillon' && data.auto!=='crea'){ cliPrefill(data); frow([field('Téléphone du client *','clientTel',{type:'tel', ph:'0555 12 34 56'}), field('Email du client *','clientEmail',{type:'email', ph:'nom@gmail.com'})]); }
+    if(!data.cmdId){ const lastRow = m.querySelector('input[data-k=clientTel]') ? m.querySelector('input[data-k=clientTel]').closest('.frow') : (m.querySelector('input[data-k=client]')||{}).closest ? m.querySelector('input[data-k=client]').closest('.frow') : null; cliFinderModal(m, 'input[data-k=client]', 'input[data-k=clientTel]', (ci)=>{ data.client = ci.nom; if(ci.tel) data.clientTel = ci.tel; if(ci.email) data.clientEmail = ci.email; render(); }, lastRow, data.client, data.clientTel); }
     frow([field('Article / support','article',{list:'dl-ps-articles', ph:'ex : T-shirt, Hoodie, Casquette'})]);
     // tissu du support + sa couleur, et autres tissus (comme dans les commandes)
     { const tlist = Object.keys((DATA.lists||{}).tissus||{}).sort();
@@ -13575,6 +13672,7 @@ function renderPsModal(){
   if(type==='client'){
     if(mode==='edit'){ const st = psClientStats(Object.assign({}, data, {nom:view.psModal.oldName||data.nom})); m.appendChild(el('<div class="cl-kpis" style="margin:0 0 12px"><div class="cl-kpi"><span>Chiffre d\'affaires</span><b>'+fmtDA(st.ca)+'</b></div><div class="cl-kpi"><span>Payé</span><b>'+fmtDA(st.paye)+'</b></div><div class="cl-kpi"><span>Reste</span><b style="color:'+(st.reste>0?'#E0392D':'#1E7A34')+'">'+fmtDA(st.reste)+'</b></div></div>')); }
     frow([field('Nom du client *','nom'), field('Téléphone','tel',{type:'tel'})]);
+    if(mode==='create'){ const pickP = (i)=>{ const ex = p.clients.find(c=>normName(c.nom)===normName(i.nom) || (i.tel && cliTelKey(c.tel)===cliTelKey(i.tel))); if(ex){ if(confirm('« '+ex.nom+' » existe déjà dans les clients Personnalisation. Ouvrir sa fiche ?')){ view.psModal = {type:'client', mode:'edit', data:JSON.parse(JSON.stringify(ex)), oldName:ex.nom}; render(); } return; } ['nom','tel','email','adresse','wilaya','commune','cref'].forEach(k=>{ if(i[k]) data[k] = i[k]; }); render(); }; cliFinder(m.querySelector('input[data-k=nom]'), pickP); cliFinder(m.querySelector('input[data-k=tel]'), pickP); }
     frow([field('Adresse','adresse')]);
     frow([select('Wilaya','wilaya',[['','— Choisir —']].concat((typeof WILAYA_LABELS!=='undefined'?WILAYA_LABELS:[]).map(l=>[l,l]))), field('Commune','commune')]);
     frow([field('Note','note')]);
@@ -13624,6 +13722,7 @@ function renderPsModal(){
       const nom = String(data.nom||'').trim();
       if(!nom){ alert('Le nom du client est obligatoire.'); return; }
       if(p.clients.some(c=>c.id!==data.id && normName(c.nom)===normName(nom))){ alert('Un client avec ce nom existe déjà.'); return; }
+      if(mode==='create'){ const dm = cliDupMsg(nom, data.tel); if(dm && !confirm(dm)) return; }
       data.nom = nom;
       const oldName = view.psModal.oldName;
       if(mode==='edit' && oldName && normName(oldName)!==normName(nom)) p.jobs.forEach(j=>{ if(normName(j.client)===normName(oldName)) j.client = nom; });
@@ -15413,6 +15512,7 @@ async function doSave(){
 
 async function saveState(toastMsg){
   try{ matSync(); }catch(e){ console.log('matSync', e); }
+  try{ cliSyncAll(); }catch(e){ console.log('cliSync', e); }
   render();
   const ok = await saveToSupabase();
   if(!ok){
