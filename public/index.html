@@ -786,6 +786,12 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .dec-q{border:2px solid #001D51;border-radius:10px;padding:8px 10px;font-size:14px;flex:1 1 260px;min-width:200px;box-sizing:border-box;background:#fff}
 .dec-pb{font-size:11px;color:#E0392D;font-weight:700;margin-top:3px;white-space:normal;max-width:220px}
 .dec-open{border:3px solid #6B4226;border-radius:14px;padding:10px;margin-top:12px;background:#FFF8EE}.dec-open-h{font-weight:900;color:#6B4226;margin-bottom:8px;font-size:14px}
+.bl-ret-b{border-color:#E0392D !important;color:#E0392D !important}
+.blps-sel{flex:1 1 260px;min-width:0;max-width:100%}.blps-link{flex-wrap:wrap;gap:6px}
+.blps-act{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.blps-comb{border:3px solid #B83280;border-radius:14px;background:#FFF5FA;padding:8px 10px;margin:8px 0}.blps-h{font-weight:900;color:#B83280;margin-bottom:6px}
+.blps-g{display:flex;gap:6px;flex-wrap:wrap}.blps-g div{flex:1;min-width:120px;background:#fff;border:2px solid #001D51;border-radius:10px;padding:5px 8px}.blps-g .t{background:#001D51;color:#fff}.blps-g .t b{color:#FFC933}
+.blps-g span{display:block;font-size:10.5px;opacity:.75}.blps-g b{font-size:15px}.blps-g small{display:block;font-size:11px}.blps-st{font-size:12.5px;margin-top:6px}
 .bl-etats{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:2px 0 10px}.bl-etats span{font-size:12px;font-weight:800;margin-right:2px}
 .bl-etat-b{border:2px solid #001D51;background:#fff;border-radius:99px;padding:3px 10px;font:800 12px Arial,sans-serif;cursor:pointer;color:#001D51}.bl-etat-b.on{background:#001D51;color:#FFC933}.bl-etat-b i{font-style:normal;opacity:.75;margin-left:2px}
 .smk-float{display:none}
@@ -2105,8 +2111,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.1.6';
-const APP_BUILD = 158;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.1.7';
+const APP_BUILD = 159;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -6406,7 +6412,7 @@ function smBLPayer(b){
 function blEtat(b){
   if(b.annule) return 'annule';
   const L = (b.suivi||[]);
-  for(let i=L.length-1;i>=0;i--){ const t = String(L[i].txt||''); const k = BL_SUIVI_RAPIDE.find(x=>t===x || t.indexOf(x)===0); if(k) return k; if(/^Yalidine : .*livr[ée]/i.test(t) && !/tentative|sorti|échec|echec/i.test(t)) return 'Livré au client'; }
+  for(let i=L.length-1;i>=0;i--){ const t = String(L[i].txt||''); const k = BL_SUIVI_RAPIDE.find(x=>t===x || t.indexOf(x)===0); if(k) return k; if(/^Yalidine : .*(retour|échec|echec|refus)/i.test(t)) return 'Retour'; if(/^Yalidine : .*livr[ée]/i.test(t) && !/tentative|sorti|échec|echec/i.test(t)) return 'Livré au client'; }
   if(b.persoId){ const pj = psJob(b.persoId); if(pj && !pj.recuLe) return 'perso'; }
   return 'aucun';
 }
@@ -6595,7 +6601,7 @@ function smColorChips(m, d, g){
   return box;
 }
 // ---- BL libre : afficher, modifier, suivi (tracking) ----
-const BL_SUIVI_RAPIDE = ['En préparation','Expédié','En cours de livraison','Livré au client','Paiement reçu'];
+const BL_SUIVI_RAPIDE = ['En préparation','Expédié','En cours de livraison','Livré au client','Paiement reçu','Retour'];
 function smBLEdit(b){
   if(!b || b.annule) return;
   view.smBlView = null;
@@ -6613,6 +6619,20 @@ function smBLApplyEdit(b, d, tot){
   Object.assign(b, {date:d.date, clientId:d.clientId, clientNom:String(d.clientNom).trim(), clientTel:d.clientId ? '' : String(d.clientTel||'').trim(), tarif:d.tarif, lignes:nl,
     remise:d.remiseDA||0, remiseSaisie:trNum(d.remise)||0, remiseType:d.remiseType||'da', total:tot, paye:trNum(d.paye)||0, note:String(d.note||'').trim(), sansPrix:!!d.sansPrix, stockSorti:!!d.stock});
   b.modifs = (b.modifs||[]).concat([{le:psNow(), par:view.personId||''}]);
+}
+// colis / articles retournés : on peut remettre les articles dans le stock
+function smBLRetour(b){
+  if(!b || b.annule) return;
+  let txt = 'Retour';
+  if(b.stockSorti && !b.stockRetourne){
+    const n = (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0);
+    if(confirm('Retour du bon '+b.no+'.\n\nRemettre les '+n+' article(s) dans le stock ?\n(OK = oui, remettre au stock · Annuler = noter le retour sans toucher au stock)')){
+      (b.lignes||[]).forEach(l=>SMD().mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:trNum(l.qte), motif:'bl', ref:b.no, note:'retour', par:view.personId||''}));
+      b.stockSorti = false; b.stockRetourne = psNow(); b.stockRetournePar = view.personId||''; txt = 'Retour — '+n+' article(s) remis en stock';
+    }
+  }
+  b.retourLe = b.retourLe || psNow();
+  smBLAddSuivi(b, txt);
 }
 function smBLAddSuivi(b, txt){
   txt = String(txt||'').trim(); if(!txt) return;
@@ -6639,6 +6659,20 @@ function renderSmBlView(){
   m.appendChild(el('<div class="sm-bl-tot">'+(trNum(b.remise)?'<span>Remise : '+fmtDA(b.remise)+'</span>':'')+'<b>Total : '+fmtDA(b.total)+'</b><span>Payé : '+fmtDA(b.paye)+'</span>'+(reste>0&&!b.annule?'<span class="r">Reste : '+fmtDA(reste)+'</span>':'<span style="color:#1E7A34;font-weight:800">'+(b.annule?'':'Payé ✓')+'</span>')+'</div>'));
   if(b.modifs && b.modifs.length){ const lm = b.modifs[b.modifs.length-1]; m.appendChild(el('<div class="doc-nos">Modifié '+b.modifs.length+' fois · dernière fois le '+fmtDT(lm.le)+(lm.par?' par '+esc(crPersonName(lm.par)||''):'')+'</div>')); }
   if(b.persoId){ const pj = psJob(b.persoId); if(pj) m.appendChild(el('<div class="yal-bl-box" style="border-color:#B83280"><b>🎨 Personnalisation :</b> <span><b>'+esc(pj.ref)+'</b> · '+esc(psTechLabel(pj))+' · étape <b>'+esc(psStepLabel(pj, psEtape(pj).i))+'</b>'+(pj.recuLe?' · ✓ reçue':'')+'</span></div>')); }
+  { const pj = b.persoId ? psJob(b.persoId) : null;
+    if(pj){ const bx = el('<div class="blps-act"></div>');
+      if(blPsCanOpen()){ const o = el('<button class="btn small primary">🎨 Ouvrir la personnalisation '+esc(pj.ref)+'</button>'); o.onclick = ()=>{ view.smBlView = null; view.psView = pj.id; render(); }; bx.appendChild(o); }
+      if(smIsAdmin() && !b.annule){ const u = el('<button class="btn small">Détacher</button>'); u.onclick = ()=>{ if(!confirm('Détacher la personnalisation '+pj.ref+' de ce bon ?')) return; blPsUnlink(b); saveState(b.no+' : personnalisation détachée'); }; bx.appendChild(u); }
+      m.appendChild(bx); m.appendChild(el(blPsCombine(b, pj))); }
+    else if(!b.annule){
+      const bx = el('<div class="yal-bl-box blps-link" style="border-color:#B83280"><b>🎨 Personnalisation :</b> </div>');
+      const cands = blPsCandidats(b);
+      if(cands.length){ const sl = document.createElement('select'); sl.className = 'blps-sel'; sl.appendChild(new Option('— Relier à une commande de personnalisation existante —', ''));
+        cands.forEach(j=>sl.appendChild(new Option(j.ref+' · '+(j.client||'sans client')+' · '+psTechLabel(j)+' · '+(j.article||'')+' · '+trNum(j.quantite)+' pcs'+(blSameClient(b,j)?'  ★ même client':''), j.id)));
+        const ok = el('<button class="btn small primary">🔗 Relier</button>'); ok.onclick = ()=>{ const j = psJob(sl.value); if(!j){ alert('Choisis une commande de personnalisation.'); return; } blPsLink(b, j); saveState(b.no+' relié à la personnalisation '+j.ref); };
+        bx.appendChild(sl); bx.appendChild(ok); }
+      const nw = el('<button class="btn small">+ Nouvelle personnalisation pour ce bon</button>'); nw.onclick = ()=>smBLEdit(b); bx.appendChild(nw);
+      m.appendChild(bx); } }
   { const yi = smYal().find(x=>x.blId===b.id);
     const yw = el('<div class="yal-bl-box"><b>🚚 Yalidine :</b> </div>');
     if(yi){ yw.appendChild(el('<span><b class="sm-bl-no">'+esc(yi.tracking)+'</b> '+yalPill(yi)+'</span>')); const r = el('<button class="btn small">↻ Vérifier</button>'); r.onclick = ()=>yalRefresh([yi]); yw.appendChild(r); }
@@ -6650,7 +6684,7 @@ function renderSmBlView(){
   m.appendChild(el('<div class="grp-head" style="background:#001D51;margin-top:12px">Suivi de la livraison (visible par le client)</div>'));
   const sh = smBLSuiviHtml(b, false); m.appendChild(el(sh || '<div class="bl-suivi"><small>Aucune étape de suivi pour le moment.</small></div>'));
   if(!b.annule){
-    const qb = el('<div class="bl-quick"></div>'); BL_SUIVI_RAPIDE.forEach(t=>{ const x = el('<button type="button" class="btn small">'+esc(t)+'</button>'); x.onclick = ()=>smBLAddSuivi(b, t); qb.appendChild(x); }); m.appendChild(qb);
+    const qb = el('<div class="bl-quick"></div>'); BL_SUIVI_RAPIDE.forEach(t=>{ const x = el('<button type="button" class="btn small'+(t==='Retour'?' bl-ret-b':'')+'">'+(t==='Retour'?'↩ ':'')+esc(t)+'</button>'); x.onclick = ()=>t==='Retour' ? smBLRetour(b) : smBLAddSuivi(b, t); qb.appendChild(x); }); m.appendChild(qb);
     const row = el('<div class="sm-coul-add"></div>'); const i = document.createElement('input'); i.placeholder = 'Ajouter une étape ou une note (ex : envoyé par Yalidine, n° 12345)'; i.className = 'bl-suivi-in';
     const go = ()=>smBLAddSuivi(b, i.value); i.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); go(); } };
     const bb = el('<button type="button" class="btn small primary">+ Ajouter</button>'); bb.onclick = go; row.appendChild(i); row.appendChild(bb); m.appendChild(row);
@@ -6917,6 +6951,37 @@ function blSendPerso(b, pz){
   b.suivi = (b.suivi||[]).concat([{id:smId('sv'), le:psNow(), txt:'Envoyé en personnalisation ('+psTechLabel(j)+') · '+j.ref, par:view.personId||''}]);
   psNotifyNew(j, 'bon de livraison '+b.no+(b.clientNom?' · '+b.clientNom:''));
   return j;
+}
+// ---- relier un bon de livraison et une commande de personnalisation (une seule commande pour le client) ----
+function blPsLink(b, j){
+  if(!b || !j) return;
+  if(b.persoId && b.persoId!==j.id){ const o = psJob(b.persoId); if(o){ o.blId = ''; o.blNo = ''; } }
+  if(j.blId && j.blId!==b.id){ const ob = smBLs().find(x=>x.id===j.blId); if(ob){ ob.persoId = ''; ob.persoRef = ''; } }
+  j.blId = b.id; j.blNo = b.no; b.persoId = j.id; b.persoRef = j.ref;
+  if(!String(j.client||'').trim()) j.client = b.clientNom || '';
+  if(!j.clientTel) j.clientTel = b.clientTel || ((SMD().clients.find(c=>c.id===b.clientId)||{}).tel) || '';
+  j.lienLe = psNow(); j.lienPar = view.personId||'';
+  b.suivi = (b.suivi||[]).concat([{id:smId('sv'), le:psNow(), txt:'Personnalisation '+j.ref+' ('+psTechLabel(j)+') reliée à ce bon · étape : '+psStepLabel(j, psEtape(j).i), par:view.personId||''}]);
+}
+function blPsUnlink(b){
+  if(!b || !b.persoId) return; const j = psJob(b.persoId); const ref = b.persoRef || (j && j.ref) || '';
+  if(j){ j.blId = ''; j.blNo = ''; }
+  b.persoId = ''; b.persoRef = '';
+  b.suivi = (b.suivi||[]).concat([{id:smId('sv'), le:psNow(), txt:'Personnalisation '+ref+' détachée de ce bon', par:view.personId||''}]);
+}
+function blSameClient(b, j){ const tb = cliTelKey(b.clientTel || ((SMD().clients.find(c=>c.id===b.clientId)||{}).tel)), tj = cliTelKey(j.clientTel); return (normName(b.clientNom) && normName(b.clientNom)===normName(j.client)) || (tb && tb===tj); }
+function blPsCandidats(b){ return PS().jobs.filter(j=>!j.blId && !j.cmdId && !psIsEch(j)).sort((x,y)=>((blSameClient(b,y)?1:0)-(blSameClient(b,x)?1:0)) || String(y.date||y.creeLe||'').localeCompare(String(x.date||x.creeLe||''))).slice(0, 80); }
+function psBlCandidats(j){ return smBLs().filter(b=>!b.annule && !b.persoId).sort((x,y)=>((blSameClient(y,j)?1:0)-(blSameClient(x,j)?1:0)) || String(y.creeLe||y.date).localeCompare(String(x.creeLe||x.date))).slice(0, 80); }
+function blPsCanOpen(){ return view.role==='admin' || view.role==='personnalisation' || allowedPs(currentPerson()).length>0; }
+// total combiné (bon + personnalisation) pour le client
+function blPsCombine(b, j){
+  if(!b || !j) return '';
+  const showPs = view.role==='admin' || psMoney() || smIsAdmin();
+  const tb = trNum(b.total), pb = trNum(b.paye), tp = showPs ? psTotal(j) : 0, pp = showPs ? trNum(j.paye) : 0;
+  return '<div class="blps-comb"><div class="blps-h">🧩 Commande combinée — '+esc(b.no)+' + '+esc(j.ref)+'</div><div class="blps-g">'
+    +'<div><span>Articles (bon)</span><b>'+fmtDA(tb)+'</b><small>payé '+fmtDA(pb)+'</small></div>'
+    +(showPs ? '<div><span>Personnalisation</span><b>'+(tp>0?fmtDA(tp):'à définir')+'</b><small>payé '+fmtDA(pp)+'</small></div><div class="t"><span>Total client</span><b>'+fmtDA(tb+tp)+'</b><small>reste <b>'+fmtDA(Math.max(0, tb+tp-pb-pp))+'</b></small></div>' : '')
+    +'</div><div class="blps-st">📦 Livraison : <b>'+esc(({aucun:'Sans suivi', perso:'En personnalisation', annule:'Annulé'})[blEtat(b)] || blEtat(b))+'</b> · 🎨 Personnalisation : <b>'+esc(psStepLabel(j, psEtape(j).i))+'</b>'+(j.recuLe?' · ✓ reçue au magasin':'')+'</div></div>';
 }
 // chaque étape de la personnalisation s'ajoute au suivi du bon de livraison (visible par le client)
 function psBLSync(j, txt){
@@ -7244,7 +7309,7 @@ function smPtsVendeur(q){ return Math.max(0, Math.floor(trNum(q))) * smPtsParArt
 function venduPieces(pid, per){
   per = per || 'mois'; const r = {comptoir:0, bl:0, cmd:0};
   try{ r.comptoir = smStats(per, pid).qteNet; }catch(e){}
-  try{ (SMD().bls||[]).forEach(b=>{ if(!b.annule && b.par===pid && smInPeriod(b.creeLe || (b.date+'T12:00:00'), per)) r.bl += (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0); }); }catch(e){}
+  try{ (SMD().bls||[]).forEach(b=>{ if(!b.annule && !b.stockRetourne && b.par===pid && smInPeriod(b.creeLe || (b.date+'T12:00:00'), per)) r.bl += (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0); }); }catch(e){}
   (DATA.commandes||[]).forEach(c=>{ if(c.commercialId===pid && !cmdInterne(c) && orderEtat(c).key!=='annulee' && smInPeriod((c.dateCommande||'')+'T12:00:00', per)) r.cmd += trNum(c.quantite); });
   r.total = r.comptoir + r.bl + r.cmd; r.points = smPtsVendeur(r.total);
   return r;
@@ -13194,7 +13259,7 @@ function psCommercialId(j){
 }
 function psCommercialName(j){ const id = psCommercialId(j); const p = id ? (DATA.people||[]).find(x=>x.id===id) : null; return p ? p.name : ''; }
 function psIsEch(j){ return !!j && j.type==='echantillon'; }
-function psEchTag(j, small){ return psIsEch(j) ? ' <span class="ps-ech'+(small?' sm':'')+'">ÉCHANTILLON</span>' : ''; }
+function psEchTag(j, small){ return (psIsEch(j) ? ' <span class="ps-ech'+(small?' sm':'')+'">ÉCHANTILLON</span>' : '')+(j && j.blId ? ' <span class="ps-bl-tag">📦 '+esc(j.blNo||'BL')+'</span>' : ''); }
 function psComTag(j, small){ const n = psCommercialName(j); return n ? '<span class="ps-com'+(small?' sm':'')+'">Commercial : <b>'+esc(n)+'</b></span>' : ''; }
 function psBlankJob(technique){
   const p = PS();
@@ -13688,6 +13753,21 @@ function renderPsView(){
       +(j.notes?'<br><b>Notes :</b> '+esc(j.notes):'');
     grid.appendChild(info);
     m.appendChild(grid);
+    { const bl = j.blId ? smBLs().find(x=>x.id===j.blId) : null;
+      if(bl){ const reste = Math.max(0, trNum(bl.total)-trNum(bl.paye)); const ls = (bl.suivi||[]).slice(-1)[0];
+        const bx = el('<div class="yal-bl-box" style="border-color:#001D51;flex-wrap:wrap"><b>📦 Bon de livraison du magasin :</b> <span><b class="sm-bl-no">'+esc(bl.no)+'</b> · '+esc(bl.clientNom||'')+' · '+(bl.lignes||[]).map(l=>esc(l.nom+' '+(l.label||''))+' ×'+trNum(l.qte)).join(', ')+(ls?'<br><small>📍 '+esc(ls.txt)+' — '+fmtDT(ls.le)+'</small>':'')+(bl.annule?' <span class="pill probleme">ANNULÉ</span>':'')+'</span></div>');
+        if(smCanAccess()){ const o = el('<button class="btn small primary">📦 Ouvrir le bon</button>'); o.onclick = ()=>{ view.psView = null; view.smBlView = bl.id; render(); }; bx.appendChild(o); }
+        if(view.role==='admin'){ const u = el('<button class="btn small">Détacher</button>'); u.onclick = ()=>{ if(!confirm('Détacher le bon '+bl.no+' de cette personnalisation ?')) return; blPsUnlink(bl); saveState(j.ref+' : bon '+bl.no+' détaché'); }; bx.appendChild(u); }
+        m.appendChild(bx); m.appendChild(el(blPsCombine(bl, j))); }
+      else if(!j.cmdId && !psIsEch(j) && (view.role==='admin' || smCanAccess() || blPsCanOpen())){
+        const cands = psBlCandidats(j);
+        const bx = el('<div class="yal-bl-box blps-link" style="border-color:#001D51"><b>📦 Magasin :</b> </div>');
+        if(cands.length){ const sl = document.createElement('select'); sl.className = 'blps-sel'; sl.appendChild(new Option('— Relier à un bon de livraison du magasin —', ''));
+          cands.forEach(b=>sl.appendChild(new Option(b.no+' · '+(b.clientNom||'')+' · '+(b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0)+' pcs · '+fmtDA(b.total)+(blSameClient(b,j)?'  ★ même client':''), b.id)));
+          const ok = el('<button class="btn small primary">🔗 Relier</button>'); ok.onclick = ()=>{ const b = smBLs().find(x=>x.id===sl.value); if(!b){ alert('Choisis un bon de livraison.'); return; } blPsLink(b, j); saveState(j.ref+' relié au bon '+b.no); };
+          bx.appendChild(sl); bx.appendChild(ok); }
+        else bx.appendChild(el('<span style="font-size:12px">Aucun bon de livraison libre à relier. Crée le bon dans Stock Market → Bons de livraison, puis relie-le ici.</span>'));
+        m.appendChild(bx); } }
     if(psLivre(j) && psCanRate(j)){ const rb = el('<div style="margin-top:12px;border:2px dashed #001D51;border-radius:12px;padding:8px 10px;"><div style="font-weight:700;margin-bottom:6px;">'+(j.satisfaction?'Modifier la satisfaction client':'Le client est-il satisfait ?')+'</div></div>'); rb.appendChild(psRateWidget(j)); m.appendChild(rb); }
     if(psReps(j).length){ const hw = el('<div class="ps-rep-hist"><div style="font-weight:800;margin:12px 0 4px;">⚠ Problèmes / pièces refaites ('+psReps(j).length+')</div></div>'); psReps(j).slice().reverse().forEach(r=>hw.appendChild(psRepRow(j, r, true))); m.appendChild(hw); }
     { const imgs = psImgs(j); if(imgs.length){ const gw = el('<div style="margin-top:12px;"><div style="font-weight:700;margin-bottom:4px;">Photos / maquettes ('+imgs.length+') <span style="font-size:12px;font-weight:600;opacity:.7;">— clique pour agrandir</span></div></div>'); gw.appendChild(psGallery(imgs, imgs.length>1?150:260)); m.appendChild(gw); } }
