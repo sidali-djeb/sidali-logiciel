@@ -2113,8 +2113,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.1.9';
-const APP_BUILD = 161;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.2.0';
+const APP_BUILD = 162;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -4241,7 +4241,7 @@ function autoEval(p){
     crits.push(critL('Délais','Réception enregistrée sous 2 jours', wd, c=>anDays(c.emballage.fin,c.stock.dateReception)<=2, c=>'emballée '+dFr(c.emballage.fin)+' · reçue '+dFr(c.stock.dateReception)+' ('+anDays(c.emballage.fin,c.stock.dateReception)+' j)'));
     crits.push(critL('Fiabilité','Commandes emballées déjà réceptionnées', packed, c=>ecartStock(c)!==null, c=>ecartStock(c)!==null ? 'réceptionnée' : 'pas encore réceptionnée'));
   } else if(p.role==='commercial'){
-    const mine = cmds.filter(c=>c.commercialId===p.id);
+    const mine = cmds.filter(c=>c.commercialId===p.id && !cmdInterne(c));
     const wd = mine.filter(c=>c.stock.dateReception && c.dateLivraisonPrevue);
     const rec = mine.filter(c=>ecartStock(c)!==null);
     const ecs = mine.filter(c=>{ const e = ecartStock(c); return e!==null && e!==0; });
@@ -4288,7 +4288,7 @@ function autoEval(p){
   if(g && g.stars){ stars = g.stars; manual = true; }
   let info = '';
   try{
-    if(p.role==='stockmarket' || p.role==='commercial' || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout'); info = '🏆 Ventes : '+vM.total+' article(s) ce mois ('+venduTxt(vM)+') · '+vM.points+' points · total '+vA.points+' points'; }
+    if(p.role==='stockmarket' || p.role==='commercial' || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout'); info = '🏆 Ventes : '+vM.total+' article(s) ce mois ('+venduTxt(vM)+') · '+vM.points+' points · total '+vA.points+' points'+(vA.interne?' · '+vA.interne+' pièce(s) Stock Market / Djeb’s Official sans points':''); }
     if(p.role==='apresvente'){ const m0 = todayISO().slice(0,7); const ap = SAV().appels.filter(a=>a.par===p.id); info = '📞 Après-vente : '+ap.filter(a=>String(a.date).slice(0,7)===m0).length+' appel(s) ce mois · '+ap.length+' au total'; }
     { const pts = tdPointsOf(p.id, todayISO().slice(0,7)); if(pts || p.role==='acheteur') info = (info?info+' · ':'')+'✅ Tâches : '+pts+' point(s) ce mois'; }
   }catch(e){}
@@ -4510,7 +4510,7 @@ function myEvalSection(wrap){
   const b = el('<div class="section-body"></div>');
   const inner = renderMyEval(); if(inner) b.appendChild(inner);
   if(p.role==='commercial' || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout');
-    b.appendChild(el('<div class="com-pts"><b>🏆 Mes points ventes : '+vM.points+'</b> ce mois-ci ('+vM.total+' article(s) : '+esc(venduTxt(vM))+') · total '+vA.points+' points<br><small>'+smPtsParArticle()+' points pour chaque article vendu, calculés automatiquement. Les commandes pour le stock / le magasin ne comptent pas.</small></div>')); }
+    b.appendChild(el('<div class="com-pts"><b>🏆 Mes points ventes : '+vM.points+'</b> ce mois-ci ('+vM.total+' article(s) : '+esc(venduTxt(vM))+') · total '+vA.points+' points<br><small>'+smPtsParArticle()+' points pour chaque article vendu, calculés automatiquement. Les commandes JB pour STOCK MARKET ou DJEB’S OFFICIAL ne donnent pas de points'+(vA.interne?' ('+vA.interne+' pièce(s) au total, non comptées)':'')+'.</small></div>')); }
   wrap.appendChild(b);
 }
 
@@ -7323,12 +7323,13 @@ function venduPieces(pid, per){
   per = per || 'mois'; const r = {comptoir:0, bl:0, cmd:0};
   try{ r.comptoir = smStats(per, pid).qteNet; }catch(e){}
   try{ (SMD().bls||[]).forEach(b=>{ if(!b.annule && !b.stockRetourne && b.par===pid && smInPeriod(b.creeLe || (b.date+'T12:00:00'), per)) r.bl += (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0); }); }catch(e){}
-  (DATA.commandes||[]).forEach(c=>{ if(c.commercialId===pid && !cmdInterne(c) && orderEtat(c).key!=='annulee' && smInPeriod((c.dateCommande||'')+'T12:00:00', per)) r.cmd += trNum(c.quantite); });
+  r.interne = 0;
+  (DATA.commandes||[]).forEach(c=>{ if(c.commercialId===pid && orderEtat(c).key!=='annulee' && smInPeriod((c.dateCommande||'')+'T12:00:00', per)){ if(cmdInterne(c)) r.interne += trNum(c.quantite); else r.cmd += trNum(c.quantite); } });
   r.total = r.comptoir + r.bl + r.cmd; r.points = smPtsVendeur(r.total);
   return r;
 }
 // commande interne (production pour le magasin / la marque) : ce n'est pas une vente du commercial
-function cmdInterne(c){ return !!(c && (c.pourSM || /stock\s*market|djeb.?s\s*official/i.test(String(c.client||'')) || !String(c.client||'').trim())); }
+function cmdInterne(c){ return !!(c && (c.pourSM || c.sansPoints || /stock\s*-?\s*market|djeb\W?s?\s*offici/i.test(String(c.client||'')) || !String(c.client||'').trim())); }
 function venduTxt(v){ return [v.comptoir?v.comptoir+' au comptoir':'', v.bl?v.bl+' en BL':'', v.cmd?v.cmd+' en commandes':''].filter(Boolean).join(' · ') || 'aucun article'; }
 
 // =====================================================================
