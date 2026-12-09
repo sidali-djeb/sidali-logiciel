@@ -781,6 +781,7 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .dv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 .dv-card{border:2px solid #001D51;border-radius:12px;padding:10px;background:#fff;display:flex;flex-direction:column;gap:6px}.dv-n{font-weight:900;font-size:16px;color:#001D51}
 .dv-k{display:flex;gap:6px}.dv-k div{flex:1;background:#F4F7FF;border-radius:8px;padding:5px;text-align:center}.dv-k b{display:block;font-size:18px;color:#001D51}.dv-k span{font-size:10.5px;opacity:.75}
+.dv-pts{display:block;font-size:11.5px;font-weight:800;color:#B8860B;margin-top:2px}
 .dv-last{font-size:11.5px;opacity:.8}.dv-cmds{display:flex;flex-wrap:wrap;gap:4px}.dv-cmds span{font-size:11px;background:#FFF1C9;border-radius:6px;padding:1px 6px}
 .dv-tab td,.dv-tab th{white-space:nowrap}.dv-tab input[type=checkbox]{width:20px;height:20px;cursor:pointer}.dv-all{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .dec-q{border:2px solid #001D51;border-radius:10px;padding:8px 10px;font-size:14px;flex:1 1 260px;min-width:200px;box-sizing:border-box;background:#fff}
@@ -2113,8 +2114,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.2.0';
-const APP_BUILD = 162;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.2.1';
+const APP_BUILD = 163;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -4060,7 +4061,8 @@ function renderDeptComptes(dept){
     const faites = mine.filter(c=>c[dept].statut==='Prête' && ((Array.isArray(c[dept].pars) && c[dept].pars.length) ? c[dept].pars.indexOf(p.id)>=0 : (c[dept].parPrete||c[dept].par)===p.id));
     const sem = faites.filter(c=>String(c[dept].faiteLe || ((c[dept].histo||[]).filter(h=>h.statut==='Prête').slice(-1)[0]||{}).le || '').slice(0,10) >= wk);
     const acts = []; cmds.forEach(c=>(c[dept].histo||[]).forEach(h=>{ if(h.par===p.id) acts.push(h.le); })); acts.sort(); const last = acts[acts.length-1];
-    const card = el('<div class="dv-card"><div class="dv-n">'+esc(p.name)+'</div><div class="dv-k"><div><b>'+enCours.length+'</b><span>en cours</span></div><div><b>'+sem.length+'</b><span>finies (7 j)</span></div><div><b>'+faites.length+'</b><span>finies (total)</span></div></div><div class="dv-last">'+(last?'Dernière action : '+fmtDT(last):'Aucune action enregistrée')+'</div>'+(enCours.length?'<div class="dv-cmds">'+enCours.slice(0,6).map(c=>'<span>'+esc(c.reference)+' · '+esc(c[dept].statut)+'</span>').join('')+'</div>':'')+'</div>');
+    const ptsM = prodPieces(p.id, 'mois'), ptsA = prodPieces(p.id, 'tout');
+    const card = el('<div class="dv-card"><div class="dv-n">'+esc(p.name)+' <span class="dv-pts">🏆 '+ptsM.points+' pts ce mois · '+ptsA.points+' au total</span></div><div class="dv-k"><div><b>'+enCours.length+'</b><span>en cours</span></div><div><b>'+sem.length+'</b><span>finies (7 j)</span></div><div><b>'+faites.length+'</b><span>finies (total)</span></div></div><div class="dv-last">'+(last?'Dernière action : '+fmtDT(last):'Aucune action enregistrée')+'</div>'+(enCours.length?'<div class="dv-cmds">'+enCours.slice(0,6).map(c=>'<span>'+esc(c.reference)+' · '+esc(c[dept].statut)+'</span>').join('')+'</div>':'')+'</div>');
     const b = el('<button class="btn primary small">👁 Voir son écran</button>'); b.onclick = ()=>apercuStart(p); card.appendChild(b);
     grid.appendChild(card);
   });
@@ -4289,6 +4291,7 @@ function autoEval(p){
   let info = '';
   try{
     if(p.role==='stockmarket' || p.role==='commercial' || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout'); info = '🏆 Ventes : '+vM.total+' article(s) ce mois ('+venduTxt(vM)+') · '+vM.points+' points · total '+vA.points+' points'+(vA.interne?' · '+vA.interne+' pièce(s) Stock Market / Djeb’s Official sans points':''); }
+    if(prodRole(p)){ const pM = prodPieces(p.id, 'mois'), pA = prodPieces(p.id, 'tout'); info = '🏆 Points : '+pM.points+' ce mois ('+prodTxt(pM)+') · total '+pA.points+' points ('+pA.total+' pièces)'; }
     if(p.role==='apresvente'){ const m0 = todayISO().slice(0,7); const ap = SAV().appels.filter(a=>a.par===p.id); info = '📞 Après-vente : '+ap.filter(a=>String(a.date).slice(0,7)===m0).length+' appel(s) ce mois · '+ap.length+' au total'; }
     { const pts = tdPointsOf(p.id, todayISO().slice(0,7)); if(pts || p.role==='acheteur') info = (info?info+' · ':'')+'✅ Tâches : '+pts+' point(s) ce mois'; }
   }catch(e){}
@@ -4509,6 +4512,8 @@ function myEvalSection(wrap){
   wrap.appendChild(el('<div class="section-title" style="background:#B8860B;">Mon évaluation'+lbl+'</div>'));
   const b = el('<div class="section-body"></div>');
   const inner = renderMyEval(); if(inner) b.appendChild(inner);
+  if(prodRole(p)){ const pM = prodPieces(p.id, 'mois'), pA = prodPieces(p.id, 'tout');
+    b.appendChild(el('<div class="com-pts"><b>🏆 Mes points : '+pM.points+'</b> ce mois-ci ('+pM.total+' pièce(s) : '+esc(prodTxt(pM))+') · total '+pA.points+' points<br><small>'+smPtsParArticle()+' points pour chaque pièce des commandes JB que tu as terminées (ex : 30 pièces = '+(30*smPtsParArticle())+' points), calculés automatiquement.</small></div>')); }
   if(p.role==='commercial' || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout');
     b.appendChild(el('<div class="com-pts"><b>🏆 Mes points ventes : '+vM.points+'</b> ce mois-ci ('+vM.total+' article(s) : '+esc(venduTxt(vM))+') · total '+vA.points+' points<br><small>'+smPtsParArticle()+' points pour chaque article vendu, calculés automatiquement. Les commandes JB pour STOCK MARKET ou DJEB’S OFFICIAL ne donnent pas de points'+(vA.interne?' ('+vA.interne+' pièce(s) au total, non comptées)':'')+'.</small></div>')); }
   wrap.appendChild(b);
@@ -7328,6 +7333,26 @@ function venduPieces(pid, per){
   r.total = r.comptoir + r.bl + r.cmd; r.points = smPtsVendeur(r.total);
   return r;
 }
+// points de production : X points par pièce de chaque commande JB terminée par le compte (découpe, confection, emballage, réception stock)
+const PROD_PTS_DEPTS = [['decoupe','découpe'],['confection','confection'],['emballage','emballage'],['stock','réception stock']];
+function prodPieces(pid, per){
+  per = per || 'mois'; const p = (DATA.people||[]).find(x=>x.id===pid); const r = {total:0, points:0, detail:{}, n:0};
+  if(!p) return r;
+  (DATA.commandes||[]).forEach(c=>{
+    PROD_PTS_DEPTS.forEach(([d])=>{
+      if(p.role!==d && !(d!=='stock' && c[d] && Array.isArray(c[d].pars) && c[d].pars.indexOf(pid)>=0)) return;
+      const o = c[d] || {}; let q = 0, le = '';
+      if(d==='stock'){ q = stockPartiel(c) || trNum((c.stock||{}).quantiteRecue); le = (c.stock||{}).dateReception || (((c.stock||{}).receptions||[]).slice(-1)[0]||{}).date || ''; if(!(q>0)) return; }
+      else { if(o.statut!=='Prête') return; q = trNum(c.quantite); le = d==='decoupe' ? (o.faiteLe || o.preteLe) : (o.fin || o.preteLe); }
+      if(!personHandles(c, d, p)) return;
+      if(!smInPeriod(String(le||'').length===10 ? le+'T12:00:00' : (le||''), per)) return;
+      r.total += q; r.n++; r.detail[d] = (r.detail[d]||0) + q;
+    });
+  });
+  r.points = smPtsVendeur(r.total); return r;
+}
+function prodTxt(r){ return PROD_PTS_DEPTS.filter(([d])=>r.detail[d]).map(([d,l])=>r.detail[d]+' pcs en '+l).join(' · ') || 'aucune pièce terminée'; }
+function prodRole(p){ return !!(p && PROD_PTS_DEPTS.some(([d])=>d===p.role)); }
 // commande interne (production pour le magasin / la marque) : ce n'est pas une vente du commercial
 function cmdInterne(c){ return !!(c && (c.pourSM || c.sansPoints || /stock\s*-?\s*market|djeb\W?s?\s*offici/i.test(String(c.client||'')) || !String(c.client||'').trim())); }
 function venduTxt(v){ return [v.comptoir?v.comptoir+' au comptoir':'', v.bl?v.bl+' en BL':'', v.cmd?v.cmd+' en commandes':''].filter(Boolean).join(' · ') || 'aucun article'; }
