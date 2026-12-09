@@ -784,6 +784,7 @@ button.mat-chip:hover,.mat-namebtn:hover,.mat-sizebtn:hover{background:#FFC933}
 .dv-last{font-size:11.5px;opacity:.8}.dv-cmds{display:flex;flex-wrap:wrap;gap:4px}.dv-cmds span{font-size:11px;background:#FFF1C9;border-radius:6px;padding:1px 6px}
 .dv-tab td,.dv-tab th{white-space:nowrap}.dv-tab input[type=checkbox]{width:20px;height:20px;cursor:pointer}.dv-all{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .dec-q{border:2px solid #001D51;border-radius:10px;padding:8px 10px;font-size:14px;flex:1 1 260px;min-width:200px;box-sizing:border-box;background:#fff}
+.dec-pars{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border:2px solid #6B4226;border-radius:10px;padding:6px 8px;margin-bottom:8px}
 .dec-pb{font-size:11px;color:#E0392D;font-weight:700;margin-top:3px;white-space:normal;max-width:220px}
 .dec-open{border:3px solid #6B4226;border-radius:14px;padding:10px;margin-top:12px;background:#FFF8EE}.dec-open-h{font-weight:900;color:#6B4226;margin-bottom:8px;font-size:14px}
 .bl-ret-b{border-color:#E0392D !important;color:#E0392D !important}
@@ -2112,8 +2113,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.1.8';
-const APP_BUILD = 160;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.1.9';
+const APP_BUILD = 161;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -3738,6 +3739,7 @@ function renderDeptCard(c, dept){
       if(sel.value==='Prête' && old!=='Prête'){ d.parPrete = view.personId||''; d.preteLe = psNow(); } }
     d.statut = sel.value;
     d.par = view.personId || '';
+    if(Array.isArray(d.pars) && d.pars.length && view.role===dept && view.personId && d.pars.indexOf(view.personId)<0) d.pars = d.pars.concat([view.personId]);
     if(probAlert){
       const me = currentPerson(); DATA.messages = DATA.messages || [];
       DATA.messages.push({id:'msg_'+Date.now()+'_pb'+Math.random().toString(36).slice(2,6), author:'Problème '+DEPT_LABEL[dept], role:'system', personId:'system', alert:true, orderId:c.id,
@@ -4053,9 +4055,9 @@ function renderDeptComptes(dept){
   box.appendChild(el('<div class="dv-h">👥 Les comptes '+esc(lab)+'</div>'));
   const grid = el('<div class="dv-grid"></div>'); box.appendChild(grid);
   ppl.forEach(p=>{
-    const mine = cmds.filter(c=>{ const o = c[dept]; const ids = new Set((o.histo||[]).map(h=>h.par).concat([o.par, o.parPrete]).filter(Boolean)); return ids.has(p.id); });
+    const mine = cmds.filter(c=>{ const o = c[dept]; if(Array.isArray(o.pars) && o.pars.length) return o.pars.indexOf(p.id)>=0; const ids = new Set((o.histo||[]).map(h=>h.par).concat([o.par, o.parPrete]).filter(Boolean)); return ids.has(p.id); });
     const enCours = mine.filter(c=>c[dept].statut==='En cours' || c[dept].statut==='Problème');
-    const faites = mine.filter(c=>c[dept].statut==='Prête' && (c[dept].parPrete||c[dept].par)===p.id);
+    const faites = mine.filter(c=>c[dept].statut==='Prête' && ((Array.isArray(c[dept].pars) && c[dept].pars.length) ? c[dept].pars.indexOf(p.id)>=0 : (c[dept].parPrete||c[dept].par)===p.id));
     const sem = faites.filter(c=>String(c[dept].faiteLe || ((c[dept].histo||[]).filter(h=>h.statut==='Prête').slice(-1)[0]||{}).le || '').slice(0,10) >= wk);
     const acts = []; cmds.forEach(c=>(c[dept].histo||[]).forEach(h=>{ if(h.par===p.id) acts.push(h.le); })); acts.sort(); const last = acts[acts.length-1];
     const card = el('<div class="dv-card"><div class="dv-n">'+esc(p.name)+'</div><div class="dv-k"><div><b>'+enCours.length+'</b><span>en cours</span></div><div><b>'+sem.length+'</b><span>finies (7 j)</span></div><div><b>'+faites.length+'</b><span>finies (total)</span></div></div><div class="dv-last">'+(last?'Dernière action : '+fmtDT(last):'Aucune action enregistrée')+'</div>'+(enCours.length?'<div class="dv-cmds">'+enCours.slice(0,6).map(c=>'<span>'+esc(c.reference)+' · '+esc(c[dept].statut)+'</span>').join('')+'</div>':'')+'</div>');
@@ -4124,7 +4126,16 @@ function decTable(list, st, opts){
   }));
   box.appendChild(t);
   const sc = sel ? L.find(c=>c.id===sel) : null;
-  if(sc){ const h = el('<div class="dec-open"><div class="dec-open-h">Commande '+esc(sc.reference)+' — tu peux agir comme un compte Découpe (statut, dates, matière, étiquette)</div></div>'); h.appendChild(renderDeptCard(sc, 'decoupe')); box.appendChild(h); }
+  if(sc){ const h = el('<div class="dec-open"><div class="dec-open-h">Commande '+esc(sc.reference)+' — tu peux agir comme un compte Découpe (statut, dates, matière, étiquette)</div></div>');
+    if(view.role==='admin'){ const d = sc.decoupe; const cur = (Array.isArray(d.pars) && d.pars.length) ? d.pars : [d.parPrete || d.par].filter(Boolean);
+      const pw = el('<div class="dec-pars"><b>✂ Découpe faite par :</b> </div>');
+      deptPeople('decoupe').forEach(p=>{ const lb = el('<label class="ps-tchk"><input type="checkbox" data-dec-par="'+esc(p.id)+'"'+(cur.indexOf(p.id)>=0?' checked':'')+'> '+esc(p.name)+'</label>'); pw.appendChild(lb); });
+      const ok = el('<button class="btn small primary">Enregistrer</button>'); ok.onclick = ()=>{ const ids = Array.from(pw.querySelectorAll('input[data-dec-par]')).filter(x=>x.checked).map(x=>x.getAttribute('data-dec-par'));
+        if(!ids.length){ alert('Coche au moins un compte.'); return; }
+        d.pars = ids; d.par = ids[0]; if(d.statut==='Prête') d.parPrete = ids[0]; d.parsLe = psNow(); d.parsPar = view.personId||'';
+        saveState(sc.reference+' : découpe faite par '+ids.map(i=>crPersonName(i)).join(' et ')); };
+      pw.appendChild(ok); h.appendChild(pw); }
+    h.appendChild(renderDeptCard(sc, 'decoupe')); box.appendChild(h); }
   return box;
 }
 function renderDecoupeAdmin(w, wrap){
@@ -4167,6 +4178,7 @@ function renderDecoupeAdmin(w, wrap){
   w.appendChild(wrap); return w;
 }
 function personHandles(c, dept, p){
+  if(dept!=='stock'){ const ps = (c[dept]||{}).pars; if(Array.isArray(ps) && ps.length) return ps.indexOf(p.id)>=0; }
   const par = dept==='stock' ? (c.stock||{}).par : ((c[dept]||{}).parPrete || (c[dept]||{}).par);
   if(par) return par===p.id;
   return roleCount(p.role)===1;
@@ -13210,8 +13222,9 @@ function psRetard(j){ if(psDone(j)) return false; const d = j.finPrevue || j.dat
 function psQteFaite(j){ return (j && j.qteFaite!==undefined && j.qteFaite!=='' && j.qteFaite!==null) ? trNum(j.qteFaite) : null; }
 function psQteTxt(j){ const f = psQteFaite(j); if(f===null) return ''; const q = trNum(j.quantite); return f+' / '+(q||'?')+' faites'+(q && f<q ? ' · reste '+(q-f) : (q && f>=q ? ' ✓' : '')); }
 function psTotal(j){ return trNum(j.quantite)*trNum(j.prixUnitaire) + trNum(j.fraisFixes); }
-function parStepTag(o){ if(!o) return ''; const ids = Array.from(new Set((o.histo||[]).map(x=>x.par).filter(Boolean))); if(o.par && ids.indexOf(o.par)<0) ids.push(o.par); if(!ids.length) return '';
-  const nm = id=>{ const p = (DATA.people||[]).find(x=>x.id===id); return p ? p.name : '—'; };
+function parStepTag(o){ if(!o) return ''; const nm = id=>{ const p = (DATA.people||[]).find(x=>x.id===id); return p ? p.name : '—'; };
+  if(Array.isArray(o.pars) && o.pars.length) return '<div class="par-tag">'+(o.statut==='Prête'?'faite par':'par')+' <b>'+o.pars.map(nm).map(esc).join(' et ')+'</b></div>';
+  const ids = Array.from(new Set((o.histo||[]).map(x=>x.par).filter(Boolean))); if(o.par && ids.indexOf(o.par)<0) ids.push(o.par); if(!ids.length) return '';
   return '<div class="par-tag">par <b>'+ids.map(nm).map(esc).join(', ')+'</b>'+(o.parPrete?' · finie par <b>'+esc(nm(o.parPrete))+'</b>':'')+'</div>'; }
 function parTag(id, le){ if(!id) return ''; const p = (DATA.people||[]).find(x=>x.id===id); if(!p) return ''; return '<div class="par-tag">par <b>'+esc(p.name)+'</b>'+(le?' · '+esc(fmtDT(le)):'')+'</div>'; }
 function psRefNum(j){ const m = String((j&&j.ref)||'').match(/(\d+)\s*$/); return m ? Number(m[1]) : 0; }
