@@ -1052,6 +1052,9 @@ input.date-lock{background:#EEE !important;color:#555 !important;cursor:not-allo
 @media(prefers-reduced-motion:reduce){.pop-mq div{animation:none}}
 @media(max-width:520px){.topbar{padding:10px 12px}.icon-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
+<!-- Vercel Web Analytics (statistiques de visites, sans cookies) -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
 <div id="app" class="app"><div style="padding:60px 20px;text-align:center;color:#6B6560;font-family:Arial,sans-serif;font-size:13px;">Chargement…</div></div>
@@ -2117,8 +2120,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.2.2';
-const APP_BUILD = 164;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.2.3';
+const APP_BUILD = 165;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
