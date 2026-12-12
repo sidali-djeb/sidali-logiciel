@@ -2456,8 +2456,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.3.2';
-const APP_BUILD = 174;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.3.3';
+const APP_BUILD = 175;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -3301,7 +3301,7 @@ function shopCompte(st){
   const mine = CW().filter(c=>c.accId===a.id || (tk && cliTelKey(c.tel)===tk)).slice().reverse();
   const box = el('<div class="shp-card shp-col" style="gap:8px;padding:18px"><h2 class="shp-h2" style="font-size:18px">Mes commandes</h2></div>');
   if(!mine.length) box.appendChild(el('<p class="shp-mut">Aucune commande pour le moment.</p>'));
-  mine.slice(0, 50).forEach(c=>box.appendChild(el('<div class="shp-line"><span><b>'+esc(c.ref)+'</b> · '+esc(fmtDT(c.date))+'<br><span class="shp-mut">'+cwQte(c)+' pièce(s) · '+esc(CW_STATUTS[c.statut]||c.statut)+'</span></span><b>'+fmtDA(c.total)+'</b></div>')));
+  mine.slice(0, 50).forEach(c=>box.appendChild(el('<div class="shp-line"><span><b>'+esc(c.ref)+'</b> · '+esc(fmtDT(c.date))+'<br><span class="shp-mut">'+cwQte(c)+' pièce(s) · '+esc(CW_STATUTS[c.statut]||c.statut)+(c.persoId && c.statut!=='annulee' ? ' · 🎨 personnalisation : '+esc(cwPzEtat(c)) : (cwPzItems(c).length ? ' · 🎨 avec personnalisation' : ''))+'</span></span><b>'+fmtDA(c.total)+'</b></div>')));
   w.appendChild(box);
   const r = el('<div style="display:flex;gap:10px;flex-wrap:wrap"></div>');
   const sh = el('<button type="button" class="shp-btn y">Voir les produits</button>'); sh.onclick = ()=>{ st.prodB = null; st.prodC = null; shopPage(a.type==='B2C'?'b2c':'b2b'); }; r.appendChild(sh);
@@ -3310,6 +3310,51 @@ function shopCompte(st){
   return w;
 }
 function caPrefill(f){ const a = caSession(); if(!a) return f; ['nom','tel','email','ville','societe'].forEach(k=>{ if(!f[k] && a[k]) f[k] = a[k]; }); return f; }
+
+// ---- personnalisation dans la boutique (B2C par article, B2B pour la commande) → département Personnalisation ----
+const SHOP_PZ_ZONES = ['Poitrine cœur','Devant','Dos','Manche gauche','Manche droite'];
+function shopPzNew(){ return {on:false, techs:['dtf'], zones:['Poitrine cœur'], detail:'', images:[]}; }
+function shopPzCopy(pz){ return (pz && pz.on && (pz.techs||[]).length) ? {techs:pz.techs.slice(), zones:(pz.zones||[]).slice(), detail:String(pz.detail||'').trim().slice(0,300), images:(pz.images||[]).slice(0,3)} : null; }
+function shopPzTxt(pz){ if(!pz || !(pz.techs||[]).length) return ''; return pz.techs.map(t=>(PS_TECH[t]||{}).label||t).join(' + ')+((pz.zones||[]).length?' · '+pz.zones.join(', '):'')+(pz.detail?' · « '+pz.detail+' »':'')+((pz.images||[]).length?' · '+pz.images.length+' image(s)':''); }
+function shopPzBlock(pz, title, sub){
+  const b = el('<div class="shp-card shp-col" style="gap:10px;padding:16px;box-shadow:none"></div>');
+  const tg = el('<label class="shp-chk" style="font-weight:800;font-size:15px"><input type="checkbox"'+(pz.on?' checked':'')+'> 🎨 '+esc(title)+'</label>');
+  tg.querySelector('input').onchange = e=>shopGo(()=>{ pz.on = e.target.checked; }); b.appendChild(tg);
+  if(!pz.on){ b.appendChild(el('<span class="shp-mut">'+esc(sub)+'</span>')); return b; }
+  const chips = (lbl, all, cur, labelOf)=>{ const c = el('<div class="shp-col" style="gap:6px"><b class="shp-lbl">'+lbl+'</b></div>'); const r = el('<div style="display:flex;gap:8px;flex-wrap:wrap"></div>');
+    all.forEach(k=>{ const on = cur.indexOf(k)>=0; const x = el('<button type="button" class="shp-sz'+(on?' on':'')+'">'+esc(labelOf(k))+'</button>'); x.onclick = ()=>shopGo(()=>{ const i = cur.indexOf(k); if(i>=0){ if(cur.length>1) cur.splice(i,1); } else cur.push(k); }); r.appendChild(x); }); c.appendChild(r); return c; };
+  b.appendChild(chips('Technique', Object.keys(PS_TECH), pz.techs, k=>PS_TECH[k].label));
+  b.appendChild(chips('Emplacement', SHOP_PZ_ZONES, pz.zones, k=>k));
+  const dl = el('<label style="display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:13px">Texte, couleurs, précisions</label>'); const di = document.createElement('input'); di.maxLength = 300; di.value = pz.detail||''; di.placeholder = 'ex : prénom « SARA » en blanc, logo 8 cm'; di.style.cssText = 'height:44px;padding:0 12px;border:2px solid #001D51;border-radius:10px;background:#fff;font:600 14px Arial,sans-serif;width:100%;box-sizing:border-box'; di.oninput = ()=>{ pz.detail = di.value; }; dl.appendChild(di); b.appendChild(dl);
+  const up = el('<label class="shp-upload"><b>Ajouter votre logo / photo</b><span>'+(pz.images.length ? pz.images.length+' image(s) · maximum 3' : 'PNG, JPG — maximum 3 images')+'</span><input type="file" accept="image/*" multiple></label>');
+  up.querySelector('input').onchange = async e=>{ const fs = Array.from(e.target.files||[]).slice(0, Math.max(0, 3-pz.images.length)); for(const f of fs){ try{ pz.images.push(await resizeImageFileJpeg(f, 900, 0.72)); }catch(er){ showToast('Image illisible : '+f.name); } } shopGo(()=>{}); };
+  b.appendChild(up);
+  if(pz.images.length){ const g = el('<div style="display:flex;gap:8px;flex-wrap:wrap"></div>'); pz.images.forEach((u,i)=>{ const t = el('<div style="position:relative"><img src="'+u+'" alt="Logo '+(i+1)+'" style="width:72px;height:72px;object-fit:cover;border-radius:10px;border:2px solid #001D51"></div>'); const x = el('<button type="button" aria-label="Retirer l’image" style="position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;border:2px solid #001D51;background:#fff;cursor:pointer;font-weight:800">✕</button>'); x.onclick = ()=>shopGo(()=>{ pz.images.splice(i,1); }); t.appendChild(x); g.appendChild(t); }); b.appendChild(g); }
+  b.appendChild(el('<span class="shp-mut">Le prix de la personnalisation vous est confirmé par téléphone avant la fabrication.</span>'));
+  return b;
+}
+// commande web → une commande du département Personnalisation (créée à la confirmation)
+function cwPzItems(c){ const out = []; if(c.perso && (c.perso.techs||[]).length) out.push({perso:c.perso, lignes:c.lignes||[]}); (c.lignes||[]).forEach(l=>{ if(l.perso && (l.perso.techs||[]).length) out.push({perso:l.perso, lignes:[l]}); }); return out; }
+function cwSendPerso(c){
+  const it = cwPzItems(c); if(!it.length || c.persoId) return null;
+  const P = PS(); const allT = new Set(); it.forEach(x=>x.perso.techs.forEach(t=>allT.add(t)));
+  const techs = Object.keys(PS_TECH).filter(k=>allT.has(k)); if(!techs.length) return null;
+  const j = psBlankJob(techs[0]); j.techniques = techs; j.technique = techs[0];
+  j.cwId = c.id; j.cwRef = c.ref; j.client = c.societe || c.nom || ''; j.clientTel = c.tel || '';
+  const L = []; it.forEach(x=>x.lignes.forEach(l=>{ if(L.indexOf(l)<0) L.push(l); }));
+  j.article = Array.from(new Set(L.map(l=>l.nom).filter(Boolean))).join(' + '); j.quantite = L.reduce((a,l)=>a+trNum(l.qte),0);
+  j.couleurSupport = Array.from(new Set(L.map(l=>l.couleur).filter(Boolean))).join(', ');
+  const zs = []; it.forEach(x=>(x.perso.zones||['Poitrine cœur']).forEach(z=>x.perso.techs.forEach(t=>{ if(!zs.some(o=>o.zone===z && o.tech===t)) zs.push({zone:z, largeur:'', hauteur:'', couleurs:'', points:'', tech:t}); })));
+  j.zones = zs.length ? zs : techs.map(k=>({zone:'Poitrine cœur', largeur:'', hauteur:'', couleurs:'', points:'', tech:k}));
+  const imgs = []; it.forEach(x=>(x.perso.images||[]).forEach(u=>{ if(imgs.indexOf(u)<0) imgs.push(u); }));
+  j.maquettes = imgs.slice(0, PS_MAX_IMGS); j.maquette = j.maquettes[0] || '';
+  j.notes = 'Commande '+c.type+' '+c.ref+' (Espace client) · '+it.map(x=>x.lignes.map(l=>l.nom+' '+[l.couleur,l.taille].filter(Boolean).join(' ')+' ×'+l.qte).join(', ')+' → '+shopPzTxt(Object.assign({}, x.perso, {images:[]}))).join(' | ')+(c.note?' · Note : '+c.note:'');
+  j.creePar = view.personId || ''; j.auto = 'web'; j.type = 'commande';
+  P.jobs.push(j); c.persoId = j.id; c.persoRef = j.ref;
+  psNotifyNew(j, 'commande '+c.type+' '+c.ref+(j.client?' · '+j.client:''));
+  return j;
+}
+function cwPzEtat(c){ if(!c.persoId) return ''; const j = psJob(c.persoId); return j ? psStepLabel(j, psEtape(j).i) : ''; }
 
 function shopOrderForm(st, key, fields, label, onSend){
   const f = st[key] = caPrefill(st[key] || {});
@@ -3344,7 +3389,7 @@ function shopPanier(st){
   const map = smStockMap();
   const card = el('<div class="shp-card shp-col" style="gap:10px;padding:18px"></div>');
   L.forEach((x,i)=>{ const dispo = Math.max(0, map[x.varId]||0);
-    const r = el('<div class="shp-line" style="flex-wrap:wrap;gap:10px"><span style="flex:1 1 180px"><b>'+esc(x.nom)+'</b> · '+esc([x.couleur,x.taille].filter(Boolean).join(' · '))+'<br><span class="shp-mut">'+fmtDA(x.pu)+' / pièce'+(dispo<x.qte?' · '+dispo+' en stock':'')+'</span></span></div>');
+    const r = el('<div class="shp-line" style="flex-wrap:wrap;gap:10px"><span style="flex:1 1 180px"><b>'+esc(x.nom)+'</b> · '+esc([x.couleur,x.taille].filter(Boolean).join(' · '))+'<br><span class="shp-mut">'+fmtDA(x.pu)+' / pièce'+(dispo<x.qte?' · '+dispo+' en stock':'')+'</span>'+(x.perso?'<br><span class="shp-mut">🎨 '+esc(shopPzTxt(x.perso))+'</span>':'')+'</span></div>');
     r.appendChild(shopQty(x.qte, ()=>{ x.qte = Math.max(1, x.qte-1); }, ()=>{ x.qte = Math.min(Math.max(1, dispo), x.qte+1); }));
     r.appendChild(el('<b style="min-width:90px;text-align:right">'+fmtDA(x.qte*x.pu)+'</b>'));
     const rm = el('<button type="button" aria-label="Retirer">✕</button>'); rm.onclick = ()=>shopGo(()=>{ L.splice(i,1); }); r.appendChild(rm);
@@ -3390,9 +3435,10 @@ function shopB2C(st){
   const c2 = el('<div class="shp-col" style="gap:8px"><b class="shp-lbl">Taille</b></div>'); const zr = el('<div style="display:flex;flex-wrap:wrap;gap:8px"></div>');
   (cg ? cg.vars : []).forEach(x=>{ const b = el('<button type="button" class="shp-sz'+(x.v.taille===st.cSize?' on':'')+(x.q>0?'':' off')+'" title="'+x.q+' en stock">'+esc(x.v.taille||'TU')+'</button>'); b.onclick = ()=>shopGo(()=>{ st.cSize = x.v.taille; st.cQty = 1; }); zr.appendChild(b); });
   c2.appendChild(zr); c2.appendChild(el('<span class="shp-mut">'+(vs ? (vs.q>0 ? vs.q+' pièce(s) en stock dans cette taille' : 'Épuisé dans cette taille') : '')+'</span>')); r.appendChild(c2);
+  st.cPz = st.cPz || shopPzNew(); r.appendChild(shopPzBlock(st.cPz, 'Personnaliser cet article (logo, texte, photo)', 'DTF, broderie, flex ou sérigraphie : ajoutez votre logo, un prénom ou une photo.'));
   const maxQ = vs ? Math.max(1, vs.q) : 1;
   const ar = el('<div style="display:flex;gap:14px;flex-wrap:wrap"></div>'); ar.appendChild(shopQty(st.cQty, ()=>{ st.cQty = Math.max(1, st.cQty-1); }, ()=>{ st.cQty = Math.min(maxQ, st.cQty+1); }));
-  const add = el('<button type="button" class="shp-btn y" style="flex:1 1 220px;height:54px"'+(vs && vs.q>0?'':' disabled')+'>'+(vs && vs.q>0 ? 'Ajouter au panier · '+fmtDA(prix*st.cQty) : 'Épuisé')+'</button>'); add.onclick = ()=>shopGo(()=>{ if(!vs || vs.q<=0) return; st.cLines = st.cLines || []; st.cDone = null; const ex = st.cLines.find(x=>x.varId===vs.v.id); if(ex) ex.qte = Math.min(vs.q, ex.qte + st.cQty); else st.cLines.push({prodId:it.id, varId:vs.v.id, nom:it.nom, couleur:vs.v.couleur||'', taille:vs.v.taille||'', qte:st.cQty, pu:prix}); showToast(st.cQty+' ajouté(s) au panier'); }); ar.appendChild(add); r.appendChild(ar);
+  const add = el('<button type="button" class="shp-btn y" style="flex:1 1 220px;height:54px"'+(vs && vs.q>0?'':' disabled')+'>'+(vs && vs.q>0 ? 'Ajouter au panier · '+fmtDA(prix*st.cQty) : 'Épuisé')+'</button>'); add.onclick = ()=>shopGo(()=>{ if(!vs || vs.q<=0) return; st.cLines = st.cLines || []; st.cDone = null; const pzc = shopPzCopy(st.cPz); const ex = !pzc && st.cLines.find(x=>x.varId===vs.v.id && !x.perso); if(ex) ex.qte = Math.min(vs.q, ex.qte + st.cQty); else st.cLines.push({prodId:it.id, varId:vs.v.id, nom:it.nom, couleur:vs.v.couleur||'', taille:vs.v.taille||'', qte:st.cQty, pu:prix, perso:pzc}); if(pzc) st.cPz = shopPzNew(); showToast(st.cQty+' ajouté(s) au panier'+(pzc?' avec personnalisation':'')); }); ar.appendChild(add); r.appendChild(ar);
   r.appendChild(el('<div class="shp-grid4" style="font-size:13px"><div class="shp-mini" style="background:#37D6A5"><b>Livraison 58 wilayas</b>Suivi Yalidine</div><div class="shp-mini" style="background:#BFD2FF"><b>Paiement à la livraison</b>Ou en magasin</div><div class="shp-mini" style="background:#FFF1C9"><b>Points fidélité</b>'+smPtsParArticle()+' points par article</div></div>'));
   row.appendChild(r); w.appendChild(row);
   const ban = el('<section class="shp-card shp-row" style="background:#FFC933;align-items:center;gap:16px;padding:20px 24px"><div style="flex:1 1 320px"><h2 class="shp-h2" style="font-size:20px">Vous achetez pour une entreprise ?</h2><p style="margin:6px 0 0;font-size:14px;font-weight:700">'+(trNum(it.prixGros)>0?'Ce produit existe en gros : '+fmtDA(it.prixGros):'Prix professionnels, votre logo, devis et facture.')+'</p></div></section>');
@@ -3446,7 +3492,7 @@ function shopB2B(st){
       st.bLines.forEach((x,i)=>{ const r = el('<div class="shp-line"><span><b>'+esc(x.label)+'</b>'+(x.q>x.stock?' <i class="shp-warn">'+(x.q-x.stock)+' à fabriquer</i>':'')+'</span><b>× '+x.q+'</b></div>'); const rm = el('<button type="button" aria-label="Retirer">✕</button>'); rm.onclick = ()=>shopGo(()=>{ st.bLines.splice(i,1); }); r.appendChild(rm); sel.appendChild(r); });
       mid.appendChild(sel); } }
 
-  mid.appendChild(el('<div class="shp-col" style="gap:8px"><b class="shp-lbl">Personnalisation (option)</b><div style="display:flex;flex-wrap:wrap;gap:16px;font-weight:700;font-size:14px"><label class="shp-chk"><input type="checkbox"> Logo poitrine</label><label class="shp-chk"><input type="checkbox"> Logo dos</label><label class="shp-chk"><input type="checkbox"> Logo manche</label></div><label class="shp-upload"><b>Télécharger votre logo</b><span>PNG, JPG, SVG — envoyé à l’atelier Personnalisation</span><input type="file" accept="image/*"></label></div>'));
+  st.bPz = st.bPz || shopPzNew(); mid.appendChild(shopPzBlock(st.bPz, 'Personnaliser la commande (votre logo)', 'Logo poitrine, dos, manche — DTF, broderie, flex ou sérigraphie.'));
   row.appendChild(mid);
   const side = el('<aside class="shp-card shp-col" style="flex:1 1 280px;gap:10px;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 class="shp-h2" style="font-size:18px">Vos prix</h2><span class="shp-mut">par pièce</span></div></aside>');
   if(!tiers.length) side.appendChild(el('<div class="shp-mut">Prix pas encore indiqués pour ce produit.</div>'));
@@ -3461,15 +3507,15 @@ function shopB2B(st){
     if(!accS){ st.bForm = !st.bForm; render(); return; }
     // client connecté : pas de formulaire, la commande part directement « En attente » au Stock Market
     dv.disabled = true; dv.textContent = 'Envoi…';
-    const ref = await sendCmdWeb('B2B', bLignes(), Object.assign({tarif:st.bTarif}, caPrefill({societe:accS.societe||accS.nom})));
+    const ref = await sendCmdWeb('B2B', bLignes(), Object.assign({tarif:st.bTarif, perso:shopPzCopy(st.bPz)}, caPrefill({societe:accS.societe||accS.nom})));
     if(!ref){ dv.disabled = false; dv.textContent = dvTxt; showToast('L’envoi a échoué : vérifiez internet puis réessayez'); return; }
-    st.bLines = []; st.bForm = false; st.bDone = ref; render(); };
+    st.bLines = []; st.bForm = false; st.bDone = ref; st.bPz = shopPzNew(); render(); };
   side.appendChild(dv);
   if(st.bDone) side.appendChild(el('<div class="shp-card" style="padding:14px;box-shadow:none"><b>Merci ! Commande '+esc(st.bDone)+' envoyée.</b><div class="shp-mut">'+(accS ? 'Elle est en attente de confirmation : suivez-la dans 👤 Mon compte.' : 'Nous vous appelons pour confirmer.')+'</div></div>'));
   if(st.bForm && !accS && (st.bLines||[]).length) side.appendChild(shopOrderForm(st, 'bf', [['Société *','societe'],['Nom *','nom'],['Téléphone *','tel'],['Wilaya / ville *','ville'],['Note','note']], 'Envoyer la commande · '+fmtDA(pu*selQ), async f=>{
     const lignes = st.bLines.map(x=>{ const r = smVar(x.varId); return {prodId:it.id, varId:x.varId, nom:it.nom, couleur:r?(r.v.couleur||''):'', taille:r?(r.v.taille||''):'', qte:x.q, pu}; });
-    const ref = await sendCmdWeb('B2B', lignes, Object.assign({tarif:st.bTarif}, f)); if(!ref) return false;
-    st.bLines = []; st.bForm = false; st.bDone = ref; st.bf = {}; return true; }));
+    const ref = await sendCmdWeb('B2B', lignes, Object.assign({tarif:st.bTarif, perso:shopPzCopy(st.bPz)}, f)); if(!ref) return false;
+    st.bLines = []; st.bForm = false; st.bDone = ref; st.bf = {}; st.bPz = shopPzNew(); return true; }));
   side.appendChild(el('<div class="shp-mut">'+(accT ? 'Prix de votre compte professionnel.' : 'Vous avez un compte pro ? Connectez-vous (👤 en haut) pour voir votre prix.')+'</div>'));
   row.appendChild(side); w.appendChild(row);
   const sec = ['Usine','Magasin','Restaurant','Café','BTP','Livraison','Hôtel','Bureau'];
@@ -9082,7 +9128,7 @@ function cwQte(c){ return (c.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0); }
 function cwCreate(type, lignes, f, source){
   const L = CW(); const ref = trNextRef('CW', L, 4); const v = k=>String((f||{})[k]||'').trim();
   const c = {id:smId('cw'), ref, type:type==='B2B'?'B2B':'B2C', date:psNow(), statut:'attente', source:source||'site', tarif:(f&&f.tarif)||(type==='B2B'?'gros':'detail'),
-    lignes:(lignes||[]).map(l=>({prodId:l.prodId||'', varId:l.varId, nom:l.nom||'', couleur:l.couleur||'', taille:l.taille||'', qte:Math.round(trNum(l.qte)), pu:trNum(l.pu)})).filter(l=>l.varId && l.qte>0),
+    lignes:(lignes||[]).map(l=>({prodId:l.prodId||'', varId:l.varId, nom:l.nom||'', couleur:l.couleur||'', taille:l.taille||'', qte:Math.round(trNum(l.qte)), pu:trNum(l.pu), perso:l.perso||null})).filter(l=>l.varId && l.qte>0), perso:(f&&f.perso)||null,
     nom:v('nom').slice(0,80), tel:v('tel').slice(0,20), ville:v('ville').slice(0,60), adresse:v('adresse').slice(0,160), societe:v('societe').slice(0,80), note:v('note').slice(0,600), par:view.personId||'', accId:(source==='site' && caSession()) ? caSession().id : ''};
   c.total = c.lignes.reduce((a,l)=>a+l.qte*l.pu,0);
   L.push(c); return c;
@@ -9105,15 +9151,19 @@ function cwConfirmer(c){
   (c.lignes||[]).forEach((l,i)=>{ const dispo = Math.max(0, map[l.varId]||0); const n = Math.min(trNum(l.qte), dispo); sortie[i] = n; map[l.varId] = (map[l.varId]||0) - n;
     if(n<trNum(l.qte)) manque.push('• '+l.nom+' '+[l.couleur,l.taille].filter(Boolean).join(' ')+' : '+(trNum(l.qte)-n)+' manquant(s)'); });
   const n = Object.keys(sortie).reduce((a,k)=>a+sortie[k],0);
-  if(!confirm('Confirmer la commande '+c.ref+' ('+c.type+') ?\n\n'+n+' article(s) vont sortir du stock du magasin.'+(manque.length?'\n\nStock insuffisant :\n'+manque.join('\n')+'\n(seul le stock disponible sort)':''))) return;
+  const hasPz = cwPzItems(c).length && !c.persoId;
+  if(!confirm('Confirmer la commande '+c.ref+' ('+c.type+') ?\n\n'+n+' article(s) vont sortir du stock du magasin.'+(hasPz?'\n\n🎨 Une commande de personnalisation sera créée dans le département Personnalisation.':'')+(manque.length?'\n\nStock insuffisant :\n'+manque.join('\n')+'\n(seul le stock disponible sort)':''))) return;
   (c.lignes||[]).forEach((l,i)=>{ l.sorti = sortie[i]; if(l.sorti>0) SMD().mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:-l.sorti, motif:'web', ref:c.ref, note:'commande '+c.type+' confirmée', par:view.personId||''}); });
   c.statut = 'confirmee'; c.stockSorti = true; c.confirmeLe = psNow(); c.confirmePar = view.personId||'';
-  saveState(c.ref+' confirmée — '+n+' article(s) retiré(s) du stock');
+  const pj = hasPz ? cwSendPerso(c) : null;
+  saveState(c.ref+' confirmée — '+n+' article(s) retiré(s) du stock'+(pj?' · personnalisation '+pj.ref+' créée':''));
 }
 function cwAnnuler(c){
   if(!c || c.statut==='annulee') return;
   const n = c.stockSorti ? (c.lignes||[]).reduce((a,l)=>a+trNum(l.sorti),0) : 0;
-  if(!confirm('Annuler la commande '+c.ref+' ('+c.type+') ?'+(n?'\n\n'+n+' article(s) vont revenir dans le stock du magasin.':''))) return;
+  const pjA = c.persoId ? psJob(c.persoId) : null;
+  if(!confirm('Annuler la commande '+c.ref+' ('+c.type+') ?'+(n?'\n\n'+n+' article(s) vont revenir dans le stock du magasin.':'')+(pjA?'\n\n🎨 La personnalisation '+pjA.ref+' sera marquée « commande annulée » (l’admin peut la supprimer si elle n’est pas commencée).':''))) return;
+  if(pjA && !pjA.cwAnnule){ pjA.cwAnnule = true; pjA.urgent = false; pjA.notes = '⚠ COMMANDE '+c.ref+' ANNULÉE — ne pas fabriquer · '+(pjA.notes||''); }
   if(c.stockSorti) (c.lignes||[]).forEach(l=>{ if(trNum(l.sorti)>0) SMD().mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:trNum(l.sorti), motif:'web', ref:c.ref, note:'commande '+c.type+' annulée — retour au stock', par:view.personId||''}); });
   c.stockSorti = false; if(n) c.stockRetourne = psNow(); c.statut = 'annulee'; c.annuleLe = psNow(); c.annulePar = view.personId||'';
   saveState(c.ref+' annulée'+(n?' — '+n+' article(s) remis en stock':''));
@@ -9128,9 +9178,14 @@ function cwCard(c, map){
     const dispo = Math.max(0, (map||{})[l.varId]||0);
     const st = c.statut==='attente' ? (dispo>=l.qte ? '<span style="color:var(--green)">'+dispo+' en stock</span>' : '<b style="color:var(--red)">'+dispo+' en stock · manque '+(l.qte-dispo)+'</b>')
       : (c.statut==='confirmee' ? trNum(l.sorti)+' sorti(s)' : (trNum(l.sorti)>0 ? trNum(l.sorti)+' remis en stock' : '—'));
-    return [esc(l.nom), esc([l.couleur,l.taille].filter(Boolean).join(' · ')), '<b>'+l.qte+'</b>', fmtDA(l.pu), fmtDA(l.qte*l.pu), st];
+    return [esc(l.nom)+(l.perso?'<div class="art" style="font-size:12px">🎨 '+esc(shopPzTxt(l.perso))+'</div>':''), esc([l.couleur,l.taille].filter(Boolean).join(' · ')), '<b>'+l.qte+'</b>', fmtDA(l.pu), fmtDA(l.qte*l.pu), st];
   });
   card.appendChild(trTable(['Produit','Couleur · taille','Qté','Prix','Total','Stock'], rows));
+  if(c.perso) card.appendChild(el('<div style="font-size:13px;margin-top:6px"><b>🎨 Personnalisation (toute la commande) :</b> '+esc(shopPzTxt(c.perso))+'</div>'));
+  const pzImgs = []; cwPzItems(c).forEach(x=>(x.perso.images||[]).forEach(u=>{ if(pzImgs.indexOf(u)<0) pzImgs.push(u); }));
+  if(pzImgs.length) card.appendChild(psGallery(pzImgs, 64));
+  if(c.persoId){ const pjc = psJob(c.persoId); card.appendChild(el('<div style="font-size:13px;margin-top:6px">🎨 Département Personnalisation : <b>'+esc(c.persoRef||'')+'</b>'+(pjc?' · étape : <b>'+esc(cwPzEtat(c))+'</b>':' (supprimée)')+'</div>')); }
+  else if(cwPzItems(c).length && c.statut==='attente') card.appendChild(el('<div class="art" style="font-size:12px;margin-top:4px">🎨 La personnalisation part au département Personnalisation à la confirmation.</div>'));
   if(c.note) card.appendChild(el('<div style="font-size:13px;margin-top:6px"><b>Note :</b> '+esc(c.note)+'</div>'));
   const hist = [];
   if(c.confirmeLe) hist.push('Confirmée le '+fmtDT(c.confirmeLe)+(c.confirmePar?' par '+(crPersonName(c.confirmePar)||''):''));
