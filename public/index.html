@@ -2456,8 +2456,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.3.5';
-const APP_BUILD = 177;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.3.6';
+const APP_BUILD = 178;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -8281,7 +8281,7 @@ function smTicketHTML(v){
     +(trNum(v.recu) && v.paiement!=='tpe' ? ln('Reçu', fmtDA(v.recu))+ln('Rendu', fmtDA(Math.max(0, trNum(v.recu)-trNum(v.total)))) : '')
     +(trNum(v.avoirRendu)?ln('Reste avoir rendu', fmtDA(v.avoirRendu)):'')
     +(v.ptsGagnes?ln('Points gagnés', '+'+v.ptsGagnes):'')
-    +'</table>'+(v.persoRef?'<hr><div><b>Personnalisation '+esc(v.persoRef)+' :</b><br>'+(v.lignes||[]).filter(l=>l.perso).map(l=>esc(l.nom+' '+(l.label||'')+' ×'+l.qte)+' : '+esc(shopPzTxt(Object.assign({}, l.perso, {images:[]})))).join('<br>')+'</div>':'')+(v.note?'<hr><div><b>Note :</b> '+esc(v.note).replace(/\n/g,'<br>')+'</div>':'')+(R.pied?'<hr><div class="c">'+esc(R.pied)+'</div>':'')+'</body></html>';
+    +'</table>'+(v.persoRef?'<hr><div><b>Personnalisation '+esc(v.persoRef)+' :</b><br>'+(v.perso?esc(shopPzTxt(Object.assign({}, v.perso, {images:[]})))+' (tout le panier)<br>':'')+(v.lignes||[]).filter(l=>l.perso).map(l=>esc(l.nom+' '+(l.label||'')+' ×'+l.qte)+' : '+esc(shopPzTxt(Object.assign({}, l.perso, {images:[]})))).join('<br>')+'</div>':'')+(v.note?'<hr><div><b>Note :</b> '+esc(v.note).replace(/\n/g,'<br>')+'</div>':'')+(R.pied?'<hr><div class="c">'+esc(R.pied)+'</div>':'')+'</body></html>';
 }
 function smPrintTicket(v){ smPrintHTML(smTicketHTML(v)); }
 function smPrintLabels(items){
@@ -8800,24 +8800,28 @@ function smPanelComptoir(panel){
     row.appendChild(qb);
     if(adm){ const pi = document.createElement('input'); pi.type = 'number'; pi.min = '0'; pi.className = 'smk-price'; pi.value = l.prix; pi.title = 'Prix unitaire'; pi.onchange = ()=>{ const c = pos.cart.find(x=>x.varId===l.varId); if(c){ c.prix = pi.value; } render(); }; row.appendChild(pi); }
     row.appendChild(el('<div class="smk-line-t">'+fmtDA(l.prix*l.qte)+'</div>'));
-    const rm = el('<button class="smk-x" title="Retirer">✕</button>'); rm.onclick = ()=>{ pos.cart = pos.cart.filter(x=>x.varId!==l.varId); if(pos.pzEdit===l.varId) pos.pzEdit = null; smKeepScroll(); };
+    const rm = el('<button class="smk-x" title="Retirer">✕</button>'); rm.onclick = ()=>{ pos.cart = pos.cart.filter(x=>x.varId!==l.varId); smKeepScroll(); };
     row.appendChild(rm);
     right.appendChild(row);
-    { const ci0 = pos.cart.find(x=>x.varId===l.varId);
-      const pr = el('<div class="smk-pz" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-2px 0 8px;font-size:12px"></div>');
-      if(ci0 && ci0.perso) pr.appendChild(el('<span>🎨 <b>'+esc(shopPzTxt(ci0.perso))+'</b></span>'));
-      const pb = el('<button type="button" class="btn small">'+(pos.pzEdit===l.varId ? 'Fermer' : (ci0 && ci0.perso ? '🎨 Modifier' : '🎨 Personnaliser'))+'</button>');
-      pb.onclick = ()=>{ if(pos.pzEdit===l.varId){ pos.pzEdit = null; } else { pos.pzEdit = l.varId; pos.pzTmp = ci0 && ci0.perso ? Object.assign({on:true}, JSON.parse(JSON.stringify(ci0.perso))) : Object.assign(shopPzNew(), {on:true}); } smKeepScroll(); };
-      pr.appendChild(pb); right.appendChild(pr);
-      if(pos.pzEdit===l.varId && pos.pzTmp && ci0){
-        const ed = shopPzBlock(pos.pzTmp, 'Personnaliser '+l.nom+' · '+(l.label||'')+' (×'+l.qte+')', 'Décoche pour retirer la personnalisation, puis enregistre.', true);
-        ed.style.margin = '0 0 10px';
-        const ac = el('<div style="display:flex;gap:8px;flex-wrap:wrap"></div>');
-        const sv = el('<button type="button" class="btn primary small">Enregistrer</button>'); sv.onclick = ()=>{ ci0.perso = shopPzCopy(pos.pzTmp); pos.pzEdit = null; pos.pzTmp = null; showToast(ci0.perso ? 'Personnalisation ajoutée' : 'Pas de personnalisation'); smKeepScroll(); }; ac.appendChild(sv);
-        if(ci0.perso){ const rv = el('<button type="button" class="btn small">Retirer</button>'); rv.onclick = ()=>{ ci0.perso = null; pos.pzEdit = null; pos.pzTmp = null; smKeepScroll(); }; ac.appendChild(rv); }
-        ed.appendChild(ac); right.appendChild(ed);
-      } }
+    { const ci0 = pos.cart.find(x=>x.varId===l.varId); if(ci0 && ci0.perso) delete ci0.perso; }
   });
+  // personnalisation de tout le panier
+  if(qt.lines.length){
+    const pr = el('<div class="smk-pz" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 10px;font-size:13px"></div>');
+    if(pos.perso) pr.appendChild(el('<span style="flex:1 1 100%">🎨 <b>Personnalisation du panier :</b> '+esc(shopPzTxt(pos.perso))+'</span>'));
+    const pb = el('<button type="button" class="btn small'+(pos.perso||pos.pzEdit?'':' primary')+'">'+(pos.pzEdit ? 'Fermer' : (pos.perso ? '🎨 Modifier la personnalisation' : '🎨 Personnaliser le panier'))+'</button>');
+    pb.onclick = ()=>{ if(pos.pzEdit){ pos.pzEdit = false; } else { pos.pzEdit = true; pos.pzTmp = pos.perso ? Object.assign({on:true}, JSON.parse(JSON.stringify(pos.perso))) : Object.assign(shopPzNew(), {on:true}); } smKeepScroll(); };
+    pr.appendChild(pb);
+    if(pos.perso && !pos.pzEdit){ const rv = el('<button type="button" class="btn small">Retirer</button>'); rv.onclick = ()=>{ pos.perso = null; smKeepScroll(); }; pr.appendChild(rv); }
+    right.appendChild(pr);
+    if(pos.pzEdit && pos.pzTmp){
+      const ed = shopPzBlock(pos.pzTmp, 'Personnaliser tout le panier ('+qt.lines.reduce((a,l)=>a+l.qte,0)+' article(s))', 'Décoche pour retirer la personnalisation, puis enregistre.', true);
+      ed.style.margin = '0 0 10px';
+      const ac = el('<div style="display:flex;gap:8px;flex-wrap:wrap"></div>');
+      const sv = el('<button type="button" class="btn primary small">Enregistrer</button>'); sv.onclick = ()=>{ pos.perso = shopPzCopy(pos.pzTmp); pos.pzEdit = false; pos.pzTmp = null; showToast(pos.perso ? 'Personnalisation ajoutée au panier' : 'Pas de personnalisation'); smKeepScroll(); }; ac.appendChild(sv);
+      ed.appendChild(ac); right.appendChild(ed);
+    }
+  }
   // client
   const cw = el('<div class="smk-f"><label>Client (fidélité)</label></div>');
   const crow = el('<div style="display:flex;gap:6px;"></div>');
@@ -8904,8 +8908,9 @@ function smEncaisser(){
   if(String(pos.note||'').trim()) v.note = String(pos.note).trim();
   s.ventes.push(v);
   let pjV = null;
-  if(v.lignes.some(l=>l.perso)){ const cl = q.client || null;
-    const pseudo = {id:v.id, ref:v.ref, nom:v.clientNom||'', tel:cl ? (cl.tel||'') : '', note:v.note||'', lignes:v.lignes.map(l=>{ const pt = String(l.label||'').split(' · '); return {nom:l.nom, couleur:pt[0]||'', taille:pt[1]||'', qte:l.qte, perso:l.perso||null}; })};
+  if(pos.perso && (pos.perso.techs||[]).length) v.perso = pos.perso;
+  if(v.perso || v.lignes.some(l=>l.perso)){ const cl = q.client || null;
+    const pseudo = {id:v.id, ref:v.ref, nom:v.clientNom||'', tel:cl ? (cl.tel||'') : '', note:v.note||'', perso:v.perso||null, lignes:v.lignes.map(l=>{ const pt = String(l.label||'').split(' · '); return {nom:l.nom, couleur:pt[0]||'', taille:pt[1]||'', qte:l.qte, perso:l.perso||null}; })};
     pjV = cwSendPerso(pseudo, 'vente'); if(pjV){ v.persoId = pjV.id; v.persoRef = pjV.ref; } }
   if(pos.avoir){ const ov = s.ventes.find(x=>x.id===pos.avoir.venteId); const r = ov && (ov.retours||[]).find(x=>x.id===pos.avoir.retourId); if(r) r.avoirUtilise = v.ref; }
   view.smk.pos = null;
