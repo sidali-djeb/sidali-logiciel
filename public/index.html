@@ -2456,8 +2456,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.3.3';
-const APP_BUILD = 175;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.3.5';
+const APP_BUILD = 177;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -3316,7 +3316,7 @@ const SHOP_PZ_ZONES = ['Poitrine cœur','Devant','Dos','Manche gauche','Manche d
 function shopPzNew(){ return {on:false, techs:['dtf'], zones:['Poitrine cœur'], detail:'', images:[]}; }
 function shopPzCopy(pz){ return (pz && pz.on && (pz.techs||[]).length) ? {techs:pz.techs.slice(), zones:(pz.zones||[]).slice(), detail:String(pz.detail||'').trim().slice(0,300), images:(pz.images||[]).slice(0,3)} : null; }
 function shopPzTxt(pz){ if(!pz || !(pz.techs||[]).length) return ''; return pz.techs.map(t=>(PS_TECH[t]||{}).label||t).join(' + ')+((pz.zones||[]).length?' · '+pz.zones.join(', '):'')+(pz.detail?' · « '+pz.detail+' »':'')+((pz.images||[]).length?' · '+pz.images.length+' image(s)':''); }
-function shopPzBlock(pz, title, sub){
+function shopPzBlock(pz, title, sub, staff){
   const b = el('<div class="shp-card shp-col" style="gap:10px;padding:16px;box-shadow:none"></div>');
   const tg = el('<label class="shp-chk" style="font-weight:800;font-size:15px"><input type="checkbox"'+(pz.on?' checked':'')+'> 🎨 '+esc(title)+'</label>');
   tg.querySelector('input').onchange = e=>shopGo(()=>{ pz.on = e.target.checked; }); b.appendChild(tg);
@@ -3330,17 +3330,19 @@ function shopPzBlock(pz, title, sub){
   up.querySelector('input').onchange = async e=>{ const fs = Array.from(e.target.files||[]).slice(0, Math.max(0, 3-pz.images.length)); for(const f of fs){ try{ pz.images.push(await resizeImageFileJpeg(f, 900, 0.72)); }catch(er){ showToast('Image illisible : '+f.name); } } shopGo(()=>{}); };
   b.appendChild(up);
   if(pz.images.length){ const g = el('<div style="display:flex;gap:8px;flex-wrap:wrap"></div>'); pz.images.forEach((u,i)=>{ const t = el('<div style="position:relative"><img src="'+u+'" alt="Logo '+(i+1)+'" style="width:72px;height:72px;object-fit:cover;border-radius:10px;border:2px solid #001D51"></div>'); const x = el('<button type="button" aria-label="Retirer l’image" style="position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;border:2px solid #001D51;background:#fff;cursor:pointer;font-weight:800">✕</button>'); x.onclick = ()=>shopGo(()=>{ pz.images.splice(i,1); }); t.appendChild(x); g.appendChild(t); }); b.appendChild(g); }
-  b.appendChild(el('<span class="shp-mut">Le prix de la personnalisation vous est confirmé par téléphone avant la fabrication.</span>'));
+  if(!staff) b.appendChild(el('<span class="shp-mut">Le prix de la personnalisation vous est confirmé par téléphone avant la fabrication.</span>'));
+  else b.appendChild(el('<span class="shp-mut">À l’encaissement, une commande part au département Personnalisation.</span>'));
   return b;
 }
 // commande web → une commande du département Personnalisation (créée à la confirmation)
 function cwPzItems(c){ const out = []; if(c.perso && (c.perso.techs||[]).length) out.push({perso:c.perso, lignes:c.lignes||[]}); (c.lignes||[]).forEach(l=>{ if(l.perso && (l.perso.techs||[]).length) out.push({perso:l.perso, lignes:[l]}); }); return out; }
-function cwSendPerso(c){
+function cwSendPerso(c, origine){
   const it = cwPzItems(c); if(!it.length || c.persoId) return null;
   const P = PS(); const allT = new Set(); it.forEach(x=>x.perso.techs.forEach(t=>allT.add(t)));
   const techs = Object.keys(PS_TECH).filter(k=>allT.has(k)); if(!techs.length) return null;
   const j = psBlankJob(techs[0]); j.techniques = techs; j.technique = techs[0];
-  j.cwId = c.id; j.cwRef = c.ref; j.client = c.societe || c.nom || ''; j.clientTel = c.tel || '';
+  if(origine==='vente'){ j.venteId = c.id; j.venteRef = c.ref; } else { j.cwId = c.id; j.cwRef = c.ref; }
+  j.client = c.societe || c.nom || ''; j.clientTel = c.tel || '';
   const L = []; it.forEach(x=>x.lignes.forEach(l=>{ if(L.indexOf(l)<0) L.push(l); }));
   j.article = Array.from(new Set(L.map(l=>l.nom).filter(Boolean))).join(' + '); j.quantite = L.reduce((a,l)=>a+trNum(l.qte),0);
   j.couleurSupport = Array.from(new Set(L.map(l=>l.couleur).filter(Boolean))).join(', ');
@@ -3348,10 +3350,10 @@ function cwSendPerso(c){
   j.zones = zs.length ? zs : techs.map(k=>({zone:'Poitrine cœur', largeur:'', hauteur:'', couleurs:'', points:'', tech:k}));
   const imgs = []; it.forEach(x=>(x.perso.images||[]).forEach(u=>{ if(imgs.indexOf(u)<0) imgs.push(u); }));
   j.maquettes = imgs.slice(0, PS_MAX_IMGS); j.maquette = j.maquettes[0] || '';
-  j.notes = 'Commande '+c.type+' '+c.ref+' (Espace client) · '+it.map(x=>x.lignes.map(l=>l.nom+' '+[l.couleur,l.taille].filter(Boolean).join(' ')+' ×'+l.qte).join(', ')+' → '+shopPzTxt(Object.assign({}, x.perso, {images:[]}))).join(' | ')+(c.note?' · Note : '+c.note:'');
-  j.creePar = view.personId || ''; j.auto = 'web'; j.type = 'commande';
+  j.notes = (origine==='vente' ? 'Vente comptoir '+c.ref+' (Stock Market)' : 'Commande '+c.type+' '+c.ref+' (Espace client)')+' · '+it.map(x=>x.lignes.map(l=>l.nom+' '+[l.couleur,l.taille].filter(Boolean).join(' ')+' ×'+l.qte).join(', ')+' → '+shopPzTxt(Object.assign({}, x.perso, {images:[]}))).join(' | ')+(c.note?' · Note : '+c.note:'');
+  j.creePar = view.personId || ''; j.auto = origine==='vente' ? 'comptoir' : 'web'; j.type = 'commande';
   P.jobs.push(j); c.persoId = j.id; c.persoRef = j.ref;
-  psNotifyNew(j, 'commande '+c.type+' '+c.ref+(j.client?' · '+j.client:''));
+  psNotifyNew(j, (origine==='vente' ? 'vente comptoir ' : 'commande '+c.type+' ')+c.ref+(j.client?' · '+j.client:''));
   return j;
 }
 function cwPzEtat(c){ if(!c.persoId) return ''; const j = psJob(c.persoId); return j ? psStepLabel(j, psEtape(j).i) : ''; }
@@ -3392,8 +3394,21 @@ function shopPanier(st){
     const r = el('<div class="shp-line" style="flex-wrap:wrap;gap:10px"><span style="flex:1 1 180px"><b>'+esc(x.nom)+'</b> · '+esc([x.couleur,x.taille].filter(Boolean).join(' · '))+'<br><span class="shp-mut">'+fmtDA(x.pu)+' / pièce'+(dispo<x.qte?' · '+dispo+' en stock':'')+'</span>'+(x.perso?'<br><span class="shp-mut">🎨 '+esc(shopPzTxt(x.perso))+'</span>':'')+'</span></div>');
     r.appendChild(shopQty(x.qte, ()=>{ x.qte = Math.max(1, x.qte-1); }, ()=>{ x.qte = Math.min(Math.max(1, dispo), x.qte+1); }));
     r.appendChild(el('<b style="min-width:90px;text-align:right">'+fmtDA(x.qte*x.pu)+'</b>'));
-    const rm = el('<button type="button" aria-label="Retirer">✕</button>'); rm.onclick = ()=>shopGo(()=>{ L.splice(i,1); }); r.appendChild(rm);
-    card.appendChild(r); });
+    const rm = el('<button type="button" aria-label="Retirer">✕</button>'); rm.onclick = ()=>shopGo(()=>{ L.splice(i,1); st.cEdit = null; }); r.appendChild(rm);
+    card.appendChild(r);
+    // personnaliser directement depuis le panier
+    const pzb = el('<button type="button" class="shp-btn" style="align-self:flex-start;padding:6px 12px;font-size:13px">'+(st.cEdit===i ? 'Fermer' : (x.perso ? '🎨 Modifier la personnalisation' : '🎨 Personnaliser cet article'))+'</button>');
+    pzb.onclick = ()=>shopGo(()=>{ if(st.cEdit===i){ st.cEdit = null; return; } st.cEdit = i; st.cEditPz = x.perso ? Object.assign({on:true}, JSON.parse(JSON.stringify(x.perso))) : Object.assign(shopPzNew(), {on:true}); });
+    card.appendChild(pzb);
+    if(st.cEdit===i && st.cEditPz){
+      const ed = shopPzBlock(st.cEditPz, 'Personnaliser '+x.nom+' · '+[x.couleur,x.taille].filter(Boolean).join(' · ')+' (×'+x.qte+')', 'Décoche pour retirer la personnalisation, puis enregistre.');
+      const ac = el('<div style="display:flex;gap:8px;flex-wrap:wrap"></div>');
+      const sv = el('<button type="button" class="shp-btn y" style="padding:10px 16px;font-size:14px">Enregistrer</button>');
+      sv.onclick = ()=>shopGo(()=>{ const had = !!x.perso; x.perso = shopPzCopy(st.cEditPz); st.cEdit = null; st.cEditPz = null; showToast(x.perso ? 'Personnalisation enregistrée' : (had ? 'Personnalisation retirée' : 'Aucune personnalisation')); });
+      ac.appendChild(sv);
+      if(x.perso){ const rv = el('<button type="button" class="shp-btn" style="padding:10px 16px;font-size:14px">Retirer la personnalisation</button>'); rv.onclick = ()=>shopGo(()=>{ x.perso = null; st.cEdit = null; st.cEditPz = null; showToast('Personnalisation retirée'); }); ac.appendChild(rv); }
+      ed.appendChild(ac); card.appendChild(ed);
+    } });
   const tot = L.reduce((a,x)=>a+x.qte*x.pu,0);
   card.appendChild(el('<div class="shp-tot"><span>Total · '+L.reduce((a,x)=>a+x.qte,0)+' pièce(s) · paiement à la livraison</span><b>'+fmtDA(tot)+'</b></div>'));
   w.appendChild(card);
@@ -8030,7 +8045,7 @@ function smCheckBon(code, sousTotal){
 function smPos(){ view.smk = view.smk || {open:''}; const st = view.smk; st.pos = st.pos || {cart:[], tarif:'detail', q:'', clientId:'', bon:'', pts:'', remise:'', paiement:'especes', recu:'', avoir:null}; return st.pos; }
 function smQuote(pos){
   const s = SMD(), map = smStockMap(), f = s.fidelite;
-  const lines = (pos.cart||[]).map(l=>{ const r = smVar(l.varId); if(!r) return null; return {prodId:r.p.id, varId:r.v.id, nom:r.p.nom, label:smVarLabel(r.v), sku:r.v.sku||'', qte:Math.max(1, Math.floor(Number(l.qte)||1)), prix: (l.prix!=null && l.prix!=='') ? trNum(l.prix) : smPrix(r.p, r.v, pos.tarif), cout:smCout(r.p, r.v), stock:map[r.v.id]||0}; }).filter(Boolean);
+  const lines = (pos.cart||[]).map(l=>{ const r = smVar(l.varId); if(!r) return null; return {prodId:r.p.id, varId:r.v.id, nom:r.p.nom, label:smVarLabel(r.v), sku:r.v.sku||'', qte:Math.max(1, Math.floor(Number(l.qte)||1)), prix: (l.prix!=null && l.prix!=='') ? trNum(l.prix) : smPrix(r.p, r.v, pos.tarif), cout:smCout(r.p, r.v), stock:map[r.v.id]||0, perso:l.perso||null}; }).filter(Boolean);
   const sousTotal = lines.reduce((a,l)=>a+l.prix*l.qte, 0);
   const client = pos.clientId ? s.clients.find(c=>c.id===pos.clientId) || null : null;
   const cs = client ? smClientStats(client.id) : null;
@@ -8266,7 +8281,7 @@ function smTicketHTML(v){
     +(trNum(v.recu) && v.paiement!=='tpe' ? ln('Reçu', fmtDA(v.recu))+ln('Rendu', fmtDA(Math.max(0, trNum(v.recu)-trNum(v.total)))) : '')
     +(trNum(v.avoirRendu)?ln('Reste avoir rendu', fmtDA(v.avoirRendu)):'')
     +(v.ptsGagnes?ln('Points gagnés', '+'+v.ptsGagnes):'')
-    +'</table>'+(v.note?'<hr><div><b>Note :</b> '+esc(v.note).replace(/\n/g,'<br>')+'</div>':'')+(R.pied?'<hr><div class="c">'+esc(R.pied)+'</div>':'')+'</body></html>';
+    +'</table>'+(v.persoRef?'<hr><div><b>Personnalisation '+esc(v.persoRef)+' :</b><br>'+(v.lignes||[]).filter(l=>l.perso).map(l=>esc(l.nom+' '+(l.label||'')+' ×'+l.qte)+' : '+esc(shopPzTxt(Object.assign({}, l.perso, {images:[]})))).join('<br>')+'</div>':'')+(v.note?'<hr><div><b>Note :</b> '+esc(v.note).replace(/\n/g,'<br>')+'</div>':'')+(R.pied?'<hr><div class="c">'+esc(R.pied)+'</div>':'')+'</body></html>';
 }
 function smPrintTicket(v){ smPrintHTML(smTicketHTML(v)); }
 function smPrintLabels(items){
@@ -8785,9 +8800,23 @@ function smPanelComptoir(panel){
     row.appendChild(qb);
     if(adm){ const pi = document.createElement('input'); pi.type = 'number'; pi.min = '0'; pi.className = 'smk-price'; pi.value = l.prix; pi.title = 'Prix unitaire'; pi.onchange = ()=>{ const c = pos.cart.find(x=>x.varId===l.varId); if(c){ c.prix = pi.value; } render(); }; row.appendChild(pi); }
     row.appendChild(el('<div class="smk-line-t">'+fmtDA(l.prix*l.qte)+'</div>'));
-    const rm = el('<button class="smk-x" title="Retirer">✕</button>'); rm.onclick = ()=>{ pos.cart = pos.cart.filter(x=>x.varId!==l.varId); smKeepScroll(); };
+    const rm = el('<button class="smk-x" title="Retirer">✕</button>'); rm.onclick = ()=>{ pos.cart = pos.cart.filter(x=>x.varId!==l.varId); if(pos.pzEdit===l.varId) pos.pzEdit = null; smKeepScroll(); };
     row.appendChild(rm);
     right.appendChild(row);
+    { const ci0 = pos.cart.find(x=>x.varId===l.varId);
+      const pr = el('<div class="smk-pz" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-2px 0 8px;font-size:12px"></div>');
+      if(ci0 && ci0.perso) pr.appendChild(el('<span>🎨 <b>'+esc(shopPzTxt(ci0.perso))+'</b></span>'));
+      const pb = el('<button type="button" class="btn small">'+(pos.pzEdit===l.varId ? 'Fermer' : (ci0 && ci0.perso ? '🎨 Modifier' : '🎨 Personnaliser'))+'</button>');
+      pb.onclick = ()=>{ if(pos.pzEdit===l.varId){ pos.pzEdit = null; } else { pos.pzEdit = l.varId; pos.pzTmp = ci0 && ci0.perso ? Object.assign({on:true}, JSON.parse(JSON.stringify(ci0.perso))) : Object.assign(shopPzNew(), {on:true}); } smKeepScroll(); };
+      pr.appendChild(pb); right.appendChild(pr);
+      if(pos.pzEdit===l.varId && pos.pzTmp && ci0){
+        const ed = shopPzBlock(pos.pzTmp, 'Personnaliser '+l.nom+' · '+(l.label||'')+' (×'+l.qte+')', 'Décoche pour retirer la personnalisation, puis enregistre.', true);
+        ed.style.margin = '0 0 10px';
+        const ac = el('<div style="display:flex;gap:8px;flex-wrap:wrap"></div>');
+        const sv = el('<button type="button" class="btn primary small">Enregistrer</button>'); sv.onclick = ()=>{ ci0.perso = shopPzCopy(pos.pzTmp); pos.pzEdit = null; pos.pzTmp = null; showToast(ci0.perso ? 'Personnalisation ajoutée' : 'Pas de personnalisation'); smKeepScroll(); }; ac.appendChild(sv);
+        if(ci0.perso){ const rv = el('<button type="button" class="btn small">Retirer</button>'); rv.onclick = ()=>{ ci0.perso = null; pos.pzEdit = null; pos.pzTmp = null; smKeepScroll(); }; ac.appendChild(rv); }
+        ed.appendChild(ac); right.appendChild(ed);
+      } }
   });
   // client
   const cw = el('<div class="smk-f"><label>Client (fidélité)</label></div>');
@@ -8867,17 +8896,21 @@ function smEncaisser(){
   if(zero){ alert('Le prix de '+zero.nom+' '+zero.label+' est à 0 DA. Indique le prix dans le panier (ou dans la fiche produit).'); return; }
   if(pos.paiement!=='tpe' && trNum(pos.recu) && trNum(pos.recu) < q.total){ alert('Le montant reçu est inférieur au total.'); return; }
   const v = {id:smId('smv'), ref:trNextRef('V-', s.ventes, 5), date:psNow(),
-    lignes:q.lines.map(l=>({prodId:l.prodId, varId:l.varId, nom:l.nom, label:l.label, sku:l.sku, qte:l.qte, prix:l.prix, cout:l.cout})),
+    lignes:q.lines.map(l=>{ const o = {prodId:l.prodId, varId:l.varId, nom:l.nom, label:l.label, sku:l.sku, qte:l.qte, prix:l.prix, cout:l.cout}; if(l.perso) o.perso = l.perso; return o; }),
     sousTotal:q.sousTotal, remiseBon:q.remiseBon, bon:q.remiseBon ? smUp(pos.bon) : '', remisePalier:q.remisePalier, palier:q.palier, remiseManuelle:q.remiseManuelle,
     avoir:q.avoir, avoirDe: pos.avoir ? pos.avoir.venteRef : '', avoirRendu:q.avoirRendu, ptsUtilises:q.ptsUtilises, remisePts:q.remisePts, total:q.total,
     paiement:pos.paiement||'especes', recu: pos.paiement!=='tpe' ? trNum(pos.recu) : 0, clientId: q.client ? q.client.id : '', clientNom: q.client ? q.client.nom : '',
     vendeurId:view.personId||'', ptsGagnes:q.ptsGagnes, retours:[], tarif:pos.tarif||'detail'};
   if(String(pos.note||'').trim()) v.note = String(pos.note).trim();
   s.ventes.push(v);
+  let pjV = null;
+  if(v.lignes.some(l=>l.perso)){ const cl = q.client || null;
+    const pseudo = {id:v.id, ref:v.ref, nom:v.clientNom||'', tel:cl ? (cl.tel||'') : '', note:v.note||'', lignes:v.lignes.map(l=>{ const pt = String(l.label||'').split(' · '); return {nom:l.nom, couleur:pt[0]||'', taille:pt[1]||'', qte:l.qte, perso:l.perso||null}; })};
+    pjV = cwSendPerso(pseudo, 'vente'); if(pjV){ v.persoId = pjV.id; v.persoRef = pjV.ref; } }
   if(pos.avoir){ const ov = s.ventes.find(x=>x.id===pos.avoir.venteId); const r = ov && (ov.retours||[]).find(x=>x.id===pos.avoir.retourId); if(r) r.avoirUtilise = v.ref; }
   view.smk.pos = null;
   view.smModal = {type:'ticket', id:v.id, fresh:true};
-  saveState('Vente '+v.ref+' · '+fmtDA(v.total));
+  saveState('Vente '+v.ref+' · '+fmtDA(v.total)+(pjV ? ' · personnalisation '+pjV.ref+' envoyée' : ''));
 }
 
 // ---------------- VENTES (journal, retours, échanges) ----------------
@@ -8915,7 +8948,7 @@ function smPanelVentes(panel){
     return [
       '<b>'+esc(v.ref)+'</b>'+(v.annulee?' <span class="pill annulee">annulée</span>':''),
       esc(fmtDT(v.date)),
-      esc(v.clientNom||'—')+(v.note?'<div class="smk-vnote">🗒 '+esc(v.note)+'</div>':''),
+      esc(v.clientNom||'—')+(v.note?'<div class="smk-vnote">🗒 '+esc(v.note)+'</div>':'')+(v.persoRef?'<div class="smk-vnote">🎨 '+esc(v.persoRef)+(psJob(v.persoId)?' · '+esc(psStepLabel(psJob(v.persoId), psEtape(psJob(v.persoId)).i)):'')+'</div>':''),
       nb+(ret?' <small>(−'+ret+' retour)</small>':''),
       '<b>'+fmtDA(v.total)+'</b>'+(v.avoir?'<br><small>avoir −'+fmtDA(v.avoir)+'</small>':''),
       v.paiement==='tpe' ? 'TPE' : 'Espèces',
