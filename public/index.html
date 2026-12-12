@@ -2120,8 +2120,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.2.4';
-const APP_BUILD = 166;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.2.5';
+const APP_BUILD = 167;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -4327,7 +4327,7 @@ function starsHtml(v){
 }
 function fmt1(v){ return (Math.round(v*10)/10).toLocaleString('fr-FR',{maximumFractionDigits:1}); }
 function teamRows(){
-  const staff = (DATA.people||[]).filter(p=>p.active!==false && p.role!=='admin');
+  const staff = (DATA.people||[]).filter(p=>p.active!==false && p.role!=='admin' && (view.role==='admin' || p.id===view.personId));
   return staff.map(p=>({p:p, e:autoEval(p)}));
 }
 function renderTeamPanel(){
@@ -12447,13 +12447,14 @@ function trPanelEval(panel){
   if(st.stars!==null) body.appendChild(el('<div style="font-size:15px;margin:2px 0 8px;">Note du département : '+starsHtml(st.stars)+' <b>'+fmt1(st.stars)+' / 5</b></div>'));
   body.appendChild(trEvalCard(st, true));
   body.appendChild(el('<div style="font-size:12px;opacity:.8;margin:-4px 0 10px;">Délai : lot terminé avant la « fin prévue ». Déchet : fil utilisé – tissu produit. Perte finition : tissu produit – tissu fini (information). La note est la moyenne du délai et du déchet.</div>'));
-  const ids = Array.from(new Set(lots.map(p=>p.termineePar).filter(Boolean)));
+  const adm = view.role==='admin';
+  const ids = Array.from(new Set(lots.map(p=>p.termineePar).filter(Boolean))).filter(id=>adm || id===view.personId);
   if(ids.length){
-    body.appendChild(el('<div style="font-weight:800;margin:10px 0 6px;">Par personne (qui a terminé le lot)</div>'));
+    body.appendChild(el('<div style="font-weight:800;margin:10px 0 6px;">'+(adm?'Par personne (qui a terminé le lot)':'Mes lots terminés')+'</div>'));
     body.appendChild(trTable(['Personne','Lots terminés','Délai respecté','Déchet ok','Déchet moyen','Note'], ids.map(id=>{ const pp = (DATA.people||[]).find(x=>x.id===id); const s2 = trEvalStats(lots.filter(p=>p.termineePar===id)); return ['<b>'+esc(pp?pp.name:'—')+'</b>', s2.fin, psPct(s2.pD), psPct(s2.pQ), s2.dMoy===null?'—':fmt1(s2.dMoy)+' %', s2.stars===null?'—':starsHtml(s2.stars)+' '+fmt1(s2.stars)]; })));
   }
-  { const sellers = (DATA.people||[]).filter(pp=>pp.active!==false && trVendeurRole(pp));
-    if(sellers.length){ body.appendChild(el('<div style="font-weight:800;margin:14px 0 6px;">🧶 Points ventes tissu ('+smPtsParArticle()+' points par kg vendu)</div>'));
+  { const sellers = (DATA.people||[]).filter(pp=>pp.active!==false && trVendeurRole(pp) && (adm || pp.id===view.personId));
+    if(sellers.length){ body.appendChild(el('<div style="font-weight:800;margin:14px 0 6px;">🧶 '+(adm?'Points ventes tissu':'Mes points ventes tissu')+' ('+smPtsParArticle()+' points par kg vendu)</div>'));
       body.appendChild(trTable(['Compte','Département','Ventes ce mois','Kg ce mois','Points ce mois','Points au total'], sellers.map(pp=>{ const M = trVentePts(pp.id,'mois'), A = trVentePts(pp.id,'tout'); return ['<b>'+esc(pp.name)+'</b>', esc(ROLE_LABEL[pp.role]||pp.role||''), M.n, trKg(M.kg), '<b>'+M.points+'</b>', A.points]; }).sort((a,b)=>b[5]-a[5]))); } }
   const pb = lots.filter(p=>(trDelai(p) && trDelai(p).late && p.statut==='Terminé') || (trDechet(p)!==null && trDechet(p)>st.cfg.dechet) || (trPerte(p)!==null && trPerte(p)>st.cfg.perte));
   if(pb.length){
