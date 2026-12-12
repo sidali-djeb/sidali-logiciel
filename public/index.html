@@ -2120,8 +2120,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.2.3';
-const APP_BUILD = 165;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.2.4';
+const APP_BUILD = 166;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -4299,6 +4299,7 @@ function autoEval(p){
     if(p.role==='stockmarket' || p.role==='commercial' || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout'); info = '🏆 Ventes : '+vM.total+' article(s) ce mois ('+venduTxt(vM)+') · '+vM.points+' points · total '+vA.points+' points'+(vA.interne?' · '+vA.interne+' pièce(s) Stock Market / Djeb’s Official sans points':''); }
     if(prodRole(p)){ const pM = prodPieces(p.id, 'mois'), pA = prodPieces(p.id, 'tout'); info = '🏆 Points : '+pM.points+' ce mois ('+prodTxt(pM)+') · total '+pA.points+' points ('+pA.total+' pièces)'; }
     if(p.role==='apresvente'){ const m0 = todayISO().slice(0,7); const ap = SAV().appels.filter(a=>a.par===p.id); info = '📞 Après-vente : '+ap.filter(a=>String(a.date).slice(0,7)===m0).length+' appel(s) ce mois · '+ap.length+' au total'; }
+    if(trVendeurRole(p)){ const tM = trVentePts(p.id, 'mois'), tA = trVentePts(p.id, 'tout'); if(tA.n || p.role==='tricotage' || allowedTri(p).indexOf('vente')>=0) info = (info?info+' · ':'')+'🧶 Ventes tissu : '+tM.points+' pts ce mois ('+trKg(tM.kg)+') · total '+tA.points+' pts'; }
     { const pts = tdPointsOf(p.id, todayISO().slice(0,7)); if(pts || p.role==='acheteur') info = (info?info+' · ':'')+'✅ Tâches : '+pts+' point(s) ce mois'; }
   }catch(e){}
   return {crits:crits, stars:stars, autoStars:autoStars, n:n, ov:g, manual:manual, info:info};
@@ -4520,6 +4521,7 @@ function myEvalSection(wrap){
   const inner = renderMyEval(); if(inner) b.appendChild(inner);
   if(prodRole(p)){ const pM = prodPieces(p.id, 'mois'), pA = prodPieces(p.id, 'tout');
     b.appendChild(el('<div class="com-pts"><b>🏆 Mes points : '+pM.points+'</b> ce mois-ci ('+pM.total+' pièce(s) : '+esc(prodTxt(pM))+') · total '+pA.points+' points<br><small>'+smPtsParArticle()+' points pour chaque pièce des commandes JB que tu as terminées (ex : 30 pièces = '+(30*smPtsParArticle())+' points), calculés automatiquement.</small></div>')); }
+  { const tb = trPtsBox(p); if(tb) b.appendChild(tb); }
   if(p.role==='commercial' || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout');
     b.appendChild(el('<div class="com-pts"><b>🏆 Mes points ventes : '+vM.points+'</b> ce mois-ci ('+vM.total+' article(s) : '+esc(venduTxt(vM))+') · total '+vA.points+' points<br><small>'+smPtsParArticle()+' points pour chaque article vendu, calculés automatiquement. Les commandes JB pour STOCK MARKET ou DJEB’S OFFICIAL ne donnent pas de points'+(vA.interne?' ('+vA.interne+' pièce(s) au total, non comptées)':'')+'.</small></div>')); }
   wrap.appendChild(b);
@@ -7357,6 +7359,17 @@ function prodPieces(pid, per){
   });
   r.points = smPtsVendeur(r.total); return r;
 }
+// points ventes Tricotage : X points par kg de tissu vendu, pour celui qui fait la vente (tous les comptes qui ont accès à la vente tissu)
+function trVentePts(pid, per){
+  per = per || 'mois'; const r = {kg:0, n:0, points:0};
+  try{ TR().ventes.forEach(v=>{ if(v.par!==pid || v.annule) return; if(!smInPeriod(String(v.date||'').length===10 ? v.date+'T12:00:00' : (v.creeLe||''), per)) return; r.kg += trNum(v.qte); r.n++; }); }catch(e){}
+  r.kg = Math.round(r.kg*100)/100; r.points = smPtsVendeur(r.kg); return r;
+}
+function trVendeurRole(p){ return !!(p && (p.role==='tricotage' || allowedTri(p).indexOf('vente')>=0 || TR().ventes.some(v=>v.par===p.id))); }
+function trPtsBox(p){
+  if(!trVendeurRole(p)) return null; const M = trVentePts(p.id, 'mois'), A = trVentePts(p.id, 'tout');
+  return el('<div class="com-pts" style="background:#D8F7EC"><b>🧶 Mes points ventes tissu : '+M.points+'</b> ce mois-ci ('+M.n+' vente(s) · '+trKg(M.kg)+') · total '+A.points+' points ('+trKg(A.kg)+')<br><small>'+smPtsParArticle()+' points pour chaque kg de tissu fini vendu, calculés automatiquement.</small></div>');
+}
 function prodTxt(r){ return PROD_PTS_DEPTS.filter(([d])=>r.detail[d]).map(([d,l])=>r.detail[d]+' pcs en '+l).join(' · ') || 'aucune pièce terminée'; }
 function prodRole(p){ return !!(p && PROD_PTS_DEPTS.some(([d])=>d===p.role)); }
 // commande interne (production pour le magasin / la marque) : ce n'est pas une vente du commercial
@@ -8580,6 +8593,7 @@ function smPanelPoints(panel){
   const k = el('<div class="sm-mini big"></div>');
   [[vM.points,'Points ce mois-ci'],[vA.points,'Points au total'],[vM.total,'Articles vendus ce mois-ci'],[fmtDA(jour.ca),'Vendu aujourd’hui'],[fmtDA(mois.ca),'Vendu ce mois-ci'],[all.n,'Ventes au total']].forEach(([v,l])=>k.appendChild(el('<div><b>'+v+'</b><span>'+l+'</span></div>')));
   panel.appendChild(k);
+  { const tb = trPtsBox(currentPerson()); if(tb) panel.appendChild(tb); }
   panel.appendChild(el('<div class="sm-hint">'+smPtsParArticle()+' points pour chaque article vendu : au comptoir (retours déduits), en bon de livraison et en commande. Ce mois : '+esc(venduTxt(vM))+'.</div>'));
 }
 
@@ -12438,6 +12452,9 @@ function trPanelEval(panel){
     body.appendChild(el('<div style="font-weight:800;margin:10px 0 6px;">Par personne (qui a terminé le lot)</div>'));
     body.appendChild(trTable(['Personne','Lots terminés','Délai respecté','Déchet ok','Déchet moyen','Note'], ids.map(id=>{ const pp = (DATA.people||[]).find(x=>x.id===id); const s2 = trEvalStats(lots.filter(p=>p.termineePar===id)); return ['<b>'+esc(pp?pp.name:'—')+'</b>', s2.fin, psPct(s2.pD), psPct(s2.pQ), s2.dMoy===null?'—':fmt1(s2.dMoy)+' %', s2.stars===null?'—':starsHtml(s2.stars)+' '+fmt1(s2.stars)]; })));
   }
+  { const sellers = (DATA.people||[]).filter(pp=>pp.active!==false && trVendeurRole(pp));
+    if(sellers.length){ body.appendChild(el('<div style="font-weight:800;margin:14px 0 6px;">🧶 Points ventes tissu ('+smPtsParArticle()+' points par kg vendu)</div>'));
+      body.appendChild(trTable(['Compte','Département','Ventes ce mois','Kg ce mois','Points ce mois','Points au total'], sellers.map(pp=>{ const M = trVentePts(pp.id,'mois'), A = trVentePts(pp.id,'tout'); return ['<b>'+esc(pp.name)+'</b>', esc(ROLE_LABEL[pp.role]||pp.role||''), M.n, trKg(M.kg), '<b>'+M.points+'</b>', A.points]; }).sort((a,b)=>b[5]-a[5]))); } }
   const pb = lots.filter(p=>(trDelai(p) && trDelai(p).late && p.statut==='Terminé') || (trDechet(p)!==null && trDechet(p)>st.cfg.dechet) || (trPerte(p)!==null && trPerte(p)>st.cfg.perte));
   if(pb.length){
     body.appendChild(el('<div style="font-weight:800;margin:14px 0 6px;">À améliorer ('+pb.length+')</div>'));
@@ -12451,6 +12468,7 @@ function trMyEval(wrap){
   const b = el('<div class="section-body"></div>');
   if(!st.fin) b.appendChild(el('<div class="empty-msg" style="text-align:left;">Pas encore de lot terminé : ton évaluation apparaîtra ici (délai et déchet de fil).</div>'));
   else b.appendChild(trEvalCard(st, false));
+  { const tb = trPtsBox(me); if(tb) b.appendChild(tb); }
   wrap.appendChild(b);
 }
 function trTissuOptions(){
