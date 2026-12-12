@@ -2456,8 +2456,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.3.6';
-const APP_BUILD = 178;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.3.7';
+const APP_BUILD = 179;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -3742,14 +3742,17 @@ function mergeMessages(remote){
   return added;
 }
 let chatPollBusy = false;
+let POLL_REV;   // dernière version pour laquelle on a lu les messages
 async function pollMessages(){
   if(!view.personId || chatPollBusy || document.hidden) return;
   chatPollBusy = true;
   try{
+    const rev = await fetchRemoteRev();
+    if(rev!==undefined && POLL_REV!==undefined && rev===POLL_REV) return;   // rien de nouveau : on ne télécharge pas les messages
     const r = await fetchRemoteMessages();
-    if(r && mergeMessages(r)) refreshChatUI();
+    if(r){ if(rev!==undefined) POLL_REV = rev; if(mergeMessages(r)) refreshChatUI(); }
   }catch(e){}
-  chatPollBusy = false;
+  finally{ chatPollBusy = false; }
 }
 
 async function postMessage(text){
@@ -16725,6 +16728,29 @@ async function imgResolve(doc){
   if(miss.length){ try{ await imgFetch(miss); imgIdbPut(miss.filter(id=>IMG_CACHE.has(id))); }catch(e){ console.log('Photos non chargées', e && e.message); } }
   return imgIn(doc);
 }
+// ouverture rapide : photos du cache tout de suite, celles qui manquent arrivent juste après (sans bloquer l'écran)
+async function imgResolveQuick(doc){
+  if(!doc || typeof doc!=='object') return {doc, miss:[]};
+  const s = new Set(); imgCollect(doc, s);
+  if(!s.size) return {doc, miss:[]};
+  s.forEach(id=>IMG_ON_SERVER.add(id));
+  let miss = Array.from(s).filter(id=>!IMG_CACHE.has(id));
+  if(miss.length){ try{ await imgIdbGet(miss); }catch(e){} miss = miss.filter(id=>!IMG_CACHE.has(id)); }
+  return {doc:imgIn(doc), miss};
+}
+function imgInPlace(v){   // remplace les références par les photos SANS recréer les objets
+  if(Array.isArray(v)){ for(let i=0;i<v.length;i++){ const x = v[i]; if(typeof x==='string'){ if(x.length<90 && x.slice(0,6)==='dbimg:'){ const d = IMG_CACHE.get(x.slice(6)); if(d) v[i] = d; } } else if(x && typeof x==='object') imgInPlace(x); } return; }
+  if(v && typeof v==='object') for(const k in v){ const x = v[k]; if(typeof x==='string'){ if(x.length<90 && x.slice(0,6)==='dbimg:'){ const d = IMG_CACHE.get(x.slice(6)); if(d) v[k] = d; } } else if(x && typeof x==='object') imgInPlace(x); }
+}
+function imgLateFill(miss){
+  if(!miss || !miss.length) return;
+  imgFetch(miss).then(()=>{
+    const got = miss.filter(id=>IMG_CACHE.has(id)); if(!got.length) return;
+    try{ imgIdbPut(got); }catch(e){}
+    const apply = ()=>{ if(userIsEditing()){ setTimeout(apply, 1500); return; } try{ imgInPlace(DATA); if(BASE) imgInPlace(BASE); }catch(e){} render(); };
+    apply();
+  }).catch(e=>console.log('Photos non chargées', e && e.message));
+}
 // ---- état de l'enregistrement : on prévient si quelque chose n'est pas enregistré ----
 let SAVE_PENDING = 0, SAVE_FAILED = false, SAVE_IND_T = null;
 function saveIndicator(){
@@ -16838,7 +16864,8 @@ async function loadDataFromSupabase(){
     const rows = JSON.parse(txt);
     if(rows && rows.length && rows[0].data){
       // on garde les valeurs par défaut pour toute clé absente de la base
-      const d = await imgResolve(rows[0].data);
+      const q0 = await imgResolveQuick(rows[0].data); const d = q0.doc;
+      setTimeout(()=>imgLateFill(q0.miss), 0);
       DATA = Object.assign({}, DATA, d);
       BASE = cloneJSON(d);
       REMOTE_REV = Number(d._rev||0);
@@ -16875,11 +16902,15 @@ async function patchIfRev(doc, rev){
 
 let saveChain = Promise.resolve(true);
 let lastMergeNotice = 0;
+let SAVE_QUEUED = null;
 function saveToSupabase(){
   if(view && view.apercu) return Promise.resolve(true);
+  if(SAVE_QUEUED) return SAVE_QUEUED;   // pas encore commencé : il prendra aussi ces changements
   SAVE_PENDING++; saveIndicator();
-  saveChain = saveChain.then(doSave, doSave).then(ok=>{ SAVE_PENDING = Math.max(0, SAVE_PENDING-1); SAVE_FAILED = !ok; saveIndicator(); return ok; });
-  return saveChain;
+  const go = ()=>{ SAVE_QUEUED = null; return doSave(); };
+  const p = saveChain.then(go, go).then(ok=>{ SAVE_PENDING = Math.max(0, SAVE_PENDING-1); SAVE_FAILED = !ok; saveIndicator(); return ok; });
+  SAVE_QUEUED = p; saveChain = p;
+  return p;
 }
 async function doSave(){
   if(LOAD_FAILED || BASE===null){ showToast('⚠ Données non chargées : rien n\'a été enregistré. Recharge la page.'); return false; }
