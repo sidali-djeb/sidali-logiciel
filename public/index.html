@@ -2456,8 +2456,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.3.0';
-const APP_BUILD = 172;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.3.1';
+const APP_BUILD = 173;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2698,7 +2698,8 @@ function renderLogin(){
     if(view.clientPage==='shop' && shopVisible()){ cats.classList.add('wide'); colC.appendChild(renderShop()); }
     else if(view.clientPage==='catalogue' || view.clientPage==='commande'){ cats.classList.add('wide'); colC.appendChild(view.clientPage==='commande' ? renderClientCommande() : renderClientCatalogue()); }
     else {
-      if(shopVisible()){ const sb = el('<div class="track-box ccat-box" style="background:#FFF1C9"><h2>Nouveau : achetez en Particulier ou en Professionnel</h2><p>Aperçu de la future boutique : prix à la pièce (B2C) ou prix par quantité avec votre logo (B2B).</p></div>'); const go0 = el('<button class="btn primary reclam-open">Voir l’aperçu</button>'); go0.onclick = ()=>{ view.clientPage = 'shop'; shopState().page = 'choix'; render(); window.scrollTo(0,0); }; sb.appendChild(go0); colC.appendChild(sb); }
+      if(shopVisible()){ const sb = el('<div class="track-box ccat-box" style="background:#FFF1C9"><h2>Nouveau : achetez en Particulier ou en Professionnel</h2><p>Aperçu de la future boutique : prix à la pièce (B2C) ou prix par quantité avec votre logo (B2B).</p></div>'); const go0 = el('<button class="btn primary reclam-open">Voir l’aperçu</button>'); go0.onclick = ()=>{ view.clientPage = 'shop'; shopState().page = 'choix'; render(); window.scrollTo(0,0); }; sb.appendChild(go0);
+        const acL = caSession(); const go1 = el('<button class="btn reclam-open" style="margin-left:8px">'+(acL ? '👤 Mon compte ('+esc(acL.nom)+')' : '👤 Se connecter (B2B / B2C)')+'</button>'); go1.onclick = ()=>{ view.clientPage = 'shop'; shopState().page = 'compte'; render(); window.scrollTo(0,0); }; sb.appendChild(go1); colC.appendChild(sb); }
       colC.appendChild(renderTrackBlock());
       const cb = el('<div class="track-box ccat-box"><h2>Notre catalogue</h2><p>Découvrez nos produits et passez votre commande en ligne (à partir de '+CMD_MIN+' pièces).</p></div>');
       const n = clientCatalogue().length;
@@ -3136,11 +3137,12 @@ function renderShop(opts){
   opts = opts || {}; const st = shopState(); const box = el('<div class="shp"></div>');
   box.appendChild(el('<div class="shp-proto">👁 Aperçu de l’Espace client B2C / B2B — vrais produits, vrais prix et vrai stock. Les commandes du panier (B2C) et des pros (B2B) arrivent au Stock Market, case « Commandes B2B / B2C ».</div>'));
   const nav = el('<div class="shp-nav"></div>');
-  const nCart = (st.cLines||[]).reduce((a,x)=>a+x.qte,0);
-  [['choix','Espace client'],['b2c','Particulier (B2C)'],['b2b','Professionnel (B2B)'],['panier','🛒 Panier'+(nCart?' ('+nCart+')':'')]].forEach(([k,l])=>{ const b = el('<button type="button" class="'+(st.page===k || (k==='b2b' && st.page==='cmd')?'on':'')+'">'+l+'</button>'); b.onclick = ()=>{ st.q = ''; if(k==='b2c') st.prodC = null; if(k==='b2b') st.prodB = null; shopPage(k); }; nav.appendChild(b); });
+  const nCart = (st.cLines||[]).reduce((a,x)=>a+x.qte,0); const acc = caSession();
+  [['choix','Espace client'],['b2c','Particulier (B2C)'],['b2b','Professionnel (B2B)'],['panier','🛒 Panier'+(nCart?' ('+nCart+')':'')],['compte', acc ? '👤 '+acc.nom : '👤 Se connecter']].forEach(([k,l])=>{ const b = el('<button type="button" class="'+(st.page===k || (k==='b2b' && st.page==='cmd')?'on':'')+'">'+l+'</button>'); b.onclick = ()=>{ st.q = ''; if(k==='b2c') st.prodC = null; if(k==='b2b') st.prodB = null; shopPage(k); }; nav.appendChild(b); });
   box.appendChild(nav);
   if(st.page==='cmd'){ const bk = el('<button type="button" class="shp-btn" style="padding:8px 14px;font-size:13px;margin-bottom:14px">← Modèles à fabriquer</button>'); bk.onclick = ()=>{ st.page = 'b2b'; st.b2bTab = 'fab'; render(); window.scrollTo(0,0); }; box.appendChild(bk); try{ box.appendChild(renderClientCommande()); }catch(e){ box.appendChild(el('<div class="shp-mut">Commande indisponible.</div>')); } }
   else if(st.page==='panier') box.appendChild(shopPanier(st));
+  else if(st.page==='compte') box.appendChild(shopCompte(st));
   else if(st.page==='b2b') box.appendChild(shopB2B(st));
   else if(st.page==='b2c') box.appendChild(shopB2C(st));
   else box.appendChild(shopChoix(st, opts));
@@ -3163,7 +3165,7 @@ function shopChoix(st, opts){
   const card = (k, ic, icBg, tag, title, sub, items, cta, yellow, extra)=>{ const c = el('<article class="shp-card shp-col" style="gap:14px;background:'+(st.mode===k?'#FFF1C9':'#FFFFFF')+'"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="shp-ic" style="background:'+icBg+'">'+ic+'</span><div><div class="shp-k">'+tag+'</div><h2 class="shp-h2">'+title+'</h2></div>'+(extra||'')+'</div><p class="shp-lead" style="font-size:15px">'+sub+'</p><ul class="shp-ul">'+items.map(x=>'<li>'+x+'</li>').join('')+'</ul></article>');
     const b = el('<button type="button" class="shp-btn'+(yellow?' y':'')+'" style="align-self:flex-start;margin-top:auto">'+cta+'</button>'); b.onclick = ()=>{ st.mode = k; st.q = ''; st.prodC = null; st.prodB = null; shopPage(k); }; c.appendChild(b); return c; };
   g.appendChild(card('b2c', SHOP_IC.pers, '#37D6A5', 'B2C', 'Particulier', '<b>'+enStock+' produit'+(enStock>1?'s':'')+' en stock</b> au magasin, à la pièce, au prix détail.', ['Prix détail, à partir d’une pièce','Paiement à la livraison','Suivi du colis (Yalidine) en direct','Carte fidélité : points sur chaque achat'], 'Je suis un particulier →', false));
-  g.appendChild(card('b2b', SHOP_IC.pro, '#BFD2FF', 'B2B', 'Professionnel', '<b>'+sm.length+' produits en gros</b> (prix gros et super gros) et <b>'+fab+' modèles à fabriquer</b> à votre logo.', ['Prix gros et super gros sur le stock','Fabrication à votre logo (minimum '+CMD_MIN+' pièces)','Logo poitrine, dos, manche (DTF, broderie, sérigraphie, flex)','Suivi de la production : découpe → confection → emballage'], 'Je suis un professionnel →', true, '<span class="shp-tag" style="margin-left:auto;background:#FF5A4D;color:#fff">Entreprises · revendeurs</span>'));
+  g.appendChild(card('b2b', SHOP_IC.pro, '#BFD2FF', 'B2B', 'Professionnel', '<b>'+sm.length+' produits en gros</b> (prix pro) et <b>'+fab+' modèles à fabriquer</b> à votre logo.', ['Prix gros sur le stock (prix spécial selon votre compte)','Fabrication à votre logo (minimum '+CMD_MIN+' pièces)','Logo poitrine, dos, manche (DTF, broderie, sérigraphie, flex)','Suivi de la production : découpe → confection → emballage'], 'Je suis un professionnel →', true, '<span class="shp-tag" style="margin-left:auto;background:#FF5A4D;color:#fff">Entreprises · revendeurs</span>'));
   w.appendChild(g);
   if(!opts.noTrack){ try{ w.appendChild(renderTrackBlock()); }catch(e){} }
   return w;
@@ -3175,8 +3177,142 @@ function shopProdGrid(items, onOpen, priceHtml){
   items.forEach(x=>{ const c = el('<button type="button" class="shp-pcard"><div class="shp-pimg">'+shopImg(x.img, x.nom)+'</div><b>'+esc(x.nom)+'</b><span class="shp-mut">'+esc(x.sub||'')+'</span>'+priceHtml(x)+'</button>'); c.onclick = ()=>onOpen(x); g.appendChild(c); });
   return g;
 }
+// ---------------- COMPTES CLIENTS (accès Espace client B2B / B2C) ----------------
+// Chaque client a un identifiant (email, nom ou téléphone) et un code de 4 chiffres.
+// Le code n'est jamais gardé en clair : seule son empreinte (SHA-256 + sel) est enregistrée. Pour le donner au client, on en crée un nouveau.
+function djSha256(str){
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const bytes = Array.from(unescape(encodeURIComponent(String(str))), c=>c.charCodeAt(0));
+  const l = bytes.length*8; bytes.push(0x80); while(bytes.length%64!==56) bytes.push(0);
+  for(let i=7;i>=0;i--) bytes.push(i>=4 ? 0 : (l>>>(i*8))&255);
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const rr = (x,n)=>(x>>>n)|(x<<(32-n));
+  for(let o=0;o<bytes.length;o+=64){
+    const w = new Array(64);
+    for(let i=0;i<16;i++) w[i] = (bytes[o+4*i]<<24)|(bytes[o+4*i+1]<<16)|(bytes[o+4*i+2]<<8)|bytes[o+4*i+3];
+    for(let i=16;i<64;i++){ const s0 = rr(w[i-15],7)^rr(w[i-15],18)^(w[i-15]>>>3), s1 = rr(w[i-2],17)^rr(w[i-2],19)^(w[i-2]>>>10); w[i] = (w[i-16]+s0+w[i-7]+s1)|0; }
+    let [a,b,c,d,e,f,g,h] = H;
+    for(let i=0;i<64;i++){ const t1 = (h+(rr(e,6)^rr(e,11)^rr(e,25))+((e&f)^(~e&g))+K[i]+w[i])|0, t2 = ((rr(a,2)^rr(a,13)^rr(a,22))+((a&b)^(a&c)^(b&c)))|0; h=g; g=f; f=e; e=(d+t1)|0; d=c; c=b; b=a; a=(t1+t2)|0; }
+    H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0; H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;
+  }
+  return H.map(x=>('00000000'+(x>>>0).toString(16)).slice(-8)).join('');
+}
+function caRand(n){ const a = new Uint32Array(n); try{ crypto.getRandomValues(a); }catch(e){ for(let i=0;i<n;i++) a[i] = Math.floor(Math.random()*4294967296); } return Array.from(a); }
+function caNewPin(){ return String(caRand(1)[0] % 10000).padStart(4,'0'); }
+function caHash(acc, pin){ return djSha256('djp|'+acc.salt+'|'+String(pin).trim()); }
+function CA(){ if(!Array.isArray(DATA.clientAccounts)) DATA.clientAccounts = []; return DATA.clientAccounts; }
+const CA_TARIFS = [['detail','Détail'],['gros','Gros'],['sgros','Super gros']];
+function caInterne(nom){ return /stock\s*-?\s*market|djeb\W?s?\s*offici/i.test(String(nom||'')); }
+function caFor(g){ const i = cliGroupInfo(g); const tk = cliTelKey(i.tel); const nk = normName(i.nom);
+  return CA().find(a=>(tk && cliTelKey(a.tel)===tk) || (nk && normName(a.nom)===nk)) || null; }
+function caCreate(i, type){
+  const a = {id:'ca_'+Date.now().toString(36)+caRand(1)[0].toString(36), nom:String(i.nom||'').trim(), tel:String(i.tel||'').trim(), email:String(i.email||'').trim().toLowerCase(), ville:[i.wilaya,i.commune].filter(Boolean).join(', '), societe:'',
+    type:type||'B2B', tarif:type==='B2C'?'detail':'gros', actif:true, salt:caRand(2).map(x=>x.toString(16)).join(''), h:'', cree:psNow(), par:view.personId||''};
+  CA().push(a); return a;
+}
+function caSetPin(a){ const pin = caNewPin(); a.salt = caRand(2).map(x=>x.toString(16)).join(''); a.h = caHash(a, pin); a.codeLe = psNow(); a.codePar = view.personId||''; return pin; }
+function caWaUrl(a, pin){
+  let d = cliTelKey(a.tel); if(d && d[0]==='0') d = '213'+d.slice(1);
+  const id = a.email || a.nom;
+  const msg = 'Bonjour '+a.nom+',\n\nVoici votre accès à l’Espace client '+(a.type==='B2B'?'professionnel (B2B)':'(B2C)')+' Djeb’s :\n'+SITE_URL+'\n\nIdentifiant : '+id+'\nCode : '+pin+'\n\nGardez ce code pour vous. Merci de votre confiance !';
+  return 'https://wa.me/'+d+'?text='+encodeURIComponent(msg);
+}
+// ---- côté client : session sur l'appareil ----
+function caSession(){ try{ const s = JSON.parse(localStorage.getItem('dj_cli_sess')||'null'); if(!s) return null; const a = CA().find(x=>x.id===s.id && x.h && x.h===s.h && x.actif!==false); return a || null; }catch(e){ return null; } }
+function caLogout(){ try{ localStorage.removeItem('dj_cli_sess'); }catch(e){} }
+function caLogin(id, pin){
+  id = String(id||'').trim(); pin = String(pin||'').trim(); if(!id || !/^\d{4}$/.test(pin)) return null;
+  const il = id.toLowerCase(), nk = normName(id), tk = cliDigits(id).length>=9 ? cliTelKey(id) : '';
+  const a = CA().find(x=>x.actif!==false && x.h && ((x.email && x.email===il) || (nk && normName(x.nom)===nk) || (tk && cliTelKey(x.tel)===tk)) && caHash(x, pin)===x.h);
+  if(a){ try{ localStorage.setItem('dj_cli_sess', JSON.stringify({id:a.id, h:a.h})); }catch(e){} a.vuLe = psNow(); }
+  return a || null;
+}
+// ---- côté admin : liste des comptes ----
+function caAdminBlock(wrap){
+  const st = view.caAdm = view.caAdm || {q:'', f:''};
+  const box = el('<div class="dept-card" style="margin-bottom:18px"></div>');
+  box.appendChild(el('<div class="section-title" style="margin-top:0">Comptes clients · accès Espace client B2B / B2C</div>'));
+  box.appendChild(el('<div class="sm-relay-how">Chaque client se connecte dans l’Espace client avec son <b>email, son nom ou son téléphone</b> et un <b>code de 4 chiffres</b>. Le code n’est pas gardé en clair : <b>« 📲 Envoyer le code »</b> en crée un nouveau et ouvre WhatsApp avec le message prêt. Le tarif choisi (Gros ou Super gros) s’applique tout seul quand le client est connecté ; le Super gros n’est jamais affiché aux autres.</div>'));
+  const groups = cliGroupsCached(true).filter(g=>{ const i = cliGroupInfo(g); return i.nom && !caInterne(i.nom); });
+  const sans = groups.filter(g=>!caFor(g));
+  const bar = el('<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0"></div>');
+  const q = document.createElement('input'); q.placeholder = '🔍 Chercher un client (nom, téléphone, email)'; q.value = st.q; q.style.cssText = 'flex:1 1 240px;min-width:0;padding:9px 12px;border-radius:10px';
+  q.oninput = ()=>{ st.q = q.value; clearTimeout(q._t); q._t = setTimeout(()=>{ render(); const n = document.querySelector('[data-ca-q]'); if(n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 300); }; q.setAttribute('data-ca-q','1'); bar.appendChild(q);
+  [['','Tous'],['B2B','B2B'],['B2C','B2C'],['sans','Sans code']].forEach(([k,l])=>{ const b = el('<button class="btn small'+(st.f===k?' primary':'')+'">'+l+'</button>'); b.onclick = ()=>{ st.f = k; render(); }; bar.appendChild(b); });
+  if(sans.length){ const mk = el('<button class="btn small primary">+ Créer les comptes de tous les clients ('+sans.length+')</button>'); mk.onclick = ()=>{
+      if(!confirm('Créer un compte pour '+sans.length+' client(s) ?\n\nLe type est B2B (tarif Gros) par défaut — tu peux le changer ligne par ligne. Ensuite, envoie le code à chaque client avec « 📲 Envoyer le code ».')) return;
+      sans.forEach(g=>caCreate(cliGroupInfo(g), 'B2B')); saveState(sans.length+' compte(s) client créé(s)'); }; bar.appendChild(mk); }
+  box.appendChild(bar);
+  const qn = normName(st.q), qd = cliDigits(st.q);
+  let list = CA().filter(a=>(!st.f || (st.f==='sans' ? !a.h : a.type===st.f)) && (!st.q || normName(a.nom).indexOf(qn)>=0 || (qd.length>=3 && cliDigits(a.tel).indexOf(qd)>=0) || String(a.email||'').indexOf(st.q.toLowerCase().trim())>=0));
+  list = list.slice().sort((x,y)=>String(x.nom).localeCompare(String(y.nom),'fr'));
+  box.appendChild(el('<div class="art" style="font-size:12px;margin-bottom:6px">'+CA().length+' compte(s) · '+CA().filter(a=>a.h).length+' avec un code · '+sans.length+' client(s) sans compte</div>'));
+  if(!list.length){ box.appendChild(el('<div class="empty-msg">'+(CA().length?'Aucun compte trouvé.':'Aucun compte pour le moment : clique sur « Créer les comptes de tous les clients ».')+'</div>')); wrap.appendChild(box); return; }
+  const sel = (opts, val, fn)=>{ const s = document.createElement('select'); opts.forEach(([k,l])=>{ const o = new Option(l, k); if(k===val) o.selected = true; s.appendChild(o); }); s.onchange = ()=>fn(s.value); return s; };
+  const rows = list.slice(0, 120).map(a=>{
+    const ty = sel([['B2B','B2B'],['B2C','B2C']], a.type, v=>{ a.type = v; if(v==='B2C') a.tarif = 'detail'; else if(a.tarif==='detail') a.tarif = 'gros'; saveState(a.nom+' : compte '+v); });
+    const ta = sel(CA_TARIFS, a.tarif, v=>{ a.tarif = v; saveState(a.nom+' : tarif '+smTarifLabel(v)); });
+    const etat = a.actif===false ? '<span class="pill annulee">Désactivé</span>' : (a.h ? '<span class="pill prete">Code envoyé</span><div class="art" style="font-size:11px">'+esc(fmtDT(a.codeLe))+'</div>' : '<span class="pill attente">Pas de code</span>');
+    const acts = [];
+    if(a.actif!==false){
+      acts.push(trBtn('📲 Envoyer le code', ()=>{ if(!cliTelKey(a.tel)){ alert('Ce client n’a pas de numéro de téléphone. Utilise « 🔑 Nouveau code » et donne-le lui autrement.'); return; }
+        if(a.h && !confirm('Envoyer un NOUVEAU code à '+a.nom+' ?\nL’ancien code ne marchera plus.')) return;
+        const pin = caSetPin(a); const url = caWaUrl(a, pin); saveState('Code envoyé à '+a.nom+' (WhatsApp)'); window.open(url, '_blank'); }, true));
+      acts.push(trBtn('🔑 Nouveau code', ()=>{ if(a.h && !confirm('Créer un nouveau code pour '+a.nom+' ?\nL’ancien code ne marchera plus.')) return;
+        const pin = caSetPin(a); saveState('Nouveau code pour '+a.nom); setTimeout(()=>alert('Code de '+a.nom+' : '+pin+'\n\nIdentifiant : '+(a.email||a.nom)+(a.tel?' (ou '+a.tel+')':'')+'\n\nNote-le maintenant : il ne sera plus affiché.'), 50); }));
+    }
+    acts.push(trBtn(a.actif===false ? 'Réactiver' : 'Désactiver', ()=>{ a.actif = a.actif===false; saveState(a.nom+' : compte '+(a.actif?'réactivé':'désactivé')); }));
+    return ['<b>'+esc(a.nom)+'</b>'+(a.societe?'<div class="art">'+esc(a.societe)+'</div>':''), esc(a.tel||'—'), esc(a.email||'—'), ty, ta, etat, trActions(acts)];
+  });
+  box.appendChild(trTable(['Client','Téléphone','Email','Type','Tarif','Accès',''], rows));
+  if(list.length>120) box.appendChild(el('<div class="art" style="margin-top:6px">120 premiers affichés sur '+list.length+' — utilise la recherche.</div>'));
+  wrap.appendChild(box);
+}
+// ---- boutique : connexion et mon compte ----
+function shopLogin(st){
+  const w = el('<div class="shp-col" style="gap:18px;max-width:460px"></div>');
+  w.appendChild(el('<h1 class="shp-h1" style="font-size:30px">Se connecter</h1>'));
+  w.appendChild(el('<p class="shp-lead">Entrez votre email, votre nom ou votre téléphone, et le code de 4 chiffres reçu par WhatsApp.</p>'));
+  const f = st.lg = st.lg || {};
+  const box = el('<div class="shp-card shp-col" style="gap:12px;padding:20px"></div>');
+  const inp = (lbl, k, extra)=>{ const l = el('<label style="display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:13px">'+lbl+'</label>'); const i = document.createElement('input'); i.style.cssText = 'height:48px;padding:0 12px;border:2px solid #001D51;border-radius:10px;background:#fff;font:600 16px Arial,sans-serif;width:100%;box-sizing:border-box'; i.value = f[k]||''; Object.assign(i, extra||{}); i.oninput = ()=>{ f[k] = i.value; }; l.appendChild(i); box.appendChild(l); return i; };
+  inp('Email, nom ou téléphone', 'id', {autocomplete:'username'});
+  const pi = inp('Code (4 chiffres)', 'pin', {type:'password', inputMode:'numeric', maxLength:4, autocomplete:'current-password'});
+  const err = el('<div class="shp-mut" style="color:#E0392D;min-height:16px"></div>'); box.appendChild(err);
+  const go = el('<button type="button" class="shp-btn y" style="height:52px">Se connecter</button>');
+  const doIt = ()=>{
+    let lock = 0, n = 0; try{ const L = JSON.parse(localStorage.getItem('dj_cli_try')||'{}'); lock = L.lock||0; n = L.n||0; }catch(e){}
+    if(Date.now() < lock){ err.textContent = 'Trop d’essais : réessayez dans une minute.'; return; }
+    const a = caLogin(f.id, f.pin);
+    if(!a){ n++; try{ localStorage.setItem('dj_cli_try', JSON.stringify(n>=5 ? {n:0, lock:Date.now()+60000} : {n, lock:0})); }catch(e){} err.textContent = 'Identifiant ou code incorrect.'; return; }
+    try{ localStorage.removeItem('dj_cli_try'); }catch(e){}
+    st.lg = {}; st.mode = a.type==='B2C' ? 'b2c' : 'b2b'; st.prodB = null; st.prodC = null; shopPage(a.type==='B2C' ? 'b2c' : 'b2b'); showToast('Bienvenue '+a.nom);
+  };
+  go.onclick = doIt; pi.onkeydown = e=>{ if(e.key==='Enter') doIt(); };
+  box.appendChild(go); w.appendChild(box);
+  w.appendChild(el('<p class="shp-mut">Pas encore de code ? Demandez-le à notre équipe : nous vous l’envoyons par WhatsApp.</p>'));
+  return w;
+}
+function shopCompte(st){
+  const a = caSession(); if(!a) return shopLogin(st);
+  const w = el('<div class="shp-col" style="gap:18px"></div>');
+  w.appendChild(el('<div><span class="shp-tag" style="background:#fff">'+(a.type==='B2B'?'Compte professionnel (B2B)':'Compte particulier (B2C)')+'</span><h1 class="shp-h1" style="font-size:30px;margin-top:8px">Bonjour '+esc(a.nom)+'</h1><p class="shp-lead">'+[a.tel, a.email, a.ville].filter(Boolean).map(esc).join(' · ')+'</p></div>'));
+  const tk = cliTelKey(a.tel);
+  const mine = CW().filter(c=>c.accId===a.id || (tk && cliTelKey(c.tel)===tk)).slice().reverse();
+  const box = el('<div class="shp-card shp-col" style="gap:8px;padding:18px"><h2 class="shp-h2" style="font-size:18px">Mes commandes</h2></div>');
+  if(!mine.length) box.appendChild(el('<p class="shp-mut">Aucune commande pour le moment.</p>'));
+  mine.slice(0, 50).forEach(c=>box.appendChild(el('<div class="shp-line"><span><b>'+esc(c.ref)+'</b> · '+esc(fmtDT(c.date))+'<br><span class="shp-mut">'+cwQte(c)+' pièce(s) · '+esc(CW_STATUTS[c.statut]||c.statut)+'</span></span><b>'+fmtDA(c.total)+'</b></div>')));
+  w.appendChild(box);
+  const r = el('<div style="display:flex;gap:10px;flex-wrap:wrap"></div>');
+  const sh = el('<button type="button" class="shp-btn y">Voir les produits</button>'); sh.onclick = ()=>{ st.prodB = null; st.prodC = null; shopPage(a.type==='B2C'?'b2c':'b2b'); }; r.appendChild(sh);
+  const out = el('<button type="button" class="shp-btn">Se déconnecter</button>'); out.onclick = ()=>{ caLogout(); st.cf = {}; st.bf = {}; shopPage('choix'); showToast('Déconnecté'); }; r.appendChild(out);
+  w.appendChild(r);
+  return w;
+}
+function caPrefill(f){ const a = caSession(); if(!a) return f; ['nom','tel','email','ville','societe'].forEach(k=>{ if(!f[k] && a[k]) f[k] = a[k]; }); return f; }
+
 function shopOrderForm(st, key, fields, label, onSend){
-  const f = st[key] = st[key] || {};
+  const f = st[key] = caPrefill(st[key] || {});
   const box = el('<div class="shp-card shp-col" style="gap:10px;padding:18px"><h2 class="shp-h2" style="font-size:18px">Vos coordonnées</h2></div>');
   const g = el('<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px"></div>');
   fields.forEach(([lbl,k])=>{ const l = el('<label style="display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:13px">'+esc(lbl)+'</label>'); const i = document.createElement('input'); i.style.cssText = 'height:46px;padding:0 12px;border:2px solid #001D51;border-radius:10px;background:#fff;font:600 15px Arial,sans-serif;width:100%;box-sizing:border-box;flex:none'; i.value = f[k]||''; if(k==='tel') i.type = 'tel'; i.maxLength = k==='note' ? 300 : 80; i.oninput = ()=>{ f[k] = i.value; }; l.appendChild(i); g.appendChild(l); });
@@ -3248,12 +3384,14 @@ function shopB2C(st){
   const add = el('<button type="button" class="shp-btn y" style="flex:1 1 220px;height:54px"'+(vs && vs.q>0?'':' disabled')+'>'+(vs && vs.q>0 ? 'Ajouter au panier · '+fmtDA(prix*st.cQty) : 'Épuisé')+'</button>'); add.onclick = ()=>shopGo(()=>{ if(!vs || vs.q<=0) return; st.cLines = st.cLines || []; st.cDone = null; const ex = st.cLines.find(x=>x.varId===vs.v.id); if(ex) ex.qte = Math.min(vs.q, ex.qte + st.cQty); else st.cLines.push({prodId:it.id, varId:vs.v.id, nom:it.nom, couleur:vs.v.couleur||'', taille:vs.v.taille||'', qte:st.cQty, pu:prix}); showToast(st.cQty+' ajouté(s) au panier'); }); ar.appendChild(add); r.appendChild(ar);
   r.appendChild(el('<div class="shp-grid4" style="font-size:13px"><div class="shp-mini" style="background:#37D6A5"><b>Livraison 58 wilayas</b>Suivi Yalidine</div><div class="shp-mini" style="background:#BFD2FF"><b>Paiement à la livraison</b>Ou en magasin</div><div class="shp-mini" style="background:#FFF1C9"><b>Points fidélité</b>'+smPtsParArticle()+' points par article</div></div>'));
   row.appendChild(r); w.appendChild(row);
-  const ban = el('<section class="shp-card shp-row" style="background:#FFC933;align-items:center;gap:16px;padding:20px 24px"><div style="flex:1 1 320px"><h2 class="shp-h2" style="font-size:20px">Vous achetez pour une entreprise ?</h2><p style="margin:6px 0 0;font-size:14px;font-weight:700">'+(trNum(it.prixGros)>0?'Ce produit existe en gros : '+fmtDA(it.prixGros)+(trNum(it.prixSGros)>0?' · super gros '+fmtDA(it.prixSGros):''):'Prix professionnels, votre logo, devis et facture.')+'</p></div></section>');
+  const ban = el('<section class="shp-card shp-row" style="background:#FFC933;align-items:center;gap:16px;padding:20px 24px"><div style="flex:1 1 320px"><h2 class="shp-h2" style="font-size:20px">Vous achetez pour une entreprise ?</h2><p style="margin:6px 0 0;font-size:14px;font-weight:700">'+(trNum(it.prixGros)>0?'Ce produit existe en gros : '+fmtDA(it.prixGros):'Prix professionnels, votre logo, devis et facture.')+'</p></div></section>');
   const gb = el('<button type="button" class="shp-btn">Voir en Professionnel (B2B) →</button>'); gb.onclick = ()=>{ st.mode = 'b2b'; st.prodB = it.id; st.b2bTab = 'stock'; shopPage('b2b'); }; ban.appendChild(gb); w.appendChild(ban);
   return w;
 }
 function shopB2B(st){
   const w = el('<div class="shp-col" style="gap:24px"></div>');
+  const acc0 = caSession(); const accT = (acc0 && acc0.type==='B2B' && acc0.tarif!=='detail') ? acc0.tarif : '';
+  if(acc0) w.appendChild(el('<div class="shp-mut" style="font-weight:700">👤 Connecté : '+esc(acc0.nom)+(accT?' · votre prix pro est appliqué':'')+'</div>'));
   const it = st.prodB ? SMD().produits.find(p=>p.id===st.prodB) : null;
   if(!it){
     st.b2bTab = st.b2bTab || 'stock';
@@ -3267,15 +3405,16 @@ function shopB2B(st){
         x=>'<span class="shp-price" style="font-size:13px">Sur devis · min. '+CMD_MIN+' pcs</span>'));
       return w;
     }
-    w.appendChild(el('<p class="shp-lead">Le stock du magasin, au prix professionnel. Le tarif <b>Gros</b> ou <b>Super gros</b> est appliqué selon votre compte.</p>'));
+    w.appendChild(el('<p class="shp-lead">Le stock du magasin, au prix professionnel. '+(accT ? 'Votre prix pro est appliqué.' : 'Connectez-vous à votre compte pro pour voir votre prix.')+'</p>'));
     const list = shopFilter(shopSmProds(), x=>x.p.nom+' '+(x.p.categorie||''));
-    w.appendChild(shopProdGrid(list.map(x=>({id:x.p.id, nom:x.p.nom, sub:x.p.categorie||'', img:smPhoto(x.p), stock:x.stock, g:trNum(x.p.prixGros), sg:trNum(x.p.prixSGros)})), x=>{ st.prodB = x.id; st.bQty = 10; st.bTarif = 'gros'; render(); window.scrollTo(0,0); },
-      x=>'<span class="shp-price">'+(x.g>0?'Gros '+fmtDA(x.g):'Prix pro à venir')+'</span>'+(x.sg>0?'<span class="shp-mut">Super gros '+fmtDA(x.sg)+'</span>':'')+'<span class="shp-stk'+(x.stock>0?'':' off')+'">'+(x.stock>0?x.stock+' en stock':'Rupture')+'</span>'));
+    w.appendChild(shopProdGrid(list.map(x=>({id:x.p.id, nom:x.p.nom, sub:x.p.categorie||'', img:smPhoto(x.p), stock:x.stock, g:trNum(x.p.prixGros), mine:(accT ? smPrix(x.p, null, accT) : 0)})), x=>{ st.prodB = x.id; st.bQty = 10; st.bTarif = 'gros'; render(); window.scrollTo(0,0); },
+      x=>'<span class="shp-price">'+(x.mine>0 ? 'Votre prix '+fmtDA(x.mine) : (x.g>0?'Gros '+fmtDA(x.g):'Prix pro à venir'))+'</span>'+'<span class="shp-stk'+(x.stock>0?'':' off')+'">'+(x.stock>0?x.stock+' en stock':'Rupture')+'</span>'));
     return w;
   }
   const back = el('<button type="button" class="shp-btn" style="align-self:flex-start;padding:8px 14px;font-size:13px">← Tous les produits</button>'); back.onclick = ()=>{ st.prodB = null; render(); window.scrollTo(0,0); }; w.appendChild(back);
   const cols = shopVars(it); const total = cols.reduce((a,g)=>a+g.stock,0);
-  const tiers = [['detail','Détail', trNum(it.prix)],['gros','Gros', trNum(it.prixGros)],['sgros','Super gros', trNum(it.prixSGros)]].filter(t=>t[2]>0);
+  let tiers = [['detail','Détail', trNum(it.prix)],['gros','Gros', trNum(it.prixGros)]].filter(t=>t[2]>0);   // le super gros n'est jamais affiché
+  if(accT){ const pv = smPrix(it, null, accT); if(pv>0) tiers = [[accT, 'Votre prix pro', pv]]; }
   if(!tiers.some(t=>t[0]===st.bTarif)) st.bTarif = (tiers[1]||tiers[0]||['detail'])[0];
   const pu = (tiers.find(t=>t[0]===st.bTarif)||[0,0,0])[2];
   if(st.bLinesFor!==it.id){ st.bLinesFor = it.id; st.bLines = []; st.bColor = null; st.bSize = null; st.bQty = 10; }
@@ -3309,7 +3448,7 @@ function shopB2B(st){
     const lignes = st.bLines.map(x=>{ const r = smVar(x.varId); return {prodId:it.id, varId:x.varId, nom:it.nom, couleur:r?(r.v.couleur||''):'', taille:r?(r.v.taille||''):'', qte:x.q, pu}; });
     const ref = await sendCmdWeb('B2B', lignes, Object.assign({tarif:st.bTarif}, f)); if(!ref) return false;
     st.bLines = []; st.bForm = false; st.bDone = ref; st.bf = {}; return true; }));
-  side.appendChild(el('<div class="shp-mut">Le tarif Gros ou Super gros est appliqué selon votre compte professionnel, comme au magasin.</div>'));
+  side.appendChild(el('<div class="shp-mut">'+(accT ? 'Prix de votre compte professionnel.' : 'Vous avez un compte pro ? Connectez-vous (👤 en haut) pour voir votre prix.')+'</div>'));
   row.appendChild(side); w.appendChild(row);
   const sec = ['Usine','Magasin','Restaurant','Café','BTP','Livraison','Hôtel','Bureau'];
   const iaBox = el('<section class="shp-card shp-row" style="background:#BFD2FF;border-radius:22px;gap:26px"></section>');
@@ -3328,6 +3467,7 @@ function renderShopAdmin(w, wrap){
   const opt = el('<label class="shp-chk" style="background:#fff;border:3px solid #001D51;border-radius:14px;padding:10px 14px;margin:0 0 16px;font-weight:700;font-size:14px"><input type="checkbox"'+(((DATA.settings||{}).boutiqueVisible)?' checked':'')+'> Montrer cet aperçu aux clients dans l’Espace client (sinon : seulement avec le lien ?apercu=boutique)</label>');
   opt.querySelector('input').onchange = (e)=>{ DATA.settings = DATA.settings || {}; DATA.settings.boutiqueVisible = !!e.target.checked; saveState(e.target.checked ? 'Aperçu boutique visible dans l’Espace client' : 'Aperçu boutique caché aux clients'); };
   wrap.appendChild(opt);
+  caAdminBlock(wrap);
   wrap.appendChild(renderShop({noTrack:true}));
   w.appendChild(wrap); return w;
 }
@@ -8921,7 +9061,7 @@ function cwCreate(type, lignes, f, source){
   const L = CW(); const ref = trNextRef('CW', L, 4); const v = k=>String((f||{})[k]||'').trim();
   const c = {id:smId('cw'), ref, type:type==='B2B'?'B2B':'B2C', date:psNow(), statut:'attente', source:source||'site', tarif:(f&&f.tarif)||(type==='B2B'?'gros':'detail'),
     lignes:(lignes||[]).map(l=>({prodId:l.prodId||'', varId:l.varId, nom:l.nom||'', couleur:l.couleur||'', taille:l.taille||'', qte:Math.round(trNum(l.qte)), pu:trNum(l.pu)})).filter(l=>l.varId && l.qte>0),
-    nom:v('nom').slice(0,80), tel:v('tel').slice(0,20), ville:v('ville').slice(0,60), adresse:v('adresse').slice(0,160), societe:v('societe').slice(0,80), note:v('note').slice(0,600), par:view.personId||''};
+    nom:v('nom').slice(0,80), tel:v('tel').slice(0,20), ville:v('ville').slice(0,60), adresse:v('adresse').slice(0,160), societe:v('societe').slice(0,80), note:v('note').slice(0,600), par:view.personId||'', accId:(source==='site' && caSession()) ? caSession().id : ''};
   c.total = c.lignes.reduce((a,l)=>a+l.qte*l.pu,0);
   L.push(c); return c;
 }
