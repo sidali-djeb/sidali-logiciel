@@ -1084,6 +1084,16 @@ input.date-lock{background:#EEE !important;color:#555 !important;cursor:not-allo
 .shp-tot{border-top:3px solid #001D51;padding-top:12px;display:flex;justify-content:space-between;align-items:baseline;font-weight:700;color:#4B5B87}.shp-tot b{font-family:'Arial Black',Arial,sans-serif;font-size:22px;color:#001D51}
 .shp-drop{flex:1;height:90px;background:#fff;border:3px dashed #001D51;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#4B5B87;font-size:13px;font-weight:700}
 .shp-mini{background:#fff;border:3px solid #001D51;border-radius:14px;padding:12px}.shp-mini b{display:block;color:#001D51}
+.shp-search{flex:1 1 260px;min-width:0;height:46px;border:3px solid #001D51;border-radius:12px;padding:0 14px;font:15px Arial,sans-serif;background:#fff;box-sizing:border-box}
+.shp-pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px}
+.shp-pcard{background:#fff;border:3px solid #001D51;border-radius:16px;box-shadow:4px 4px 0 #001D51;padding:10px;display:flex;flex-direction:column;gap:5px;text-align:left;cursor:pointer;font-family:Arial,sans-serif;color:#0E1B3D}.shp-pcard:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 #001D51}.shp-pcard b{color:#001D51;font-size:14px}
+.shp-pimg{aspect-ratio:1/1;border-radius:10px;background:#FFF6E6;overflow:hidden;display:flex;align-items:center;justify-content:center;margin-bottom:4px}.shp-pimg img,.shp-photo img{width:100%;height:100%;object-fit:cover}.shp-photo{overflow:hidden}
+.shp-noimg{font-family:'Arial Black',Arial,sans-serif;font-size:34px;color:#BFD2FF}
+.shp-price{font-weight:800;color:#001D51;font-size:15px}.shp-stk{align-self:flex-start;font-size:11px;font-weight:800;background:#37D6A5;border:2px solid #001D51;border-radius:999px;padding:1px 8px}.shp-stk.off{background:#FFE0DC;color:#A42834}
+.shp-sz.off{opacity:.45;text-decoration:line-through}
+button.shp-tier{width:100%;border-width:2px}
+.shp-tab{width:100%;border-collapse:collapse;font-size:13px}.shp-tab th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;border-bottom:3px solid #001D51;padding:6px}.shp-tab td{padding:6px;border-bottom:2px dashed #CFD6EA;vertical-align:top}.shp-tab td span{display:inline-block;margin:0 6px 2px 0;white-space:nowrap}.shp-tab td span.z{opacity:.45}
+.shp-btn[disabled]{opacity:.5;cursor:not-allowed}
 .shp-reco{display:block;aspect-ratio:4/5;background:#fff;border:3px solid #001D51;border-radius:16px;box-shadow:4px 4px 0 #001D51}
 @media(max-width:560px){.shp-h1{font-size:30px}.shp-grid-s{grid-template-columns:repeat(2,minmax(0,1fr))}.shp-card{padding:18px}}
 </style>
@@ -2155,8 +2165,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.2.6';
-const APP_BUILD = 168;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.2.7';
+const APP_BUILD = 169;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2833,82 +2843,126 @@ const SHOP_IC = {pers:'<svg aria-hidden="true" width="28" height="28" viewBox="0
 function shopSoon(){ showToast('Aperçu : ce bouton n’est pas encore actif'); }
 function renderShop(opts){
   opts = opts || {}; const st = shopState(); const box = el('<div class="shp"></div>');
-  box.appendChild(el('<div class="shp-proto">👁 Aperçu — prototype de l’Espace client B2C / B2B. Les prix et boutons ne sont pas encore actifs.</div>'));
+  box.appendChild(el('<div class="shp-proto">👁 Aperçu de l’Espace client B2C / B2B — vrais produits, vrais prix et vrai stock. Le panier et le devis ne sont pas encore actifs (la commande « Fabrication à votre logo » est la vraie).</div>'));
   const nav = el('<div class="shp-nav"></div>');
-  [['choix','Espace client'],['b2b','Produit · Professionnel (B2B)'],['b2c','Produit · Particulier (B2C)']].forEach(([k,l])=>{ const b = el('<button type="button" class="'+(st.page===k?'on':'')+'">'+l+'</button>'); b.onclick = ()=>shopPage(k); nav.appendChild(b); });
+  [['choix','Espace client'],['b2c','Particulier (B2C)'],['b2b','Professionnel (B2B)']].forEach(([k,l])=>{ const b = el('<button type="button" class="'+(st.page===k || (k==='b2b' && st.page==='cmd')?'on':'')+'">'+l+'</button>'); b.onclick = ()=>{ st.q = ''; if(k==='b2c') st.prodC = null; if(k==='b2b') st.prodB = null; shopPage(k); }; nav.appendChild(b); });
   box.appendChild(nav);
-  if(st.page==='b2b') box.appendChild(shopB2B(st));
+  if(st.page==='cmd'){ const bk = el('<button type="button" class="shp-btn" style="padding:8px 14px;font-size:13px;margin-bottom:14px">← Modèles à fabriquer</button>'); bk.onclick = ()=>{ st.page = 'b2b'; st.b2bTab = 'fab'; render(); window.scrollTo(0,0); }; box.appendChild(bk); try{ box.appendChild(renderClientCommande()); }catch(e){ box.appendChild(el('<div class="shp-mut">Commande indisponible.</div>')); } }
+  else if(st.page==='b2b') box.appendChild(shopB2B(st));
   else if(st.page==='b2c') box.appendChild(shopB2C(st));
   else box.appendChild(shopChoix(st, opts));
   return box;
 }
+// ---- données réelles : produits du Stock Market (B2C et gros B2B) et catalogue de fabrication (B2B à votre logo) ----
+function shopImg(src, label){ src = String(src||''); return (src.slice(0,5)==='data:' || src.slice(0,4)==='http' || src.slice(0,5)==='blob:') ? '<img src="'+esc(src)+'" alt="'+esc(label||'')+'">' : '<span class="shp-noimg">'+esc(String(label||'').slice(0,2).toUpperCase())+'</span>'; }
+function shopSmProds(){ const map = smStockMap(); return SMD().produits.filter(p=>p.actif!==false && !p.archive && (p.variantes||[]).length).map(p=>({p, stock:smProdStock(p, map)})).sort((a,b)=>(b.stock>0)-(a.stock>0) || String(a.p.nom).localeCompare(String(b.p.nom),'fr')); }
+function shopFilter(list, key){ const q = normName(shopState().q||''); return !q ? list : list.filter(x=>normName(key(x)).indexOf(q)>=0); }
+function shopSearch(ph){ const st = shopState(); const i = document.createElement('input'); i.className = 'shp-search'; i.placeholder = ph; i.value = st.q||''; i.oninput = ()=>{ st.q = i.value; clearTimeout(i._t); i._t = setTimeout(()=>{ render(); const n = document.querySelector('.shp-search'); if(n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); }; return i; }
+function shopVars(p){ const map = smStockMap(); const cols = []; (p.variantes||[]).forEach(v=>{ const c = v.couleur||'—'; let g = cols.find(x=>x.c===c); if(!g){ g = {c, vars:[], stock:0}; cols.push(g); } const q = Math.max(0, map[v.id]||0); g.vars.push({v, q}); g.stock += q; }); cols.forEach(g=>g.vars.sort((a,b)=>smSizeIdx(a.v.taille)-smSizeIdx(b.v.taille))); return cols; }
 function shopChoix(st, opts){
   const b2b = st.mode==='b2b'; const w = el('<div class="shp-col"></div>');
+  const sm = shopSmProds(), enStock = sm.filter(x=>x.stock>0).length, fab = clientCatalogue().length;
   const hd = el('<div class="shp-col" style="gap:12px;align-items:flex-start"><span class="shp-tag" style="background:#001D51;color:#FFC933">ESPACE CLIENT</span><h1 class="shp-h1">Vous achetez pour vous,<br>ou pour votre entreprise ?</h1><p class="shp-lead">Choisissez votre espace : les prix, la personnalisation et le suivi s’adaptent à vous. Vous pouvez changer à tout moment.</p></div>');
   const tg = el('<div class="shp-toggle" role="group" aria-label="Type de client"></div>');
   [['b2c','Particulier (B2C)'],['b2b','Professionnel (B2B)']].forEach(([k,l])=>{ const b = el('<button type="button" class="'+(st.mode===k?'on':'')+'">'+l+'</button>'); b.onclick = ()=>shopGo(()=>{ st.mode = k; }); tg.appendChild(b); });
   hd.appendChild(tg); w.appendChild(hd);
   const g = el('<div class="shp-grid2"></div>');
   const card = (k, ic, icBg, tag, title, sub, items, cta, yellow, extra)=>{ const c = el('<article class="shp-card shp-col" style="gap:14px;background:'+(st.mode===k?'#FFF1C9':'#FFFFFF')+'"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="shp-ic" style="background:'+icBg+'">'+ic+'</span><div><div class="shp-k">'+tag+'</div><h2 class="shp-h2">'+title+'</h2></div>'+(extra||'')+'</div><p class="shp-lead" style="font-size:15px">'+sub+'</p><ul class="shp-ul">'+items.map(x=>'<li>'+x+'</li>').join('')+'</ul></article>');
-    const b = el('<button type="button" class="shp-btn'+(yellow?' y':'')+'" style="align-self:flex-start;margin-top:auto">'+cta+'</button>'); b.onclick = ()=>{ st.mode = k; shopPage(k); }; c.appendChild(b); return c; };
-  g.appendChild(card('b2c', SHOP_IC.pers, '#37D6A5', 'B2C', 'Particulier', 'Achetez à la pièce, comme en boutique. Livraison dans les 58 wilayas.', ['Prix détail, à partir d’une pièce','Paiement à la livraison','Suivi du colis (Yalidine) en direct','Carte fidélité : points sur chaque achat','Personnalisation possible (prénom, petit logo)'], 'Je suis un particulier →', false));
-  g.appendChild(card('b2b', SHOP_IC.pro, '#BFD2FF', 'B2B', 'Professionnel', 'Uniformes et collections à votre logo, en quantité, avec un suivi de production.', ['Prix dégressifs selon la quantité','Logo poitrine, dos, manche (DTF, broderie, sérigraphie, flex)','Devis, bon de commande, facture avec NIF / RC','Suivi de la production : découpe → confection → emballage','Voir votre équipe avec l’IA avant de commander'], 'Je suis un professionnel →', true, '<span class="shp-tag" style="margin-left:auto;background:#FF5A4D;color:#fff">Entreprises · revendeurs</span>'));
+    const b = el('<button type="button" class="shp-btn'+(yellow?' y':'')+'" style="align-self:flex-start;margin-top:auto">'+cta+'</button>'); b.onclick = ()=>{ st.mode = k; st.q = ''; st.prodC = null; st.prodB = null; shopPage(k); }; c.appendChild(b); return c; };
+  g.appendChild(card('b2c', SHOP_IC.pers, '#37D6A5', 'B2C', 'Particulier', '<b>'+enStock+' produit'+(enStock>1?'s':'')+' en stock</b> au magasin, à la pièce, au prix détail.', ['Prix détail, à partir d’une pièce','Paiement à la livraison','Suivi du colis (Yalidine) en direct','Carte fidélité : points sur chaque achat'], 'Je suis un particulier →', false));
+  g.appendChild(card('b2b', SHOP_IC.pro, '#BFD2FF', 'B2B', 'Professionnel', '<b>'+sm.length+' produits en gros</b> (prix gros et super gros) et <b>'+fab+' modèles à fabriquer</b> à votre logo.', ['Prix gros et super gros sur le stock','Fabrication à votre logo (minimum '+CMD_MIN+' pièces)','Logo poitrine, dos, manche (DTF, broderie, sérigraphie, flex)','Suivi de la production : découpe → confection → emballage'], 'Je suis un professionnel →', true, '<span class="shp-tag" style="margin-left:auto;background:#FF5A4D;color:#fff">Entreprises · revendeurs</span>'));
   w.appendChild(g);
   if(!opts.noTrack){ try{ w.appendChild(renderTrackBlock()); }catch(e){} }
-  const tl = b2b ? [['Mes commandes (JB)','Étape de production de chaque commande'],['Mes devis & factures','Télécharger devis, BL et factures'],['Mes logos','Vos logos enregistrés pour les prochaines commandes'],['Mon conseiller','Votre commercial Djeb’s sur WhatsApp']]
-    : [['Mes achats','Tickets magasin et commandes en ligne'],['Suivi de mes colis','Où est mon colis Yalidine'],['Ma carte fidélité','Mes points et ma remise'],['Retours & échanges','Changer une taille ou une couleur']];
-  const pal = ['#FFC933','#37D6A5','#BFD2FF','#FFFFFF'];
-  const mc = el('<div class="shp-col" style="gap:14px"><div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:12px"><h2 class="shp-h2">Mon compte</h2><span class="shp-mut">après connexion · espace '+(b2b?'Professionnel':'Particulier')+'</span></div><div class="shp-grid4">'+tl.map((t,i)=>'<button type="button" class="shp-tile" style="background:'+pal[i]+'"><b>'+t[0]+'</b><span>'+t[1]+'</span></button>').join('')+'</div></div>');
-  mc.querySelectorAll('.shp-tile').forEach(b=>b.onclick = shopSoon);
-  w.appendChild(mc);
   return w;
 }
-function shopPhotoCol(){ return el('<div class="shp-col" style="flex:1 1 340px;gap:10px"><div class="shp-photo">Photo du produit</div><div class="shp-thumbs"><i style="background:#FFC933"></i><i></i><i></i><i></i></div></div>'); }
-function shopSwatches(cur, onPick){ const r = el('<div style="display:flex;gap:10px;flex-wrap:wrap"></div>'); SHOP_COLS.forEach(([n,h])=>{ const b = el('<button type="button" class="shp-sw'+(cur===n?' on':'')+'" aria-label="'+n+'" style="background:'+h+'"></button>'); b.onclick = ()=>shopGo(()=>onPick(n)); r.appendChild(b); }); return r; }
 function shopQty(val, onMinus, onPlus){ const q = el('<div class="shp-qty"><button type="button" aria-label="Moins">−</button><b>'+val+'</b><button type="button" aria-label="Plus">+</button></div>'); const bs = q.querySelectorAll('button'); bs[0].onclick = ()=>shopGo(onMinus); bs[1].onclick = ()=>shopGo(onPlus); return q; }
-function shopB2B(st){
-  const w = el('<div class="shp-col" style="gap:40px"></div>'); const q = st.qty;
-  const cur = SHOP_TIERS.find(t=>q>=t[0] && q<=t[1]) || SHOP_TIERS[0];
-  const row = el('<section class="shp-row"></section>'); row.appendChild(shopPhotoCol());
-  const mid = el('<div class="shp-col" style="flex:1 1 360px;gap:16px"><div><h1 class="shp-h1" style="font-size:34px">Polo Premium</h1><p class="shp-lead">Élégance, confort et durabilité pour vos équipes.</p></div><div style="display:flex;flex-wrap:wrap;gap:8px"><span class="shp-tag" style="background:#37D6A5">100 % coton piqué</span><span class="shp-tag" style="background:#BFD2FF">200 g/m²</span><span class="shp-tag" style="background:#fff">Coupe moderne</span></div></div>');
-  const c1 = el('<div class="shp-col" style="gap:8px"><b class="shp-lbl">Couleurs</b></div>'); c1.appendChild(shopSwatches(st.color, n=>{ st.color = n; })); mid.appendChild(c1);
-  mid.appendChild(el('<div class="shp-col" style="gap:8px"><b class="shp-lbl">Tailles</b><div style="display:flex;flex-wrap:wrap;gap:8px">'+SHOP_SIZES.map(z=>'<span class="shp-sz">'+z+'</span>').join('')+'</div></div>'));
-  mid.appendChild(el('<div class="shp-col" style="gap:8px"><b class="shp-lbl">Personnalisation</b><div style="display:flex;flex-wrap:wrap;gap:16px;font-weight:700;font-size:14px"><label class="shp-chk"><input type="checkbox" checked> Logo poitrine</label><label class="shp-chk"><input type="checkbox"> Logo dos</label><label class="shp-chk"><input type="checkbox"> Logo manche</label></div><label class="shp-upload"><b>Télécharger votre logo</b><span>PNG, JPG, SVG — envoyé directement à l’atelier Personnalisation</span><input type="file" accept="image/*"></label></div>'));
-  const qr = el('<div style="display:flex;align-items:center;gap:14px"><b class="shp-lbl">Quantité</b></div>'); qr.appendChild(shopQty(q, ()=>{ st.qty = Math.max(10, q-10); }, ()=>{ st.qty = q+10; })); qr.appendChild(el('<span class="shp-mut">pièces</span>')); mid.appendChild(qr);
-  row.appendChild(mid);
-  const side = el('<aside class="shp-card shp-col" style="flex:1 1 300px;gap:11px;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 class="shp-h2" style="font-size:18px">Prix professionnel</h2><span class="shp-mut">HT · par pièce</span></div>'
-    + SHOP_TIERS.map(t=>'<div class="shp-tier'+(t===cur?' on':'')+'"><span>'+t[3]+'</span><b>'+t[2].toLocaleString('fr-FR')+' DA</b></div>').join('')
-    + '<div class="shp-tot"><span>Total estimé</span><b>'+(cur[2]*q).toLocaleString('fr-FR')+' DA</b></div><span class="shp-mut" style="font-size:12px">Délai de production : 7 à 15 jours · suivi étape par étape dans votre espace</span></aside>');
-  const dv = el('<button type="button" class="shp-btn y" style="height:52px">Demander un devis / commander</button>'); dv.onclick = shopSoon; side.appendChild(dv);
-  const ia = el('<button type="button" class="shp-btn" style="height:52px">Voir mon équipe avec l’IA <span class="shp-tag" style="background:#FF5A4D;color:#fff;margin-left:6px">Nouveau</span></button>'); ia.onclick = ()=>{ const s0 = document.getElementById('shp-ia'); if(s0) s0.scrollIntoView({behavior:'smooth'}); }; side.appendChild(ia);
-  side.appendChild(el('<div class="shp-mut">Votre conseiller Djeb’s vous répond sur WhatsApp pour choisir le marquage.</div>'));
-  row.appendChild(side); w.appendChild(row);
-  const sec = ['Usine','Magasin','Restaurant','Café','BTP','Livraison','Hôtel','Bureau'];
-  const iaBox = el('<section id="shp-ia" class="shp-card shp-row" style="background:#BFD2FF;border-radius:22px;gap:26px"></section>');
-  const l = el('<div class="shp-col" style="flex:1 1 380px;gap:14px"><div style="display:flex;align-items:center;gap:12px"><span class="shp-tag" style="background:#FF5A4D;color:#fff;font-size:14px;border-radius:10px;border-width:3px">IA</span><h2 class="shp-h2" style="font-size:24px">Visualisez votre équipe</h2></div><p class="shp-lead" style="color:#0E1B3D">Ajoutez votre logo et une photo de votre lieu de travail : l’IA montre vos employés avec vos polos personnalisés.</p><ol class="shp-ul"><li>Choisir le produit, la couleur et le logo</li><li>Choisir votre type d’entreprise</li><li>Ajouter votre logo (et une photo, facultatif)</li><li>Générer : quelques secondes</li></ol><b class="shp-lbl">Type d’entreprise</b></div>');
-  const sg = el('<div class="shp-grid-s"></div>'); sec.forEach(x=>{ const b = el('<button type="button" class="shp-sz'+(st.sector===x?' on':'')+'" style="height:46px">'+x+'</button>'); b.onclick = ()=>shopGo(()=>{ st.sector = x; }); sg.appendChild(b); }); l.appendChild(sg);
-  l.appendChild(el('<div style="display:flex;gap:12px"><div class="shp-drop">Votre logo</div><div class="shp-drop">Photo de l’entreprise</div></div>'));
-  const gen = el('<button type="button" class="shp-btn y" style="height:52px">Générer mon équipe avec l’IA</button>'); gen.onclick = shopSoon; l.appendChild(gen);
-  iaBox.appendChild(l);
-  iaBox.appendChild(el('<div class="shp-col" style="flex:1 1 380px;gap:10px"><div class="shp-photo" style="aspect-ratio:4/3;box-shadow:none">Rendu IA : votre équipe ('+esc(st.sector)+')</div><span style="font-size:12px;font-weight:700">Cette visualisation est une simulation IA : le produit final peut légèrement varier.</span></div>'));
-  w.appendChild(iaBox);
-  w.appendChild(el('<section class="shp-row" style="gap:26px"><div style="flex:2 1 480px"><h2 class="shp-h2" style="margin-bottom:12px">D’autres exemples de rendu</h2><div class="shp-grid5">'+['Usine','Chantier','Magasin','Restaurant','Bureau'].map(x=>'<figure><i></i><figcaption>'+x+'</figcaption></figure>').join('')+'</div></div><div class="shp-card shp-col" style="flex:1 1 260px;gap:12px;background:#37D6A5;padding:20px"><h2 class="shp-h2" style="font-size:17px">Pourquoi Djeb’s pour vos uniformes ?</h2><div style="font-size:14px;line-height:1.6"><b>Fabrication en Algérie</b> · qualité et réactivité<br><b>Personnalisation complète</b> · logo, couleurs, marquage<br><b>Suivi en ligne</b> · chaque étape de votre commande<br><b>Livraison</b> · partout en Algérie</div></div></section>'));
-  return w;
+function shopProdGrid(items, onOpen, priceHtml){
+  const g = el('<div class="shp-pgrid"></div>');
+  if(!items.length){ g.appendChild(el('<div class="shp-mut">Aucun produit.</div>')); return g; }
+  items.forEach(x=>{ const c = el('<button type="button" class="shp-pcard"><div class="shp-pimg">'+shopImg(x.img, x.nom)+'</div><b>'+esc(x.nom)+'</b><span class="shp-mut">'+esc(x.sub||'')+'</span>'+priceHtml(x)+'</button>'); c.onclick = ()=>onOpen(x); g.appendChild(c); });
+  return g;
 }
 function shopB2C(st){
-  const w = el('<div class="shp-col" style="gap:36px"></div>');
-  const row = el('<section class="shp-row" style="gap:36px"></section>'); const pc = shopPhotoCol(); pc.style.flex = '1 1 420px'; row.appendChild(pc);
-  const r = el('<div class="shp-col" style="flex:1 1 420px;gap:18px"><div><h1 class="shp-h1" style="font-size:34px">Polo Premium</h1><div style="display:flex;align-items:baseline;gap:12px;margin-top:8px"><b style="font-family:\'Arial Black\',Arial,sans-serif;font-size:26px;color:#001D51">[PRIX DÉTAIL] DA</b><span class="shp-mut">TTC · à la pièce</span></div><p class="shp-lead" style="margin-top:8px">100 % coton piqué, 200 g/m², coupe moderne. Fabriqué dans notre atelier en Algérie.</p></div></div>');
-  const c1 = el('<div class="shp-col" style="gap:8px"><b class="shp-lbl">Couleur : '+esc(st.cColor)+'</b></div>'); c1.appendChild(shopSwatches(st.cColor, n=>{ st.cColor = n; })); r.appendChild(c1);
-  const c2 = el('<div class="shp-col" style="gap:8px"><b class="shp-lbl">Taille</b></div>'); const zr = el('<div style="display:flex;flex-wrap:wrap;gap:8px"></div>'); SHOP_SIZES.forEach(z=>{ const b = el('<button type="button" class="shp-sz'+(st.cSize===z?' on':'')+'">'+z+'</button>'); b.onclick = ()=>shopGo(()=>{ st.cSize = z; }); zr.appendChild(b); }); c2.appendChild(zr); r.appendChild(c2);
-  r.appendChild(el('<label class="shp-card shp-chk" style="padding:14px;box-shadow:4px 4px 0 #001D51;align-items:flex-start"><input type="checkbox" style="margin-top:2px"><span class="shp-col" style="gap:3px"><b class="shp-lbl">Personnaliser mon polo (+ [PRIX] DA)</b><span class="shp-mut">Prénom, initiales ou petit logo sur la poitrine. Prêt en [DÉLAI] jours.</span></span></label>'));
-  const ar = el('<div style="display:flex;gap:14px;flex-wrap:wrap"></div>'); ar.appendChild(shopQty(st.cQty, ()=>{ st.cQty = Math.max(1, st.cQty-1); }, ()=>{ st.cQty = st.cQty+1; }));
-  const add = el('<button type="button" class="shp-btn y" style="flex:1 1 220px;height:54px">Ajouter au panier'+(st.cart?' · '+st.cart+' article(s)':'')+'</button>'); add.onclick = ()=>shopGo(()=>{ st.cart += st.cQty; showToast('Aperçu : '+st.cQty+' ajouté(s) — le panier n’est pas encore actif'); }); ar.appendChild(add); r.appendChild(ar);
-  r.appendChild(el('<div class="shp-grid4" style="font-size:13px"><div class="shp-mini" style="background:#37D6A5"><b>Livraison 58 wilayas</b>Suivi Yalidine dans votre espace</div><div class="shp-mini" style="background:#BFD2FF"><b>Paiement à la livraison</b>Ou en magasin</div><div class="shp-mini"><b>Échange facile</b>Taille ou couleur</div><div class="shp-mini" style="background:#FFF1C9"><b>Points fidélité</b>Sur chaque achat</div></div>'));
+  const w = el('<div class="shp-col" style="gap:24px"></div>');
+  const it = st.prodC ? SMD().produits.find(p=>p.id===st.prodC) : null;
+  if(!it){
+    const top = el('<div class="shp-row" style="align-items:center;gap:14px"><h1 class="shp-h1" style="font-size:30px;flex:1 1 300px">Boutique · Particulier</h1></div>'); top.appendChild(shopSearch('Rechercher un produit…')); w.appendChild(top);
+    const list = shopFilter(shopSmProds(), x=>x.p.nom+' '+(x.p.categorie||''));
+    w.appendChild(shopProdGrid(list.map(x=>({id:x.p.id, nom:x.p.nom, sub:x.p.categorie||'', img:smPhoto(x.p), stock:x.stock, prix:trNum(x.p.prix)})), x=>{ st.prodC = x.id; st.cColor = null; st.cSize = null; st.cQty = 1; render(); window.scrollTo(0,0); },
+      x=>'<span class="shp-price">'+(x.prix>0?fmtDA(x.prix):'Prix à venir')+'</span><span class="shp-stk'+(x.stock>0?'':' off')+'">'+(x.stock>0?x.stock+' en stock':'Rupture')+'</span>'));
+    return w;
+  }
+  const back = el('<button type="button" class="shp-btn" style="align-self:flex-start;padding:8px 14px;font-size:13px">← Tous les produits</button>'); back.onclick = ()=>{ st.prodC = null; render(); window.scrollTo(0,0); }; w.appendChild(back);
+  const cols = shopVars(it); let cg = cols.find(g=>g.c===st.cColor) || cols.find(g=>g.stock>0) || cols[0]; st.cColor = cg ? cg.c : null;
+  const vs = cg ? (cg.vars.find(x=>x.v.taille===st.cSize) || cg.vars.find(x=>x.q>0) || cg.vars[0]) : null; st.cSize = vs ? vs.v.taille : null;
+  const prix = smPrix(it, vs && vs.v, 'detail');
+  const row = el('<section class="shp-row" style="gap:36px"></section>');
+  row.appendChild(el('<div class="shp-col" style="flex:1 1 380px"><div class="shp-photo">'+shopImg(smPhoto(it), it.nom)+'</div></div>'));
+  const r = el('<div class="shp-col" style="flex:1 1 400px;gap:18px"><div><span class="shp-tag" style="background:#fff">'+esc(it.categorie||'')+' · '+esc(it.ref||'')+'</span><h1 class="shp-h1" style="font-size:32px;margin-top:8px">'+esc(it.nom)+'</h1><div style="display:flex;align-items:baseline;gap:12px;margin-top:8px"><b style="font-family:\'Arial Black\',Arial,sans-serif;font-size:26px;color:#001D51">'+(prix>0?fmtDA(prix):'Prix à venir')+'</b><span class="shp-mut">prix détail · à la pièce</span></div></div></div>');
+  const c1 = el('<div class="shp-col" style="gap:8px"><b class="shp-lbl">Couleur : '+esc(st.cColor||'—')+'</b></div>'); const cr = el('<div style="display:flex;gap:8px;flex-wrap:wrap"></div>');
+  cols.forEach(g=>{ const b = el('<button type="button" class="shp-sz'+(g.c===st.cColor?' on':'')+(g.stock>0?'':' off')+'">'+esc(g.c)+'</button>'); b.onclick = ()=>shopGo(()=>{ st.cColor = g.c; st.cSize = null; st.cQty = 1; }); cr.appendChild(b); }); c1.appendChild(cr); r.appendChild(c1);
+  const c2 = el('<div class="shp-col" style="gap:8px"><b class="shp-lbl">Taille</b></div>'); const zr = el('<div style="display:flex;flex-wrap:wrap;gap:8px"></div>');
+  (cg ? cg.vars : []).forEach(x=>{ const b = el('<button type="button" class="shp-sz'+(x.v.taille===st.cSize?' on':'')+(x.q>0?'':' off')+'" title="'+x.q+' en stock">'+esc(x.v.taille||'TU')+'</button>'); b.onclick = ()=>shopGo(()=>{ st.cSize = x.v.taille; st.cQty = 1; }); zr.appendChild(b); });
+  c2.appendChild(zr); c2.appendChild(el('<span class="shp-mut">'+(vs ? (vs.q>0 ? vs.q+' pièce(s) en stock dans cette taille' : 'Épuisé dans cette taille') : '')+'</span>')); r.appendChild(c2);
+  const maxQ = vs ? Math.max(1, vs.q) : 1;
+  const ar = el('<div style="display:flex;gap:14px;flex-wrap:wrap"></div>'); ar.appendChild(shopQty(st.cQty, ()=>{ st.cQty = Math.max(1, st.cQty-1); }, ()=>{ st.cQty = Math.min(maxQ, st.cQty+1); }));
+  const add = el('<button type="button" class="shp-btn y" style="flex:1 1 220px;height:54px"'+(vs && vs.q>0?'':' disabled')+'>'+(vs && vs.q>0 ? 'Ajouter au panier · '+fmtDA(prix*st.cQty) : 'Épuisé')+'</button>'); add.onclick = ()=>shopGo(()=>{ st.cart += st.cQty; showToast('Aperçu : '+st.cQty+' ajouté(s) — le panier n’est pas encore actif'); }); ar.appendChild(add); r.appendChild(ar);
+  r.appendChild(el('<div class="shp-grid4" style="font-size:13px"><div class="shp-mini" style="background:#37D6A5"><b>Livraison 58 wilayas</b>Suivi Yalidine</div><div class="shp-mini" style="background:#BFD2FF"><b>Paiement à la livraison</b>Ou en magasin</div><div class="shp-mini" style="background:#FFF1C9"><b>Points fidélité</b>'+smPtsParArticle()+' points par article</div></div>'));
   row.appendChild(r); w.appendChild(row);
-  const ban = el('<section class="shp-card shp-row" style="background:#FFC933;align-items:center;gap:16px;padding:20px 24px"><div style="flex:1 1 320px"><h2 class="shp-h2" style="font-size:20px">Vous commandez pour une entreprise ?</h2><p style="margin:6px 0 0;font-size:14px;font-weight:700">À partir de 10 pièces : prix professionnels, votre logo, devis et facture.</p></div></section>');
-  const gb = el('<button type="button" class="shp-btn">Passer en Professionnel (B2B) →</button>'); gb.onclick = ()=>{ st.mode = 'b2b'; shopPage('b2b'); }; ban.appendChild(gb); w.appendChild(ban);
-  w.appendChild(el('<section><h2 class="shp-h2" style="margin-bottom:14px">Vous aimerez aussi</h2><div class="shp-grid4">'+['T-shirt Elixir','Sweat Boxy','Jean Baggy','Veste Boxy'].map(x=>'<div class="shp-col" style="gap:8px"><i class="shp-reco"></i><b class="shp-lbl">'+x+'</b><span class="shp-mut">[PRIX] DA</span></div>').join('')+'</div></section>'));
+  const ban = el('<section class="shp-card shp-row" style="background:#FFC933;align-items:center;gap:16px;padding:20px 24px"><div style="flex:1 1 320px"><h2 class="shp-h2" style="font-size:20px">Vous achetez pour une entreprise ?</h2><p style="margin:6px 0 0;font-size:14px;font-weight:700">'+(trNum(it.prixGros)>0?'Ce produit existe en gros : '+fmtDA(it.prixGros)+(trNum(it.prixSGros)>0?' · super gros '+fmtDA(it.prixSGros):''):'Prix professionnels, votre logo, devis et facture.')+'</p></div></section>');
+  const gb = el('<button type="button" class="shp-btn">Voir en Professionnel (B2B) →</button>'); gb.onclick = ()=>{ st.mode = 'b2b'; st.prodB = it.id; st.b2bTab = 'stock'; shopPage('b2b'); }; ban.appendChild(gb); w.appendChild(ban);
+  return w;
+}
+function shopB2B(st){
+  const w = el('<div class="shp-col" style="gap:24px"></div>');
+  const it = st.prodB ? SMD().produits.find(p=>p.id===st.prodB) : null;
+  if(!it){
+    st.b2bTab = st.b2bTab || 'stock';
+    const top = el('<div class="shp-row" style="align-items:center;gap:14px"><h1 class="shp-h1" style="font-size:30px;flex:1 1 300px">Espace Professionnel</h1></div>'); top.appendChild(shopSearch(st.b2bTab==='fab' ? 'Rechercher un modèle…' : 'Rechercher un produit…')); w.appendChild(top);
+    const tb = el('<div class="shp-toggle" role="group" aria-label="Type d’achat" style="align-self:flex-start"></div>');
+    [['stock','En stock · prix gros'],['fab','Fabrication à votre logo']].forEach(([k,l])=>{ const b = el('<button type="button" class="'+(st.b2bTab===k?'on':'')+'">'+l+'</button>'); b.onclick = ()=>shopGo(()=>{ st.b2bTab = k; st.q = ''; }); tb.appendChild(b); }); w.appendChild(tb);
+    if(st.b2bTab==='fab'){
+      w.appendChild(el('<p class="shp-lead">Nos modèles fabriqués dans notre atelier, avec votre logo et vos couleurs. <b>Minimum '+CMD_MIN+' pièces.</b> Un commercial vous rappelle pour valider le devis.</p>'));
+      const list = shopFilter(clientCatalogue(), p=>p.article+' '+(p.refPatron||''));
+      w.appendChild(shopProdGrid(list.map(p=>({id:p.id, nom:p.article, sub:[p.refPatron, (p.tailles||[]).join(' ')].filter(Boolean).join(' · '), img:catPhotos(p)[0]})), x=>{ view.cdProd = x.id; view.cd = null; view.cdSent = null; st.page = 'cmd'; render(); window.scrollTo(0,0); },
+        x=>'<span class="shp-price" style="font-size:13px">Sur devis · min. '+CMD_MIN+' pcs</span>'));
+      return w;
+    }
+    w.appendChild(el('<p class="shp-lead">Le stock du magasin, au prix professionnel. Le tarif <b>Gros</b> ou <b>Super gros</b> est appliqué selon votre compte.</p>'));
+    const list = shopFilter(shopSmProds(), x=>x.p.nom+' '+(x.p.categorie||''));
+    w.appendChild(shopProdGrid(list.map(x=>({id:x.p.id, nom:x.p.nom, sub:x.p.categorie||'', img:smPhoto(x.p), stock:x.stock, g:trNum(x.p.prixGros), sg:trNum(x.p.prixSGros)})), x=>{ st.prodB = x.id; st.bQty = 10; st.bTarif = 'gros'; render(); window.scrollTo(0,0); },
+      x=>'<span class="shp-price">'+(x.g>0?'Gros '+fmtDA(x.g):'Prix pro à venir')+'</span>'+(x.sg>0?'<span class="shp-mut">Super gros '+fmtDA(x.sg)+'</span>':'')+'<span class="shp-stk'+(x.stock>0?'':' off')+'">'+(x.stock>0?x.stock+' en stock':'Rupture')+'</span>'));
+    return w;
+  }
+  const back = el('<button type="button" class="shp-btn" style="align-self:flex-start;padding:8px 14px;font-size:13px">← Tous les produits</button>'); back.onclick = ()=>{ st.prodB = null; render(); window.scrollTo(0,0); }; w.appendChild(back);
+  const cols = shopVars(it); const total = cols.reduce((a,g)=>a+g.stock,0);
+  const tiers = [['detail','Détail', trNum(it.prix)],['gros','Gros', trNum(it.prixGros)],['sgros','Super gros', trNum(it.prixSGros)]].filter(t=>t[2]>0);
+  if(!tiers.some(t=>t[0]===st.bTarif)) st.bTarif = (tiers[1]||tiers[0]||['detail'])[0];
+  const pu = (tiers.find(t=>t[0]===st.bTarif)||[0,0,0])[2]; const q = st.bQty || 10;
+  const row = el('<section class="shp-row"></section>');
+  row.appendChild(el('<div class="shp-col" style="flex:1 1 320px"><div class="shp-photo">'+shopImg(smPhoto(it), it.nom)+'</div></div>'));
+  const mid = el('<div class="shp-col" style="flex:1 1 360px;gap:16px"><div><span class="shp-tag" style="background:#fff">'+esc(it.categorie||'')+' · '+esc(it.ref||'')+'</span><h1 class="shp-h1" style="font-size:32px;margin-top:8px">'+esc(it.nom)+'</h1><p class="shp-lead">'+total+' pièce(s) en stock au magasin</p></div></div>');
+  const stockTab = el('<div class="shp-card" style="padding:12px;box-shadow:4px 4px 0 #001D51;overflow-x:auto"><table class="shp-tab"><thead><tr><th>Couleur</th><th>Tailles en stock</th><th>Total</th></tr></thead><tbody>'+cols.map(g=>'<tr><td><b>'+esc(g.c)+'</b></td><td>'+g.vars.map(x=>'<span class="'+(x.q>0?'':'z')+'">'+esc(x.v.taille||'TU')+' : '+x.q+'</span>').join(' ')+'</td><td><b>'+g.stock+'</b></td></tr>').join('')+'</tbody></table></div>');
+  mid.appendChild(stockTab);
+  mid.appendChild(el('<div class="shp-col" style="gap:8px"><b class="shp-lbl">Personnalisation (option)</b><div style="display:flex;flex-wrap:wrap;gap:16px;font-weight:700;font-size:14px"><label class="shp-chk"><input type="checkbox"> Logo poitrine</label><label class="shp-chk"><input type="checkbox"> Logo dos</label><label class="shp-chk"><input type="checkbox"> Logo manche</label></div><label class="shp-upload"><b>Télécharger votre logo</b><span>PNG, JPG, SVG — envoyé à l’atelier Personnalisation</span><input type="file" accept="image/*"></label></div>'));
+  const qr = el('<div style="display:flex;align-items:center;gap:14px"><b class="shp-lbl">Quantité</b></div>'); qr.appendChild(shopQty(q, ()=>{ st.bQty = Math.max(1, q-1); }, ()=>{ st.bQty = q+1; })); qr.appendChild(el('<span class="shp-mut">pièces</span>')); mid.appendChild(qr);
+  row.appendChild(mid);
+  const side = el('<aside class="shp-card shp-col" style="flex:1 1 280px;gap:10px;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 class="shp-h2" style="font-size:18px">Vos prix</h2><span class="shp-mut">par pièce</span></div></aside>');
+  if(!tiers.length) side.appendChild(el('<div class="shp-mut">Prix pas encore indiqués pour ce produit.</div>'));
+  tiers.forEach(t=>{ const b = el('<button type="button" class="shp-tier'+(t[0]===st.bTarif?' on':'')+'" style="cursor:pointer;font-family:Arial,sans-serif"><span>'+t[1]+'</span><b>'+fmtDA(t[2])+'</b></button>'); b.onclick = ()=>shopGo(()=>{ st.bTarif = t[0]; }); side.appendChild(b); });
+  side.appendChild(el('<div class="shp-tot"><span>Total estimé</span><b>'+fmtDA(pu*q)+'</b></div>'));
+  if(q > total) side.appendChild(el('<div class="shp-mut" style="color:#E0392D">Plus que le stock ('+total+') : le reste peut être fabriqué.</div>'));
+  const dv = el('<button type="button" class="shp-btn y" style="height:52px">Demander un devis / commander</button>'); dv.onclick = shopSoon; side.appendChild(dv);
+  side.appendChild(el('<div class="shp-mut">Le tarif Gros ou Super gros est appliqué selon votre compte professionnel, comme au magasin.</div>'));
+  row.appendChild(side); w.appendChild(row);
+  const sec = ['Usine','Magasin','Restaurant','Café','BTP','Livraison','Hôtel','Bureau'];
+  const iaBox = el('<section class="shp-card shp-row" style="background:#BFD2FF;border-radius:22px;gap:26px"></section>');
+  const l = el('<div class="shp-col" style="flex:1 1 380px;gap:14px"><div style="display:flex;align-items:center;gap:12px"><span class="shp-tag" style="background:#FF5A4D;color:#fff;font-size:14px;border-radius:10px;border-width:3px">IA</span><h2 class="shp-h2" style="font-size:24px">Visualisez votre équipe</h2><span class="shp-tag" style="background:#fff">Bientôt</span></div><p class="shp-lead" style="color:#0E1B3D">Ajoutez votre logo et une photo de votre lieu de travail : l’IA montre vos employés avec « '+esc(it.nom)+' » à votre logo.</p><b class="shp-lbl">Type d’entreprise</b></div>');
+  const sg = el('<div class="shp-grid-s"></div>'); sec.forEach(x=>{ const b = el('<button type="button" class="shp-sz'+(st.sector===x?' on':'')+'" style="height:46px">'+x+'</button>'); b.onclick = ()=>shopGo(()=>{ st.sector = x; }); sg.appendChild(b); }); l.appendChild(sg);
+  const gen = el('<button type="button" class="shp-btn y" style="height:52px">Générer mon équipe avec l’IA</button>'); gen.onclick = shopSoon; l.appendChild(gen);
+  iaBox.appendChild(l);
+  iaBox.appendChild(el('<div class="shp-col" style="flex:1 1 380px;gap:10px"><div class="shp-photo" style="aspect-ratio:4/3;box-shadow:none">Rendu IA : votre équipe ('+esc(st.sector)+')</div></div>'));
+  w.appendChild(iaBox);
   return w;
 }
 function renderShopAdmin(w, wrap){
