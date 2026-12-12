@@ -2456,8 +2456,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.3.1';
-const APP_BUILD = 173;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.3.2';
+const APP_BUILD = 174;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -3352,6 +3352,17 @@ function shopPanier(st){
   const tot = L.reduce((a,x)=>a+x.qte*x.pu,0);
   card.appendChild(el('<div class="shp-tot"><span>Total · '+L.reduce((a,x)=>a+x.qte,0)+' pièce(s) · paiement à la livraison</span><b>'+fmtDA(tot)+'</b></div>'));
   w.appendChild(card);
+  const accC = caSession();
+  if(accC){
+    const t0 = 'Envoyer ma commande · '+fmtDA(tot);
+    const sb = el('<button type="button" class="shp-btn y" style="height:54px">'+t0+'</button>');
+    sb.onclick = async ()=>{ sb.disabled = true; sb.textContent = 'Envoi…';
+      const ref = await sendCmdWeb('B2C', L, Object.assign({tarif:'detail'}, caPrefill({})));
+      if(!ref){ sb.disabled = false; sb.textContent = t0; showToast('L’envoi a échoué : vérifiez internet puis réessayez'); return; }
+      st.cLines = []; st.cDone = ref; render(); window.scrollTo(0,0); };
+    w.appendChild(el('<div class="shp-mut" style="font-weight:700">👤 '+esc(accC.nom)+' · '+esc(accC.tel||'')+' — la commande sera envoyée avec les coordonnées de votre compte.</div>'));
+    w.appendChild(sb); return w;
+  }
   w.appendChild(shopOrderForm(st, 'cf', [['Nom et prénom *','nom'],['Téléphone *','tel'],['Wilaya / ville *','ville'],['Adresse de livraison','adresse'],['Note','note']], 'Valider ma commande · '+fmtDA(tot), async f=>{
     const ref = await sendCmdWeb('B2C', L, Object.assign({tarif:'detail'}, f)); if(!ref) return false;
     st.cLines = []; st.cf = {}; st.cDone = ref; return true; }));
@@ -3442,9 +3453,20 @@ function shopB2B(st){
   tiers.forEach(t=>{ const b = el('<button type="button" class="shp-tier'+(t[0]===st.bTarif?' on':'')+'" style="cursor:pointer;font-family:Arial,sans-serif"><span>'+t[1]+'</span><b>'+fmtDA(t[2])+'</b></button>'); b.onclick = ()=>shopGo(()=>{ st.bTarif = t[0]; }); side.appendChild(b); });
   side.appendChild(el('<div class="shp-tot"><span>Total estimé · '+q+' pièce(s)'+(selQ?'':' (en cours)')+'</span><b>'+fmtDA(pu*q)+'</b></div>'));
   if((st.bLines||[]).some(x=>x.q>x.stock)) side.appendChild(el('<div class="shp-mut" style="color:#E0392D">Une partie dépasse le stock : elle peut être fabriquée.</div>'));
-  const dv = el('<button type="button" class="shp-btn y" style="height:52px">Commander ma sélection</button>'); dv.onclick = ()=>{ if(!(st.bLines||[]).length){ showToast('Ajoute d’abord une couleur et une taille à ta sélection'); return; } st.bForm = !st.bForm; render(); }; side.appendChild(dv);
-  if(st.bDone) side.appendChild(el('<div class="shp-card" style="padding:14px;box-shadow:none"><b>Merci ! Commande '+esc(st.bDone)+' envoyée.</b><div class="shp-mut">Nous vous appelons pour confirmer.</div></div>'));
-  if(st.bForm && (st.bLines||[]).length) side.appendChild(shopOrderForm(st, 'bf', [['Société *','societe'],['Nom *','nom'],['Téléphone *','tel'],['Wilaya / ville *','ville'],['Note','note']], 'Envoyer la commande · '+fmtDA(pu*selQ), async f=>{
+  const accS = caSession();
+  const bLignes = ()=>(st.bLines||[]).map(x=>{ const r = smVar(x.varId); return {prodId:it.id, varId:x.varId, nom:it.nom, couleur:r?(r.v.couleur||''):'', taille:r?(r.v.taille||''):'', qte:x.q, pu}; });
+  const dvTxt = accS ? 'Envoyer ma commande'+(selQ?' · '+fmtDA(pu*selQ):'') : 'Commander ma sélection';
+  const dv = el('<button type="button" class="shp-btn y" style="height:52px">'+dvTxt+'</button>');
+  dv.onclick = async ()=>{ if(!(st.bLines||[]).length){ showToast('Ajoute d’abord une couleur et une taille à ta sélection'); return; }
+    if(!accS){ st.bForm = !st.bForm; render(); return; }
+    // client connecté : pas de formulaire, la commande part directement « En attente » au Stock Market
+    dv.disabled = true; dv.textContent = 'Envoi…';
+    const ref = await sendCmdWeb('B2B', bLignes(), Object.assign({tarif:st.bTarif}, caPrefill({societe:accS.societe||accS.nom})));
+    if(!ref){ dv.disabled = false; dv.textContent = dvTxt; showToast('L’envoi a échoué : vérifiez internet puis réessayez'); return; }
+    st.bLines = []; st.bForm = false; st.bDone = ref; render(); };
+  side.appendChild(dv);
+  if(st.bDone) side.appendChild(el('<div class="shp-card" style="padding:14px;box-shadow:none"><b>Merci ! Commande '+esc(st.bDone)+' envoyée.</b><div class="shp-mut">'+(accS ? 'Elle est en attente de confirmation : suivez-la dans 👤 Mon compte.' : 'Nous vous appelons pour confirmer.')+'</div></div>'));
+  if(st.bForm && !accS && (st.bLines||[]).length) side.appendChild(shopOrderForm(st, 'bf', [['Société *','societe'],['Nom *','nom'],['Téléphone *','tel'],['Wilaya / ville *','ville'],['Note','note']], 'Envoyer la commande · '+fmtDA(pu*selQ), async f=>{
     const lignes = st.bLines.map(x=>{ const r = smVar(x.varId); return {prodId:it.id, varId:x.varId, nom:it.nom, couleur:r?(r.v.couleur||''):'', taille:r?(r.v.taille||''):'', qte:x.q, pu}; });
     const ref = await sendCmdWeb('B2B', lignes, Object.assign({tarif:st.bTarif}, f)); if(!ref) return false;
     st.bLines = []; st.bForm = false; st.bDone = ref; st.bf = {}; return true; }));
