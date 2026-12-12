@@ -1081,7 +1081,7 @@ input.date-lock{background:#EEE !important;color:#555 !important;cursor:not-allo
 .shp-upload{background:#fff;border:3px dashed #001D51;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;cursor:pointer}.shp-upload b{color:#001D51;font-size:14px}.shp-upload span{font-size:12px;color:#4B5B87}
 .shp-qty{display:inline-flex;align-items:center;background:#fff;border:3px solid #001D51;border-radius:12px;box-shadow:3px 3px 0 #001D51}.shp-qty button{width:44px;height:44px;border:0;background:none;font:800 22px Arial,sans-serif;color:#001D51;cursor:pointer}.shp-qty b{min-width:46px;text-align:center;color:#001D51}
 .shp-tier{display:flex;justify-content:space-between;padding:9px 12px;border-radius:10px;border:2px solid transparent;font-weight:700;font-size:14px;background:#FFF6E6}.shp-tier.on{background:#FFC933;border-color:#001D51}.shp-tier b{color:#001D51}
-.shp-tot{border-top:3px solid #001D51;padding-top:12px;display:flex;justify-content:space-between;align-items:baseline;font-weight:700;color:#4B5B87}.shp-tot b{font-family:'Arial Black',Arial,sans-serif;font-size:22px;color:#001D51}
+.shp-tot{border-top:3px solid #001D51;padding-top:12px;display:flex;justify-content:space-between;align-items:baseline;font-weight:700;color:#4B5B87}.shp-tot b{font-family:'Arial Black',Arial,sans-serif;font-size:22px;color:#001D51;white-space:nowrap;margin-left:8px}
 .shp-drop{flex:1;height:90px;background:#fff;border:3px dashed #001D51;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#4B5B87;font-size:13px;font-weight:700}
 .shp-mini{background:#fff;border:3px solid #001D51;border-radius:14px;padding:12px}.shp-mini b{display:block;color:#001D51}
 .shp-search{flex:1 1 260px;min-width:0;height:46px;border:3px solid #001D51;border-radius:12px;padding:0 14px;font:15px Arial,sans-serif;background:#fff;box-sizing:border-box}
@@ -1090,7 +1090,8 @@ input.date-lock{background:#EEE !important;color:#555 !important;cursor:not-allo
 .shp-pimg{aspect-ratio:1/1;border-radius:10px;background:#FFF6E6;overflow:hidden;display:flex;align-items:center;justify-content:center;margin-bottom:4px}.shp-pimg img,.shp-photo img{width:100%;height:100%;object-fit:cover}.shp-photo{overflow:hidden}
 .shp-noimg{font-family:'Arial Black',Arial,sans-serif;font-size:34px;color:#BFD2FF}
 .shp-price{font-weight:800;color:#001D51;font-size:15px}.shp-stk{align-self:flex-start;font-size:11px;font-weight:800;background:#37D6A5;border:2px solid #001D51;border-radius:999px;padding:1px 8px}.shp-stk.off{background:#FFE0DC;color:#A42834}
-.shp-sz.off{opacity:.45;text-decoration:line-through}
+.shp-sz.off{opacity:.45;text-decoration:line-through}.shp-n{font-style:normal;font-size:11px;opacity:.75;margin-left:4px}
+.shp-line{display:flex;align-items:center;gap:10px;justify-content:space-between;border-bottom:2px dashed #CFD6EA;padding:5px 0;font-size:14px}.shp-line span{flex:1}.shp-line button{border:2px solid #001D51;background:#fff;border-radius:8px;width:30px;height:30px;cursor:pointer;font-weight:800;color:#001D51}.shp-warn{font-style:normal;font-size:11px;font-weight:800;color:#A42834;background:#FFE0DC;border-radius:999px;padding:1px 7px}
 button.shp-tier{width:100%;border-width:2px}
 .shp-tab{width:100%;border-collapse:collapse;font-size:13px}.shp-tab th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;border-bottom:3px solid #001D51;padding:6px}.shp-tab td{padding:6px;border-bottom:2px dashed #CFD6EA;vertical-align:top}.shp-tab td span{display:inline-block;margin:0 6px 2px 0;white-space:nowrap}.shp-tab td span.z{opacity:.45}
 .shp-btn[disabled]{opacity:.5;cursor:not-allowed}
@@ -2165,8 +2166,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.2.7';
-const APP_BUILD = 169;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.2.8';
+const APP_BUILD = 170;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2938,20 +2939,32 @@ function shopB2B(st){
   const cols = shopVars(it); const total = cols.reduce((a,g)=>a+g.stock,0);
   const tiers = [['detail','Détail', trNum(it.prix)],['gros','Gros', trNum(it.prixGros)],['sgros','Super gros', trNum(it.prixSGros)]].filter(t=>t[2]>0);
   if(!tiers.some(t=>t[0]===st.bTarif)) st.bTarif = (tiers[1]||tiers[0]||['detail'])[0];
-  const pu = (tiers.find(t=>t[0]===st.bTarif)||[0,0,0])[2]; const q = st.bQty || 10;
+  const pu = (tiers.find(t=>t[0]===st.bTarif)||[0,0,0])[2];
+  if(st.bLinesFor!==it.id){ st.bLinesFor = it.id; st.bLines = []; st.bColor = null; st.bSize = null; st.bQty = 10; }
+  let cg = cols.find(g=>g.c===st.bColor) || cols.find(g=>g.stock>0) || cols[0]; st.bColor = cg ? cg.c : null;
+  const vs = cg ? (cg.vars.find(x=>x.v.taille===st.bSize) || cg.vars.find(x=>x.q>0) || cg.vars[0]) : null; st.bSize = vs ? vs.v.taille : null;
+  const lq = st.bQty || 10; const selQ = (st.bLines||[]).reduce((a,x)=>a+x.q,0); const q = selQ || lq;
   const row = el('<section class="shp-row"></section>');
   row.appendChild(el('<div class="shp-col" style="flex:1 1 320px"><div class="shp-photo">'+shopImg(smPhoto(it), it.nom)+'</div></div>'));
   const mid = el('<div class="shp-col" style="flex:1 1 360px;gap:16px"><div><span class="shp-tag" style="background:#fff">'+esc(it.categorie||'')+' · '+esc(it.ref||'')+'</span><h1 class="shp-h1" style="font-size:32px;margin-top:8px">'+esc(it.nom)+'</h1><p class="shp-lead">'+total+' pièce(s) en stock au magasin</p></div></div>');
-  const stockTab = el('<div class="shp-card" style="padding:12px;box-shadow:4px 4px 0 #001D51;overflow-x:auto"><table class="shp-tab"><thead><tr><th>Couleur</th><th>Tailles en stock</th><th>Total</th></tr></thead><tbody>'+cols.map(g=>'<tr><td><b>'+esc(g.c)+'</b></td><td>'+g.vars.map(x=>'<span class="'+(x.q>0?'':'z')+'">'+esc(x.v.taille||'TU')+' : '+x.q+'</span>').join(' ')+'</td><td><b>'+g.stock+'</b></td></tr>').join('')+'</tbody></table></div>');
-  mid.appendChild(stockTab);
+  { const c1 = el('<div class="shp-col" style="gap:8px"><b class="shp-lbl">Couleur : '+esc(st.bColor||'—')+'</b></div>'); const cr = el('<div style="display:flex;gap:8px;flex-wrap:wrap"></div>');
+    cols.forEach(g=>{ const b = el('<button type="button" class="shp-sz'+(g.c===st.bColor?' on':'')+(g.stock>0?'':' off')+'">'+esc(g.c)+' <i class="shp-n">'+g.stock+'</i></button>'); b.onclick = ()=>shopGo(()=>{ st.bColor = g.c; st.bSize = null; }); cr.appendChild(b); }); c1.appendChild(cr); mid.appendChild(c1);
+    const c2 = el('<div class="shp-col" style="gap:8px"><b class="shp-lbl">Taille</b></div>'); const zr = el('<div style="display:flex;flex-wrap:wrap;gap:8px"></div>');
+    (cg ? cg.vars : []).forEach(x=>{ const b = el('<button type="button" class="shp-sz'+(x.v.taille===st.bSize?' on':'')+(x.q>0?'':' off')+'">'+esc(x.v.taille||'TU')+' <i class="shp-n">'+x.q+'</i></button>'); b.onclick = ()=>shopGo(()=>{ st.bSize = x.v.taille; }); zr.appendChild(b); });
+    c2.appendChild(zr); c2.appendChild(el('<span class="shp-mut">'+(vs ? (vs.q>0 ? vs.q+' pièce(s) en stock en '+esc(st.bColor)+' '+esc(st.bSize||'') : 'Épuisé dans cette taille : peut être fabriqué') : '')+'</span>')); mid.appendChild(c2);
+    const ar = el('<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><b class="shp-lbl">Quantité</b></div>'); ar.appendChild(shopQty(lq, ()=>{ st.bQty = Math.max(1, lq-1); }, ()=>{ st.bQty = lq+1; }));
+    const add = el('<button type="button" class="shp-btn y" style="flex:1 1 200px">+ Ajouter '+lq+' × '+esc(st.bColor||'')+' '+esc(st.bSize||'')+'</button>'); add.onclick = ()=>shopGo(()=>{ if(!vs) return; st.bLines = st.bLines || []; const ex = st.bLines.find(x=>x.varId===vs.v.id); if(ex) ex.q += lq; else st.bLines.push({varId:vs.v.id, label:(st.bColor||'')+' · '+(st.bSize||'TU'), q:lq, stock:vs.q}); }); ar.appendChild(add); mid.appendChild(ar);
+    if((st.bLines||[]).length){ const sel = el('<div class="shp-card shp-col" style="gap:6px;padding:14px;box-shadow:4px 4px 0 #001D51"><b class="shp-lbl">Ma sélection · '+selQ+' pièce(s)</b></div>');
+      st.bLines.forEach((x,i)=>{ const r = el('<div class="shp-line"><span><b>'+esc(x.label)+'</b>'+(x.q>x.stock?' <i class="shp-warn">'+(x.q-x.stock)+' à fabriquer</i>':'')+'</span><b>× '+x.q+'</b></div>'); const rm = el('<button type="button" aria-label="Retirer">✕</button>'); rm.onclick = ()=>shopGo(()=>{ st.bLines.splice(i,1); }); r.appendChild(rm); sel.appendChild(r); });
+      mid.appendChild(sel); } }
+
   mid.appendChild(el('<div class="shp-col" style="gap:8px"><b class="shp-lbl">Personnalisation (option)</b><div style="display:flex;flex-wrap:wrap;gap:16px;font-weight:700;font-size:14px"><label class="shp-chk"><input type="checkbox"> Logo poitrine</label><label class="shp-chk"><input type="checkbox"> Logo dos</label><label class="shp-chk"><input type="checkbox"> Logo manche</label></div><label class="shp-upload"><b>Télécharger votre logo</b><span>PNG, JPG, SVG — envoyé à l’atelier Personnalisation</span><input type="file" accept="image/*"></label></div>'));
-  const qr = el('<div style="display:flex;align-items:center;gap:14px"><b class="shp-lbl">Quantité</b></div>'); qr.appendChild(shopQty(q, ()=>{ st.bQty = Math.max(1, q-1); }, ()=>{ st.bQty = q+1; })); qr.appendChild(el('<span class="shp-mut">pièces</span>')); mid.appendChild(qr);
   row.appendChild(mid);
   const side = el('<aside class="shp-card shp-col" style="flex:1 1 280px;gap:10px;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 class="shp-h2" style="font-size:18px">Vos prix</h2><span class="shp-mut">par pièce</span></div></aside>');
   if(!tiers.length) side.appendChild(el('<div class="shp-mut">Prix pas encore indiqués pour ce produit.</div>'));
   tiers.forEach(t=>{ const b = el('<button type="button" class="shp-tier'+(t[0]===st.bTarif?' on':'')+'" style="cursor:pointer;font-family:Arial,sans-serif"><span>'+t[1]+'</span><b>'+fmtDA(t[2])+'</b></button>'); b.onclick = ()=>shopGo(()=>{ st.bTarif = t[0]; }); side.appendChild(b); });
-  side.appendChild(el('<div class="shp-tot"><span>Total estimé</span><b>'+fmtDA(pu*q)+'</b></div>'));
-  if(q > total) side.appendChild(el('<div class="shp-mut" style="color:#E0392D">Plus que le stock ('+total+') : le reste peut être fabriqué.</div>'));
+  side.appendChild(el('<div class="shp-tot"><span>Total estimé · '+q+' pièce(s)'+(selQ?'':' (en cours)')+'</span><b>'+fmtDA(pu*q)+'</b></div>'));
+  if((st.bLines||[]).some(x=>x.q>x.stock)) side.appendChild(el('<div class="shp-mut" style="color:#E0392D">Une partie dépasse le stock : elle peut être fabriquée.</div>'));
   const dv = el('<button type="button" class="shp-btn y" style="height:52px">Demander un devis / commander</button>'); dv.onclick = shopSoon; side.appendChild(dv);
   side.appendChild(el('<div class="shp-mut">Le tarif Gros ou Super gros est appliqué selon votre compte professionnel, comme au magasin.</div>'));
   row.appendChild(side); w.appendChild(row);
