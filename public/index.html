@@ -2456,8 +2456,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.3.7';
-const APP_BUILD = 179;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.3.8';
+const APP_BUILD = 180;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -16082,6 +16082,11 @@ function tdDueTxt(t){
   return lbl+(t.heure?' '+t.heure:'');
 }
 function tdEarned(t){ return t.statut==='validee' ? trNum(t.pointsGagnes) : 0; }
+// tâche pas faite : l'échéance est passée et elle n'est toujours pas terminée -> pénalité (10 points par défaut)
+function tdPenalite(){ const v = TD().cfg.penalite; return (v===undefined || v==='' || v===null) ? 10 : Math.max(0, trNum(v)); }
+function tdManquee(t){ return !!(t && t.statut==='ouverte' && !t.sansPenalite && t.assigneA && t.assigneA!=='equipe' && tdLate(t)); }
+function tdMalus(t){ return tdManquee(t) ? tdPenalite() : 0; }
+function tdMalusOf(id, month){ return TD().items.filter(t=>t.assigneA===id && tdManquee(t) && (!month || String(t.echeance||'').slice(0,7)===month)).reduce((a,t)=>a+tdMalus(t),0); }
 function tdNew(assignee){ return {id:'td_'+Date.now()+Math.floor(Math.random()*1000), titre:'', note:'', assigneA:assignee||'', creePar:view.personId, creeLe:psNow(), echeance:'', heure:'', points:10, important:false, maJournee:'', etapes:[], statut:'ouverte', termineLe:'', valideLe:'', pointsGagnes:0}; }
 function tdComplete(t){
   t.termineLe = psNow(); t.terminePar = view.personId;
@@ -16132,7 +16137,7 @@ function tdListTitle(list){
   return T[list]||'Tâches';
 }
 function tdPointsOf(id, month){
-  return TD().items.filter(t=>tdOwner(t)===id && t.statut==='validee' && (!month || String(t.valideLe||'').slice(0,7)===month)).reduce((a,t)=>a+tdEarned(t),0);
+  return TD().items.filter(t=>tdOwner(t)===id && t.statut==='validee' && (!month || String(t.valideLe||'').slice(0,7)===month)).reduce((a,t)=>a+tdEarned(t),0) - tdMalusOf(id, month);
 }
 
 function renderTodo(){
@@ -16199,6 +16204,7 @@ function renderTodo(){
     if(t.statut!=='ouverte' && t.terminePar) meta.push('<b class="td-faitpar">✓ fait par '+esc(tdName(t.terminePar))+'</b>');
     if(t.maJournee===todayISO()) meta.push('☀ Ma journée');
     if(t.echeance) meta.push('<span style="'+(late?'color:#E0392D;font-weight:800':'')+'">📅 '+esc(tdDueTxt(t))+(late?' · en retard':'')+'</span>');
+    if(tdManquee(t)) meta.push('<b style="color:#E0392D">−'+tdPenalite()+' pts (pas faite)</b>');
     if((t.etapes||[]).length) meta.push((t.etapes.filter(s=>s.fait).length)+' / '+t.etapes.length+' étapes');
     if(t.note) meta.push('🗒 note');
     if(t.statut==='soumise') meta.push('<b style="color:#B8860B">à valider</b>');
@@ -16313,6 +16319,8 @@ function tdDetail(t){
   if(t.termineLe) h.push('Terminée le '+fmtDT(t.termineLe)+(tdDeadline(t)?(tdLate(t)?' · <b style="color:#E0392D">en retard</b>':' · <b style="color:#1E7A34">à temps</b>'):''));
   if(t.valideLe) h.push('Validée le '+fmtDT(t.valideLe)+' · <b>+'+tdEarned(t)+' pts</b>');
   if(t.refus && t.statut==='ouverte') h.push('<b style="color:#E0392D">Refusée : '+esc(t.refus)+'</b>');
+  if(tdManquee(t)) h.push('<b style="color:#E0392D">Pas faite à temps : −'+tdPenalite()+' points pour '+esc(tdName(t.assigneA))+'</b> (la pénalité s’enlève si la tâche est faite)');
+  else if(t.sansPenalite && t.statut==='ouverte' && tdLate(t)) h.push('Pénalité annulée par l’admin');
   d.appendChild(el('<div class="td-hist">'+h.join('<br>')+'</div>'));
   // actions
   const act = el('<div class="td-actions"></div>');
@@ -16325,6 +16333,7 @@ function tdDetail(t){
     const r = el('<button class="btn" style="color:#A42834;border-color:#A42834;">Refuser</button>'); r.onclick = ()=>tdReopen(t, mo.value.trim()||'à refaire');
     act.appendChild(mo); act.appendChild(r);
   }
+  if(admin && t.statut==='ouverte' && tdLate(t) && t.assigneA && t.assigneA!=='equipe'){ const b = el('<button class="btn">'+(t.sansPenalite ? 'Remettre la pénalité (−'+tdPenalite()+')' : 'Annuler la pénalité')+'</button>'); b.onclick = ()=>{ t.sansPenalite = !t.sansPenalite; saveState(t.sansPenalite ? 'Pénalité annulée : '+t.titre : 'Pénalité remise : '+t.titre); }; act.appendChild(b); }
   if(t.statut==='validee' && admin){ const b = el('<button class="btn">Rouvrir la tâche</button>'); b.onclick = ()=>{ if(confirm('Rouvrir la tâche ? Les points gagnés seront retirés.')) tdReopen(t); }; act.appendChild(b); }
   if(admin){ const del = el('<button class="btn" style="color:#A42834;border-color:#A42834;">Supprimer</button>'); del.onclick = ()=>{ if(!confirm('Supprimer la tâche « '+t.titre+' » ?')) return; TD().items = TD().items.filter(z=>z.id!==t.id); view.td.sel = null; saveState('Tâche supprimée'); }; act.appendChild(del); }
   d.appendChild(act);
@@ -16343,20 +16352,25 @@ function tdPointsView(main){
     const mine = TD().items.filter(t=>tdOwner(t)===id);
     const val = mine.filter(t=>t.statut==='validee' && (!m || String(t.valideLe||'').slice(0,7)===m));
     const ontime = val.filter(t=>!t.enRetard).length;
-    return {pts: val.reduce((a,t)=>a+tdEarned(t),0), val: val.length, ontime: ontime, pct: val.length ? Math.round(100*ontime/val.length) : null,
+    const manq = mine.filter(t=>t.assigneA===id && tdManquee(t) && (!m || String(t.echeance||'').slice(0,7)===m));
+    return {pts: val.reduce((a,t)=>a+tdEarned(t),0) - manq.reduce((a,t)=>a+tdMalus(t),0), malus: manq.reduce((a,t)=>a+tdMalus(t),0), manq: manq, val: val.length, ontime: ontime, pct: val.length ? Math.round(100*ontime/val.length) : null,
       ouvertes: mine.filter(t=>t.statut==='ouverte').length, retard: mine.filter(t=>t.statut==='ouverte' && tdLate(t)).length, total: tdPointsOf(id,'')};
   };
   if(admin){
-    const ppl = (DATA.people||[]).filter(p=>p.active!==false).map(p=>Object.assign({p:p}, stats(p.id))).filter(x=>x.val||x.ouvertes||x.total).sort((a,b)=>b.pts-a.pts || b.val-a.val);
+    const ppl = (DATA.people||[]).filter(p=>p.active!==false).map(p=>Object.assign({p:p}, stats(p.id))).filter(x=>x.val||x.ouvertes||x.total||x.malus).sort((a,b)=>b.pts-a.pts || b.val-a.val);
     if(!ppl.length){ main.appendChild(el('<div class="td-empty">Pas encore de points. Donne des tâches à ton équipe !</div>')); }
     else {
       const medal = i=>i===0?'🥇':(i===1?'🥈':(i===2?'🥉':(i+1)));
-      main.appendChild(trTable(['Rang','Personne','Points','Tâches validées','À temps','En cours','En retard'], ppl.map((x,i)=>['<b style="font-size:16px;">'+medal(i)+'</b>', '<b>'+esc(x.p.name)+'</b><br><span style="font-size:11px">'+esc(ROLE_LABEL[x.p.role]||x.p.role)+'</span>', '<b style="font-size:16px;">'+x.pts+'</b>', x.val, x.pct===null?'—':x.pct+' %', x.ouvertes, x.retard?'<b style="color:#E0392D">'+x.retard+'</b>':'0'])));
+      main.appendChild(trTable(['Rang','Personne','Points','Tâches validées','À temps','En cours','En retard','Pas faites'], ppl.map((x,i)=>['<b style="font-size:16px;">'+medal(i)+'</b>', '<b>'+esc(x.p.name)+'</b><br><span style="font-size:11px">'+esc(ROLE_LABEL[x.p.role]||x.p.role)+'</span>', '<b style="font-size:16px;">'+x.pts+'</b>', x.val, x.pct===null?'—':x.pct+' %', x.ouvertes, x.retard?'<b style="color:#E0392D">'+x.retard+'</b>':'0', x.malus?'<b style="color:#E0392D">'+x.manq.length+' · −'+x.malus+' pts</b>':'0'])));
     }
     const cfg = el('<div class="td-card" style="margin-top:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><span>Tâche rendue après l\'échéance :</span></div>');
     const ri = document.createElement('input'); ri.type='number'; ri.min='0'; ri.max='100'; ri.value = tdRetardPct(); ri.style.width='80px';
     const sv = el('<button class="btn small primary">Enregistrer</button>'); sv.onclick = ()=>{ TD().cfg.retardPct = trNum(ri.value); saveState('Règle des points enregistrée'); };
-    cfg.appendChild(ri); cfg.appendChild(el('<span>% des points</span>')); cfg.appendChild(sv);
+    cfg.appendChild(ri); cfg.appendChild(el('<span>% des points</span>'));
+    cfg.appendChild(el('<span style="margin-left:10px">· Tâche pas faite (échéance passée) : −</span>'));
+    const pi2 = document.createElement('input'); pi2.type='number'; pi2.min='0'; pi2.value = tdPenalite(); pi2.style.width='70px'; cfg.appendChild(pi2); cfg.appendChild(el('<span>points</span>'));
+    sv.onclick = ()=>{ TD().cfg.retardPct = trNum(ri.value); TD().cfg.penalite = Math.max(0, trNum(pi2.value)); saveState('Règle des points enregistrée'); };
+    cfg.appendChild(sv);
     main.appendChild(cfg);
   } else {
     const x = stats(view.personId);
@@ -16365,7 +16379,9 @@ function tdPointsView(main){
     k.appendChild(el('<div class="kpi"><div class="num">'+x.val+'</div><div class="label">Tâches validées</div></div>'));
     k.appendChild(el('<div class="kpi"><div class="num">'+(x.pct===null?'—':x.pct+' %')+'</div><div class="label">Rendues à temps</div></div>'));
     k.appendChild(el('<div class="kpi'+(x.retard?' alert':'')+'"><div class="num">'+x.ouvertes+'</div><div class="label">À faire'+(x.retard?' · '+x.retard+' en retard':'')+'</div></div>'));
+    if(x.malus) k.appendChild(el('<div class="kpi alert"><div class="num">−'+x.malus+'</div><div class="label">Pénalités · '+x.manq.length+' tâche(s) pas faite(s)</div></div>'));
     main.appendChild(k);
+    if(x.manq.length) main.appendChild(trTable(['Tâche pas faite','Échéance','Points'], x.manq.map(t=>[esc(t.titre), esc(tdDueTxt(t)), '<b style="color:#E0392D">−'+tdMalus(t)+'</b>'])));
     const hist = TD().items.filter(t=>tdOwner(t)===view.personId && t.statut==='validee' && (!m || String(t.valideLe||'').slice(0,7)===m)).sort((a,b)=>String(b.valideLe).localeCompare(String(a.valideLe)));
     if(hist.length) main.appendChild(trTable(['Tâche','Validée le','Points'], hist.map(t=>[esc(t.titre), fmtDT(t.valideLe), '<b style="color:#1E7A34">+'+tdEarned(t)+'</b>'+(t.enRetard?' <span style="font-size:11px;color:#E0392D">(retard)</span>':'')])));
   }
