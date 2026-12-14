@@ -2461,8 +2461,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.4.0';
-const APP_BUILD = 182;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.4.1';
+const APP_BUILD = 183;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2592,7 +2592,27 @@ function el(html){
   return d.firstElementChild;
 }
 
+// filet de sécurité : si un écran plante, on affiche un message au lieu d'une page vide (noire)
+let RENDER_ERR_N = 0;
 function render(){
+  try{ const r = renderApp(); RENDER_ERR_N = 0; return r; }
+  catch(e){
+    console.error('Erreur d’affichage', e);
+    RENDER_ERR_N++;
+    try{ djLog('⚠ Erreur d’affichage : '+String(e && e.message || e).slice(0,140)); }catch(_){}
+    const app = document.getElementById('app'); if(!app) return;
+    if(RENDER_ERR_N===1 && (view.homeDept || view.adminDept || view.smModal || view.modal || view.psModal)){   // 1er essai : on revient à l'accueil
+      view.homeDept = null; view.adminDept = null; view.smModal = null; view.modal = null; view.psModal = null; view.smk = null;
+      try{ localStorage.removeItem('dj_home_'+view.personId); localStorage.removeItem('dj_dept'); }catch(_){}
+      return render();
+    }
+    app.innerHTML = '<div style="max-width:520px;margin:60px auto;padding:22px;border:2px solid #E3262F;border-radius:14px;background:#14171C;color:#F5F5F5;font-family:Arial,sans-serif;text-align:center"><h2 style="margin:0 0 8px">Un problème d’affichage</h2><p style="margin:0 0 6px">Tes données ne sont pas touchées.</p><p style="font-size:12px;opacity:.7;margin:0 0 14px">'+String(e && e.message || e).replace(/[<>&]/g,'')+'</p></div>';
+    const box = app.firstChild;
+    const b1 = document.createElement('button'); b1.textContent = '↺ Recharger'; b1.style.cssText = 'margin:4px;padding:10px 16px;border-radius:10px;border:0;background:#E3262F;color:#fff;font-weight:800;cursor:pointer'; b1.onclick = ()=>location.reload(); box.appendChild(b1);
+    const b2 = document.createElement('button'); b2.textContent = 'Se déconnecter'; b2.style.cssText = 'margin:4px;padding:10px 16px;border-radius:10px;border:1px solid #3A3F48;background:transparent;color:#fff;font-weight:700;cursor:pointer'; b2.onclick = ()=>{ try{ clearSession(); }catch(_){} location.reload(); }; box.appendChild(b2);
+  }
+}
+function renderApp(){
   anHideTip();
   applyThemeSettings();
   const app = document.getElementById('app');
@@ -5014,7 +5034,7 @@ function autoEval(p){
   const STARTED = ['Prête','En cours','Problème','Tissu non disponible'];
   const crits = []; let n = 0;
   const probWhy = k=>c=> c[k].statut==='Problème' ? 'statut « Problème »' : 'sans problème';
-  if(hasRole(p,'decoupe')){
+  if(p.role==='decoupe'){
     const started = cmds.filter(c=>STARTED.indexOf(c.decoupe.statut)>=0 && personHandles(c,'decoupe',p));
     const done = started.filter(c=>c.decoupe.statut==='Prête');
     const wd = done.filter(c=>c.decoupe.prevueLe && c.decoupe.faiteLe);
@@ -5023,7 +5043,7 @@ function autoEval(p){
     crits.push(critL('Délais','Découpe faite à la date prévue', wd, c=>anDays(c.decoupe.prevueLe,c.decoupe.faiteLe)<=0, c=>'prévue '+dFr(c.decoupe.prevueLe)+' · faite '+dFr(c.decoupe.faiteLe)+lateTxt(anDays(c.decoupe.prevueLe,c.decoupe.faiteLe))));
     crits.push(critL('Qualité','Consommation de tissu conforme', cmp, c=>consoCompare(c).status==='ok', c=>{ const r=consoCompare(c); return consoLabel(r.status)+' ('+fmtSigned(r.pct,1)+' %)'; }));
     crits.push(critL('Fiabilité','Commandes sans problème', started, c=>c.decoupe.statut!=='Problème', probWhy('decoupe')));
-  } else if(hasRole(p,'confection') || hasRole(p,'emballage')){
+  } else if(p.role==='confection' || p.role==='emballage'){
     const k = p.role;
     const started = cmds.filter(c=>STARTED.indexOf(c[k].statut)>=0 && personHandles(c,k,p));
     const done = started.filter(c=>c[k].statut==='Prête');
@@ -5033,14 +5053,14 @@ function autoEval(p){
     crits.push(critL('Délais','Terminée avant la livraison prévue', wl, c=>c[k].fin<=c.dateLivraisonPrevue, c=>'fin '+dFr(c[k].fin)+' · livraison prévue '+dFr(c.dateLivraisonPrevue)+lateTxt(anDays(c.dateLivraisonPrevue,c[k].fin))));
     crits.push(critL('Qualité','Quantité reçue conforme (sans écart)', rec, c=>ecartStock(c)===0, c=>'commandé '+c.quantite+' · reçu '+c.stock.quantiteRecue+' ('+statutReception(c)+')'));
     crits.push(critL('Fiabilité','Commandes sans problème', started, c=>c[k].statut!=='Problème', probWhy(k)));
-  } else if(hasRole(p,'stock')){
+  } else if(p.role==='stock'){
     const rec = cmds.filter(c=>ecartStock(c)!==null && personHandles(c,'stock',p));
     const wd = rec.filter(c=>c.emballage.fin && c.stock.dateReception);
     const packed = cmds.filter(c=>c.emballage.statut==='Prête' && (ecartStock(c)!==null ? personHandles(c,'stock',p) : roleCount('stock')===1));
     n = rec.length;
     crits.push(critL('Délais','Réception enregistrée sous 2 jours', wd, c=>anDays(c.emballage.fin,c.stock.dateReception)<=2, c=>'emballée '+dFr(c.emballage.fin)+' · reçue '+dFr(c.stock.dateReception)+' ('+anDays(c.emballage.fin,c.stock.dateReception)+' j)'));
     crits.push(critL('Fiabilité','Commandes emballées déjà réceptionnées', packed, c=>ecartStock(c)!==null, c=>ecartStock(c)!==null ? 'réceptionnée' : 'pas encore réceptionnée'));
-  } else if(hasRole(p,'commercial')){
+  } else if(p.role==='commercial'){
     const mine = cmds.filter(c=>c.commercialId===p.id && !cmdInterne(c));
     const wd = mine.filter(c=>c.stock.dateReception && c.dateLivraisonPrevue);
     const rec = mine.filter(c=>ecartStock(c)!==null);
@@ -5054,19 +5074,19 @@ function autoEval(p){
     const cut = (view.teamPeriod && view.teamPeriod!=='tout') ? new Date(Date.now() - Number(view.teamPeriod)*86400000).toISOString().slice(0,10) : '';
     const inPer = d=>!cut || String(d||'').slice(0,10) >= cut;
     const crit = (label, hint, list, okFn, whyFn, refFn)=>{ const items = list.map(x=>({ref:refFn(x), ok:!!okFn(x), why:whyFn(x)})); if(!items.length) return {label, hint, none:true, items:[]}; const good = items.filter(x=>x.ok).length, pct = good/items.length*100; return {label, hint, good, total:items.length, pct, stars:starsFromPct(pct), items}; };
-    if(hasRole(p,'personnalisation') || allowedPs(p).some(k=>PS_TECH[k])){
+    if(p.role==='personnalisation' || allowedPs(p).some(k=>PS_TECH[k])){
       const jobs = PS().jobs.filter(j=>j.termineePar===p.id && inPer(j.termineLe||j.date));
       const reps = []; PS().jobs.forEach(j=>psReps(j).forEach(r=>{ if(r.resp===p.id && inPer(r.date)) reps.push({j, r}); }));
       n = jobs.length;
       crits.push(crit('Délais','Personnalisation terminée à la date prévue', jobs.filter(j=>j.finPrevue && j.termineLe), j=>{ const d = psDelai(j); return d && !d.late; }, j=>{ const d = psDelai(j); return d ? d.txt : ''; }, j=>j.ref));
       crits.push(crit('Qualité','Commandes sans pièce ratée', jobs.concat(reps.map(x=>x.j).filter(j=>jobs.indexOf(j)<0)), j=>!reps.some(x=>x.j===j), j=>{ const q = reps.filter(x=>x.j===j).reduce((a,x)=>a+trNum(x.r.qte),0); return q ? q+' pièce(s) ratée(s)' : 'aucune pièce ratée'; }, j=>j.ref));
       crits.push(crit('Satisfaction','Client satisfait (noté après l’envoi)', jobs.filter(j=>j.satisfaction), j=>j.satisfaction==='oui', j=>j.satisfaction==='oui'?'satisfait':'pas satisfait'+(j.satisfactionNote?' : '+j.satisfactionNote:''), j=>j.ref));
-    } else if(hasRole(p,'tricotage') || allowedTri(p).length){
+    } else if(p.role==='tricotage' || allowedTri(p).length){
       const lots = TR().prods.filter(x=>x.termineePar===p.id && inPer(x.finDate||x.date)); const cfg = trEvalCfg();
       n = lots.length;
       crits.push(crit('Délais','Lot terminé à la date prévue', lots.filter(x=>x.statut==='Terminé' && x.finPrevue && x.finDate), x=>{ const d = trDelai(x); return d && !d.late; }, x=>{ const d = trDelai(x); return d ? d.txt : ''; }, x=>x.ref));
       crits.push(crit('Qualité','Déchet de fil ≤ '+cfg.dechet+' %', lots.filter(x=>x.statut==='Terminé' && trDechet(x)!==null), x=>trDechet(x)<=cfg.dechet, x=>'déchet '+fmt1(trDechet(x))+' %', x=>x.ref));
-    } else if(hasRole(p,'crea')){
+    } else if(p.role==='crea'){
       const prods = (CR().produits||[]).filter(x=>(x.responsable===p.id || (!x.responsable && x.creePar===p.id)) && inPer(x.creeLe||x.dateObjectif));
       const ech = ESL().filter(e=>(e.etapesPar && Object.values(e.etapesPar).indexOf(p.id)>=0) || e.creePar===p.id).filter(e=>inPer(e.creeLe));
       n = prods.length + ech.length;
@@ -5088,10 +5108,10 @@ function autoEval(p){
   if(g && g.stars){ stars = g.stars; manual = true; }
   let info = '';
   try{
-    if(hasRole(p,'stockmarket') || hasRole(p,'commercial') || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout'); info = '🏆 Ventes : '+vM.total+' article(s) ce mois ('+venduTxt(vM)+') · '+vM.points+' points · total '+vA.points+' points'+(vA.interne?' · '+vA.interne+' pièce(s) Stock Market / Djeb’s Official sans points':''); }
+    if(hasRole(p,'stockmarket') || p.role==='commercial' || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout'); info = '🏆 Ventes : '+vM.total+' article(s) ce mois ('+venduTxt(vM)+') · '+vM.points+' points · total '+vA.points+' points'+(vA.interne?' · '+vA.interne+' pièce(s) Stock Market / Djeb’s Official sans points':''); }
     if(prodRole(p)){ const pM = prodPieces(p.id, 'mois'), pA = prodPieces(p.id, 'tout'); info = '🏆 Points : '+pM.points+' ce mois ('+prodTxt(pM)+') · total '+pA.points+' points ('+pA.total+' pièces)'; }
     if(hasRole(p,'apresvente')){ const m0 = todayISO().slice(0,7); const ap = SAV().appels.filter(a=>a.par===p.id); info = '📞 Après-vente : '+ap.filter(a=>String(a.date).slice(0,7)===m0).length+' appel(s) ce mois · '+ap.length+' au total'; }
-    if(trVendeurRole(p)){ const tM = trVentePts(p.id, 'mois'), tA = trVentePts(p.id, 'tout'); if(tA.n || hasRole(p,'tricotage') || allowedTri(p).indexOf('vente')>=0) info = (info?info+' · ':'')+'🧶 Ventes tissu : '+tM.points+' pts ce mois ('+trKg(tM.kg)+') · total '+tA.points+' pts'; }
+    if(trVendeurRole(p)){ const tM = trVentePts(p.id, 'mois'), tA = trVentePts(p.id, 'tout'); if(tA.n || p.role==='tricotage' || allowedTri(p).indexOf('vente')>=0) info = (info?info+' · ':'')+'🧶 Ventes tissu : '+tM.points+' pts ce mois ('+trKg(tM.kg)+') · total '+tA.points+' pts'; }
     { const pts = tdPointsOf(p.id, todayISO().slice(0,7)); if(pts || hasRole(p,'acheteur')) info = (info?info+' · ':'')+'✅ Tâches : '+pts+' point(s) ce mois'; }
   }catch(e){}
   return {crits:crits, stars:stars, autoStars:autoStars, n:n, ov:g, manual:manual, info:info};
