@@ -2461,8 +2461,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.4.1';
-const APP_BUILD = 183;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.4.2';
+const APP_BUILD = 184;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -6821,7 +6821,7 @@ function creances(){
   PS().jobs.forEach(j=>{ const t = psTotal(j), r = t - trNum(j.paye); if(r>0.5 && j.type!=='echantillon') add(j.client, j.clientTel, {dep:'Personnalisation', ref:j.ref, total:t, paye:trNum(j.paye), reste:r, date:j.date}); });
   TR().ventes.forEach(v=>{ const t = trNum(v.qte)*trNum(v.prixKg), r = t - trNum(v.paye); if(r>0.5) add(v.client, '', {dep:'Tricotage', ref:v.ref, total:t, paye:trNum(v.paye), reste:r, date:v.date}); });
   try{ SMD().clients.forEach(c=>{ const s = trNum(c.solde); if(s>0) add(c.nom, c.tel, {dep:'Magasin', ref:'Crédit magasin', total:s, paye:0, reste:s, date:''}); }); }catch(e){}
-  try{ smBLs().forEach(b=>{ if(b.annule) return; const r = trNum(b.total)-trNum(b.paye); if(r>0.5){ const c = b.clientId ? SMD().clients.find(x=>x.id===b.clientId) : null; add(b.clientNom, c ? c.tel : b.clientTel, {dep:'Magasin (BL)', ref:b.no, total:trNum(b.total), paye:trNum(b.paye), reste:r, date:b.date}); } }); }catch(e){}
+  try{ smBLs().forEach(b=>{ if(b.annule || b.retourTotal) return; const r = trNum(b.total)-trNum(b.paye); if(r>0.5){ const c = b.clientId ? SMD().clients.find(x=>x.id===b.clientId) : null; add(b.clientNom, c ? c.tel : b.clientTel, {dep:'Magasin (BL)', ref:b.no, total:trNum(b.total), paye:trNum(b.paye), reste:r, date:b.date}); } }); }catch(e){}
   const out = Array.from(map.values());
   out.forEach(g=>{ if(!g.tel){ const l = cliLookup(g.nom); if(l && l.tel) g.tel = l.tel; } g.lines.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))); });
   return out.sort((a,b)=>b.total-a.total);
@@ -7254,6 +7254,7 @@ function smBLAnnuler(b){
   saveState('Bon de livraison '+b.no+' annulé');
 }
 function smBLPayer(b){
+  if(b && b.retourTotal){ alert('Ce bon est en retour : pas de paiement.'); return; }
   const reste = Math.max(0, trNum(b.total)-trNum(b.paye));
   const r = prompt('Montant reçu pour '+b.no+' (reste '+fmtDA(reste)+') :', String(reste)); if(r===null) return;
   const v = trNum(r); if(!(v>0)) return;
@@ -7282,14 +7283,14 @@ function smPanelBLLibres(panel){
   const base = base0.filter(b=>!st.bl.par || (b.par||'')===st.bl.par);
   { const fr = el('<div class="bl-etats"><span>Filtrer :</span></div>'); const cnt = {}; base.forEach(b=>{ const e = blEtat(b); cnt[e] = (cnt[e]||0)+1; });
     const keys = [['','Tous']].concat(BL_SUIVI_RAPIDE.map(x=>[x,x])).concat([['aucun',BL_ETAT_LBL.aucun],['perso',BL_ETAT_LBL.perso],['nonpaye','Reste à payer'],['annule',BL_ETAT_LBL.annule]]);
-    const nonPaye = base.filter(b=>!b.annule && trNum(b.total)-trNum(b.paye)>0.5).length;
+    const nonPaye = base.filter(b=>blReste(b)>0.5).length;
     keys.forEach(([k,l])=>{ const n = k==='' ? base.length : (k==='nonpaye' ? nonPaye : (cnt[k]||0)); if(k && !n && st.bl.etat!==k && BL_SUIVI_RAPIDE.indexOf(k)<0) return; const b = el('<button type="button" class="bl-etat-b'+((st.bl.etat||'')===k?' on':'')+'" data-etat="'+esc(k)+'">'+esc(l)+' <i>'+n+'</i></button>'); b.onclick = ()=>{ st.bl.etat = k; render(); }; fr.appendChild(b); });
     body.appendChild(fr); }
   const ef = st.bl.etat || '';
-  const list = base.filter(b=>!ef || (ef==='nonpaye' ? (!b.annule && trNum(b.total)-trNum(b.paye)>0.5) : blEtat(b)===ef)).slice().sort((a,b)=>String(b.creeLe||b.date).localeCompare(String(a.creeLe||a.date)));
+  const list = base.filter(b=>!ef || (ef==='nonpaye' ? blReste(b)>0.5 : blEtat(b)===ef)).slice().sort((a,b)=>String(b.creeLe||b.date).localeCompare(String(a.creeLe||a.date)));
   if(!list.length){ trEmpty(body, smBLs().length ? (ef ? 'Aucun bon de livraison dans ce filtre.' : 'Aucun bon de livraison sur cette période.') : 'Aucun bon de livraison. Clique sur « + Nouveau bon de livraison ».'); return; }
   body.appendChild(trTable(['N° BL','Date','Client','Pièces','Total','Payé / reste',''], list.map(b=>{
-    const pcs = b.lignes.reduce((a,l)=>a+trNum(l.qte),0), reste = Math.max(0, trNum(b.total)-trNum(b.paye));
+    const pcs = b.lignes.reduce((a,l)=>a+trNum(l.qte),0), reste = blReste(b);
     const acts = [trBtn('Afficher', ()=>{ view.smBlView = b.id; render(); }, true), trBtn('🖨 Imprimer', ()=>smBLFreePrint(b))];
     if(!b.annule && view.role==='admin') acts.push(trBtn('✎ Modifier', ()=>smBLEdit(b)));
     if(!b.annule && reste>0) acts.push(trBtn('Paiement', ()=>smBLPayer(b)));
@@ -7297,7 +7298,7 @@ function smPanelBLLibres(panel){
     const ls = (b.suivi||[]).slice(-1)[0];
     const pjx = b.persoId ? psJob(b.persoId) : null;
     return ['<b class="sm-bl-no">'+esc(b.no)+'</b>'+(pjx?'<br><span class="ps-bl-tag">🎨 '+esc(pjx.ref)+' · '+esc(psStepLabel(pjx, psEtape(pjx).i))+'</span>':'')+(b.noAncien?'<br><small>ancien n° '+esc(b.noAncien)+'</small>':'')+(b.annule?'<br><small style="color:#E0392D;font-weight:800">ANNULÉ</small>':'')+(ls?'<br><small class="bl-last">📍 '+esc(ls.txt)+'</small>':''), fmtDate(b.date), esc(b.clientNom||'')+(b.tarif&&b.tarif!=='detail'?'<br><small>'+esc(smTarifLabel(b.tarif))+'</small>':''), String(pcs), '<b>'+fmtDA(b.total)+'</b>',
-      reste>0 && !b.annule ? fmtDA(b.paye)+'<br><b style="color:#E0392D">reste '+fmtDA(reste)+'</b>' : '<span style="color:#1E7A34;font-weight:800">'+(b.annule?'—':'payé')+'</span>', trActions(acts)];
+      b.retourTotal ? '<b style="color:#E0392D">↩ RETOUR</b>'+(trNum(b.payeAnnule)?'<br><small>paiement '+fmtDA(b.payeAnnule)+' annulé</small>':'') : (reste>0 && !b.annule ? fmtDA(b.paye)+'<br><b style="color:#E0392D">reste '+fmtDA(reste)+'</b>' : '<span style="color:#1E7A34;font-weight:800">'+(b.annule?'—':'payé')+'</span>'), trActions(acts)];
   })));
 }
 // ---- Tous les clients de la plateforme visibles dans chaque département ----
@@ -7390,7 +7391,7 @@ function smTrackCard(hit){
     return card;
   }
   if(hit.type==='bl'){
-    const b = hit.b; const pcs = b.lignes.reduce((a,l)=>a+trNum(l.qte),0), reste = Math.max(0, trNum(b.total)-trNum(b.paye));
+    const b = hit.b; const pcs = b.lignes.reduce((a,l)=>a+trNum(l.qte),0), reste = blReste(b);
     card.appendChild(el('<div class="sm-tr-k">BON DE LIVRAISON · '+esc(R.nom||companyName())+'</div>'));
     card.appendChild(el('<div class="sm-tr-ref">'+esc(b.no)+'</div>'));
     card.appendChild(el('<div class="track-msg '+(b.annule?'':'ok')+'">'+(b.annule?'Ce bon de livraison a été annulé.':((b.suivi||[]).length?'📍 '+esc(b.suivi[b.suivi.length-1].txt)+' · '+esc(fmtDT(b.suivi[b.suivi.length-1].le)):'✓ Bon de livraison du '+esc(fmtDate(b.date))))+'</div>'));
@@ -7400,7 +7401,8 @@ function smTrackCard(hit){
     info.appendChild(el('<div><span>Client</span><b>'+esc(b.clientNom||'')+'</b></div>'));
     info.appendChild(el('<div><span>Pièces</span><b>'+pcs+'</b></div>'));
     if(!b.sansPrix){ info.appendChild(el('<div><span>Total</span><b>'+fmtDA(b.total)+'</b></div>')); info.appendChild(el('<div><span>Payé</span><b>'+fmtDA(b.paye)+'</b></div>'));
-      if(!b.annule) info.appendChild(el('<div><span>Reste à payer</span><b style="color:'+(reste>0?'#E0392D':'#1E7A34')+'">'+(reste>0?fmtDA(reste):'Tout est payé ✓')+'</b></div>')); }
+      if(b.retourTotal) info.appendChild(el('<div><span>Paiement</span><b>Commande retournée</b></div>'));
+      else if(!b.annule) info.appendChild(el('<div><span>Reste à payer</span><b style="color:'+(reste>0?'#E0392D':'#1E7A34')+'">'+(reste>0?fmtDA(reste):'Tout est payé ✓')+'</b></div>')); }
     card.appendChild(info);
     const a = el('<div class="sm-tr-act"></div>'); const p = el('<button class="btn primary">📦 Imprimer le bon de livraison</button>'); p.onclick = ()=>smBLFreePrint(b); a.appendChild(p); card.appendChild(a);
     return card;
@@ -7476,18 +7478,24 @@ function smBLApplyEdit(b, d, tot){
   b.modifs = (b.modifs||[]).concat([{le:psNow(), par:view.personId||''}]);
 }
 // colis / articles retournés : on peut remettre les articles dans le stock
+function blReste(b){ return (!b || b.annule || b.retourTotal) ? 0 : Math.max(0, trNum(b.total)-trNum(b.paye)); }
 function smBLRetour(b){
   if(!b || b.annule) return;
-  let txt = 'Retour';
+  if(b.retourTotal){ smBLAddSuivi(b, 'Retour'); return; }
+  const n = (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0), paye = trNum(b.paye);
+  if(!confirm('Retour du bon '+b.no+'.\n\nTout sera annulé :\n'+(b.stockSorti && !b.stockRetourne ? '• les '+n+' article(s) reviennent dans le stock\n' : '')+(paye>0 ? '• le paiement de '+fmtDA(paye)+' est annulé (à rendre au client)\n' : '')+'• le bon ne compte plus dans le chiffre d’affaires, le reste à payer ni les points\n\nConfirmer le retour ?')) return;
+  const parts = ['Retour'];
   if(b.stockSorti && !b.stockRetourne){
-    const n = (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0);
-    if(confirm('Retour du bon '+b.no+'.\n\nRemettre les '+n+' article(s) dans le stock ?\n(OK = oui, remettre au stock · Annuler = noter le retour sans toucher au stock)')){
-      (b.lignes||[]).forEach(l=>SMD().mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:trNum(l.qte), motif:'bl', ref:b.no, note:'retour', par:view.personId||''}));
-      b.stockSorti = false; b.stockRetourne = psNow(); b.stockRetournePar = view.personId||''; txt = 'Retour — '+n+' article(s) remis en stock';
-    }
+    (b.lignes||[]).forEach(l=>SMD().mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:trNum(l.qte), motif:'bl', ref:b.no, note:'retour', par:view.personId||''}));
+    b.stockSorti = false; b.stockRetourne = psNow(); b.stockRetournePar = view.personId||''; parts.push(n+' article(s) remis en stock');
   }
-  b.retourLe = b.retourLe || psNow();
-  smBLAddSuivi(b, txt);
+  if(paye>0){
+    b.paiementsAnnules = (b.paiementsAnnules||[]).concat((b.paiements||[]).length ? b.paiements : [{date:b.creeLe||psNow(), montant:paye, par:b.par||''}]);
+    b.payeAnnule = trNum(b.payeAnnule) + paye; b.paye = 0; b.paiements = [];
+    parts.push('paiement de '+fmtDA(paye)+' annulé');
+  }
+  b.retourTotal = psNow(); b.retourPar = view.personId||''; b.retourLe = b.retourLe || psNow();
+  smBLAddSuivi(b, parts.join(' — '));
 }
 function smBLAddSuivi(b, txt){
   txt = String(txt||'').trim(); if(!txt) return;
@@ -7506,12 +7514,12 @@ function renderSmBlView(){
   const close = ()=>{ view.smBlView = null; render(); };
   overlay.onclick = e=>{ if(e.target===overlay) close(); };
   if(!b){ m.appendChild(el('<h2>Bon introuvable</h2>')); const c = el('<button class="btn">Fermer</button>'); c.onclick = close; m.appendChild(c); return overlay; }
-  const reste = Math.max(0, trNum(b.total)-trNum(b.paye)); const pcs = (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0);
+  const reste = blReste(b); const pcs = (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0);
   const c = b.clientId ? SMD().clients.find(x=>x.id===b.clientId) : null;
   m.appendChild(el('<h2>📦 '+esc(b.no)+(b.annule?' <span class="pill probleme">ANNULÉ</span>':'')+'</h2>'));
   m.appendChild(el('<div class="bl-head"><div><span>Client</span><b>'+esc(b.clientNom||'')+'</b>'+((c&&c.tel)||b.clientTel?'<small>'+esc((c&&c.tel)||b.clientTel)+'</small>':'')+'</div><div><span>Date</span><b>'+fmtDate(b.date)+'</b><small>créé le '+fmtDT(b.creeLe)+(b.par?' par '+esc(crPersonName(b.par)||''):'')+'</small></div><div><span>Tarif</span><b>'+esc(smTarifLabel(b.tarif))+'</b></div><div><span>Pièces</span><b>'+pcs+'</b></div></div>'));
   m.appendChild(el(smTrackLines(b.lignes, true)));
-  m.appendChild(el('<div class="sm-bl-tot">'+(trNum(b.remise)?'<span>Remise : '+fmtDA(b.remise)+'</span>':'')+'<b>Total : '+fmtDA(b.total)+'</b><span>Payé : '+fmtDA(b.paye)+'</span>'+(reste>0&&!b.annule?'<span class="r">Reste : '+fmtDA(reste)+'</span>':'<span style="color:#1E7A34;font-weight:800">'+(b.annule?'':'Payé ✓')+'</span>')+'</div>'));
+  m.appendChild(el('<div class="sm-bl-tot">'+(trNum(b.remise)?'<span>Remise : '+fmtDA(b.remise)+'</span>':'')+'<b>Total : '+fmtDA(b.total)+'</b><span>Payé : '+fmtDA(b.paye)+'</span>'+(b.retourTotal?'<span class="r">↩ RETOUR'+(trNum(b.payeAnnule)?' · paiement '+fmtDA(b.payeAnnule)+' annulé':'')+'</span>':'')+(reste>0&&!b.annule?'<span class="r">Reste : '+fmtDA(reste)+'</span>':'<span style="color:#1E7A34;font-weight:800">'+(b.annule?'':'Payé ✓')+'</span>')+'</div>'));
   if(b.modifs && b.modifs.length){ const lm = b.modifs[b.modifs.length-1]; m.appendChild(el('<div class="doc-nos">Modifié '+b.modifs.length+' fois · dernière fois le '+fmtDT(lm.le)+(lm.par?' par '+esc(crPersonName(lm.par)||''):'')+'</div>')); }
   if(b.persoId){ const pj = psJob(b.persoId); if(pj) m.appendChild(el('<div class="yal-bl-box" style="border-color:#B83280"><b>🎨 Personnalisation :</b> <span><b>'+esc(pj.ref)+'</b> · '+esc(psTechLabel(pj))+' · étape <b>'+esc(psStepLabel(pj, psEtape(pj).i))+'</b>'+(pj.recuLe?' · ✓ reçue':'')+'</span></div>')); }
   { const pj = b.persoId ? psJob(b.persoId) : null;
@@ -8166,7 +8174,7 @@ function smPtsVendeur(q){ return Math.max(0, Math.floor(trNum(q))) * smPtsParArt
 function venduPieces(pid, per){
   per = per || 'mois'; const r = {comptoir:0, bl:0, cmd:0};
   try{ r.comptoir = smStats(per, pid).qteNet; }catch(e){}
-  try{ (SMD().bls||[]).forEach(b=>{ if(!b.annule && !b.stockRetourne && b.par===pid && smInPeriod(b.creeLe || (b.date+'T12:00:00'), per)) r.bl += (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0); }); }catch(e){}
+  try{ (SMD().bls||[]).forEach(b=>{ if(!b.annule && !b.stockRetourne && !b.retourTotal && b.par===pid && smInPeriod(b.creeLe || (b.date+'T12:00:00'), per)) r.bl += (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0); }); }catch(e){}
   r.interne = 0;
   (DATA.commandes||[]).forEach(c=>{ if(c.commercialId===pid && orderEtat(c).key!=='annulee' && smInPeriod((c.dateCommande||'')+'T12:00:00', per)){ if(cmdInterne(c)) r.interne += trNum(c.quantite); else r.cmd += trNum(c.quantite); } });
   r.total = r.comptoir + r.bl + r.cmd; r.points = smPtsVendeur(r.total);
@@ -9525,7 +9533,7 @@ function smBLStats(per){
     const d = b.creeLe || (b.date+'T12:00:00'); if(!smInPeriod(d, per)) return;
     if(b.annule){ out.annules++; return; }
     const e = blEtat(b); out.byEtat[e] = (out.byEtat[e]||0)+1; if(e==='Retour') out.retours++;
-    if(b.stockRetourne) return;
+    if(b.stockRetourne || b.retourTotal) return;
     out.n++; out.list.push(b);
     const pcs = (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0); out.pcs += pcs;
     out.ca += trNum(b.total); out.paye += trNum(b.paye); out.reste += Math.max(0, trNum(b.total)-trNum(b.paye));
@@ -16211,11 +16219,16 @@ function tdDueTxt(t){
   return lbl+(t.heure?' '+t.heure:'');
 }
 function tdEarned(t){ return t.statut==='validee' ? trNum(t.pointsGagnes) : 0; }
-// tâche pas faite : l'échéance est passée et elle n'est toujours pas terminée -> pénalité (10 points par défaut)
+// tâche pas faite : c'est l'ADMIN qui regarde la tâche et décide « faite » ou « pas faite ». « Pas faite » = pénalité (10 points par défaut)
 function tdPenalite(){ const v = TD().cfg.penalite; return (v===undefined || v==='' || v===null) ? 10 : Math.max(0, trNum(v)); }
-function tdManquee(t){ return !!(t && t.statut==='ouverte' && !t.sansPenalite && t.assigneA && t.assigneA!=='equipe' && tdLate(t)); }
-function tdMalus(t){ return tdManquee(t) ? tdPenalite() : 0; }
-function tdMalusOf(id, month){ return TD().items.filter(t=>t.assigneA===id && tdManquee(t) && (!month || String(t.echeance||'').slice(0,7)===month)).reduce((a,t)=>a+tdMalus(t),0); }
+function tdManquee(t){ return !!(t && t.statut==='nonfaite' && t.assigneA && t.assigneA!=='equipe'); }
+function tdMalus(t){ return tdManquee(t) ? (t.malus!=null && t.malus!=='' ? trNum(t.malus) : tdPenalite()) : 0; }
+function tdMalusMois(t){ return String(t.nonFaiteLe||t.echeance||'').slice(0,7); }
+function tdMalusOf(id, month){ return TD().items.filter(t=>t.assigneA===id && tdManquee(t) && (!month || tdMalusMois(t)===month)).reduce((a,t)=>a+tdMalus(t),0); }
+function tdAVerifier(t){ return !!(t && t.statut==='ouverte' && t.assigneA && t.assigneA!=='equipe' && tdLate(t)); }
+function tdNonFaite(t){ t.statut = 'nonfaite'; t.nonFaiteLe = psNow(); t.nonFaitePar = view.personId||''; t.malus = tdPenalite(); saveState('Tâche pas faite : '+t.titre+' · −'+t.malus+' pts pour '+tdName(t.assigneA)); }
+function tdFaiteParAdmin(t){ t.termineLe = psNow(); t.terminePar = t.assigneA; tdValidate(t); }
+function tdAnnulerNonFaite(t){ t.statut = 'ouverte'; delete t.nonFaiteLe; delete t.nonFaitePar; delete t.malus; saveState('Tâche remise à faire : '+t.titre); }
 function tdNew(assignee){ return {id:'td_'+Date.now()+Math.floor(Math.random()*1000), titre:'', note:'', assigneA:assignee||'', creePar:view.personId, creeLe:psNow(), echeance:'', heure:'', points:10, important:false, maJournee:'', etapes:[], statut:'ouverte', termineLe:'', valideLe:'', pointsGagnes:0}; }
 function tdComplete(t){
   t.termineLe = psNow(); t.terminePar = view.personId;
@@ -16239,11 +16252,12 @@ function tdCounts(){
     toutes: v.filter(t=>t.statut==='ouverte').length,
     mes: v.filter(t=>t.statut==='ouverte').length,
     avalider: tdAValider().length,
+    echues: tdIsAdmin() ? TD().items.filter(tdAVerifier).length : 0,
     donnees: TD().items.filter(t=>t.creePar===view.personId && t.assigneA!==view.personId && t.statut!=='validee').length,
     terminees: v.filter(t=>t.statut!=='ouverte').length
   };
 }
-function tdBadge(){ if(tdIsAdmin()) return tdAValider().length; return TD().items.filter(t=>t.statut==='ouverte' && tdIsMine(t)).length + (tdCanGive() ? tdAValider().length : 0); }
+function tdBadge(){ if(tdIsAdmin()) return tdAValider().length + TD().items.filter(tdAVerifier).length; return TD().items.filter(t=>t.statut==='ouverte' && tdIsMine(t)).length + (tdCanGive() ? tdAValider().length : 0); }
 function tdFilter(list){
   const v = tdVisible(), today = todayISO();
   if(list==='jour') return v.filter(t=>t.statut==='ouverte' && (t.maJournee===today || t.echeance===today || (t.echeance && t.echeance<today)));
@@ -16251,6 +16265,7 @@ function tdFilter(list){
   if(list==='planifiees') return v.filter(t=>t.statut==='ouverte' && t.echeance);
   if(list==='toutes' || list==='mes') return v.filter(t=>t.statut==='ouverte' || t.statut==='soumise');
   if(list==='avalider') return tdAValider();
+  if(list==='echues') return TD().items.filter(tdAVerifier);
   if(list==='donnees') return TD().items.filter(t=>t.creePar===view.personId && t.assigneA!==view.personId);
   if(list==='terminees') return v.filter(t=>t.statut!=='ouverte');
   if(list.indexOf('p:')===0){ const id = list.slice(2); return TD().items.filter(t=>(t.assigneA===id || tdOwner(t)===id) && t.statut!=='validee'); }
@@ -16261,7 +16276,7 @@ function tdSort(a,b){
   return so(a.statut)-so(b.statut) || (b.important?1:0)-(a.important?1:0) || String(a.echeance||'9999')+String(a.heure||'99').localeCompare(String(b.echeance||'9999')+String(b.heure||'99')) || String(b.creeLe).localeCompare(String(a.creeLe));
 }
 function tdListTitle(list){
-  const T = {jour:'Ma journée', important:'Importantes', planifiees:'Planifiées', toutes:'Toutes les tâches', mes:'Mes tâches', avalider:'À valider', terminees:'Terminées', points: tdIsAdmin()?'Classement des points':'Mes points'};
+  const T = {jour:'Ma journée', important:'Importantes', planifiees:'Planifiées', toutes:'Toutes les tâches', mes:'Mes tâches', avalider:'À valider', echues:'Échéance passée · à vérifier', terminees:'Terminées', points: tdIsAdmin()?'Classement des points':'Mes points'};
   if(list.indexOf('p:')===0) return 'Tâches de '+tdName(list.slice(2));
   return T[list]||'Tâches';
 }
@@ -16285,13 +16300,13 @@ function renderTodo(){
   const x = el('<button class="btn small td-close">✕</button>'); x.onclick = close; head.appendChild(x);
   side.appendChild(head);
   const cnt = tdCounts();
-  const lists = admin ? [['jour','Ma journée'],['important','Importantes'],['planifiees','Planifiées'],['toutes','Toutes les tâches'],['avalider','À valider'],['terminees','Terminées'],['points','Classement des points']]
+  const lists = admin ? [['jour','Ma journée'],['important','Importantes'],['planifiees','Planifiées'],['toutes','Toutes les tâches'],['avalider','À valider'],['echues','Échéance passée'],['terminees','Terminées'],['points','Classement des points']]
                       : tdCanGive() ? [['jour','Ma journée'],['important','Importantes'],['planifiees','Planifiées'],['mes','Mes tâches'],['donnees','Tâches que j\u2019ai données'],['avalider','À valider'],['terminees','Terminées'],['points','Mes points']]
                       : [['jour','Ma journée'],['important','Importantes'],['planifiees','Planifiées'],['mes','Mes tâches'],['terminees','Terminées'],['points','Mes points']];
   const nav = el('<div class="td-nav"></div>');
   lists.forEach(([k,l])=>{
     const n = cnt[k];
-    const b = el('<button class="td-nav-item'+(st.list===k?' on':'')+(k==='avalider'&&n?' alert':'')+'"><span class="td-ic">'+(TD_IC[k]||TD_IC.toutes)+'</span><span class="td-lbl">'+l+'</span>'+(n?'<span class="td-cnt">'+n+'</span>':'')+'</button>');
+    const b = el('<button class="td-nav-item'+(st.list===k?' on':'')+((k==='avalider'||k==='echues')&&n?' alert':'')+'"><span class="td-ic">'+(TD_IC[k]||TD_IC.toutes)+'</span><span class="td-lbl">'+l+'</span>'+(n?'<span class="td-cnt">'+n+'</span>':'')+'</button>');
     b.onclick = ()=>{ st.list = k; st.sel = null; render(); };
     nav.appendChild(b);
   });
@@ -16322,7 +16337,7 @@ function renderTodo(){
   items.forEach(t=>{
     const row = el('<div class="td-row'+(st.sel===t.id?' sel':'')+(t.statut!=='ouverte'?' done':'')+'"></div>');
     const circ = el('<button class="td-circle'+(t.statut==='validee'?' ok':(t.statut==='soumise'?' wait':''))+'" title="'+(t.statut==='ouverte'?'Marquer comme terminée':(t.statut==='soumise'?'En attente de validation':'Validée'))+'"></button>');
-    circ.innerHTML = t.statut==='validee' ? '✓' : (t.statut==='soumise' ? '⏳' : '');
+    circ.innerHTML = t.statut==='validee' ? '✓' : (t.statut==='soumise' ? '⏳' : (t.statut==='nonfaite' ? '✗' : ''));
     circ.onclick = e=>{ e.stopPropagation(); if(t.statut==='ouverte' && (admin || tdIsMine(t))) tdComplete(t); else if(t.statut==='soumise' && tdOwns(t) && t.terminePar!==view.personId) tdValidate(t); };
     row.appendChild(circ);
     const late = t.statut==='ouverte' && tdLate(t);
@@ -16333,7 +16348,8 @@ function renderTodo(){
     if(t.statut!=='ouverte' && t.terminePar) meta.push('<b class="td-faitpar">✓ fait par '+esc(tdName(t.terminePar))+'</b>');
     if(t.maJournee===todayISO()) meta.push('☀ Ma journée');
     if(t.echeance) meta.push('<span style="'+(late?'color:#E0392D;font-weight:800':'')+'">📅 '+esc(tdDueTxt(t))+(late?' · en retard':'')+'</span>');
-    if(tdManquee(t)) meta.push('<b style="color:#E0392D">−'+tdPenalite()+' pts (pas faite)</b>');
+    if(tdManquee(t)) meta.push('<b style="color:#E0392D">✗ pas faite · −'+tdMalus(t)+' pts</b>');
+    else if(admin && tdAVerifier(t)) meta.push('<b style="color:#B8860B">à vérifier : faite ou pas ?</b>');
     if((t.etapes||[]).length) meta.push((t.etapes.filter(s=>s.fait).length)+' / '+t.etapes.length+' étapes');
     if(t.note) meta.push('🗒 note');
     if(t.statut==='soumise') meta.push('<b style="color:#B8860B">à valider</b>');
@@ -16448,8 +16464,8 @@ function tdDetail(t){
   if(t.termineLe) h.push('Terminée le '+fmtDT(t.termineLe)+(tdDeadline(t)?(tdLate(t)?' · <b style="color:#E0392D">en retard</b>':' · <b style="color:#1E7A34">à temps</b>'):''));
   if(t.valideLe) h.push('Validée le '+fmtDT(t.valideLe)+' · <b>+'+tdEarned(t)+' pts</b>');
   if(t.refus && t.statut==='ouverte') h.push('<b style="color:#E0392D">Refusée : '+esc(t.refus)+'</b>');
-  if(tdManquee(t)) h.push('<b style="color:#E0392D">Pas faite à temps : −'+tdPenalite()+' points pour '+esc(tdName(t.assigneA))+'</b> (la pénalité s’enlève si la tâche est faite)');
-  else if(t.sansPenalite && t.statut==='ouverte' && tdLate(t)) h.push('Pénalité annulée par l’admin');
+  if(tdManquee(t)) h.push('<b style="color:#E0392D">Marquée « pas faite » par '+esc(tdName(t.nonFaitePar))+' le '+fmtDT(t.nonFaiteLe)+' : −'+tdMalus(t)+' points pour '+esc(tdName(t.assigneA))+'</b>');
+  else if(tdAVerifier(t)) h.push('<b style="color:#B8860B">Échéance passée : '+(isAdm ? 'regarde si la tâche a été faite, puis choisis ci-dessous.' : 'l’admin va vérifier si elle a été faite.')+'</b>');
   d.appendChild(el('<div class="td-hist">'+h.join('<br>')+'</div>'));
   // actions
   const act = el('<div class="td-actions"></div>');
@@ -16462,7 +16478,10 @@ function tdDetail(t){
     const r = el('<button class="btn" style="color:#A42834;border-color:#A42834;">Refuser</button>'); r.onclick = ()=>tdReopen(t, mo.value.trim()||'à refaire');
     act.appendChild(mo); act.appendChild(r);
   }
-  if(admin && t.statut==='ouverte' && tdLate(t) && t.assigneA && t.assigneA!=='equipe'){ const b = el('<button class="btn">'+(t.sansPenalite ? 'Remettre la pénalité (−'+tdPenalite()+')' : 'Annuler la pénalité')+'</button>'); b.onclick = ()=>{ t.sansPenalite = !t.sansPenalite; saveState(t.sansPenalite ? 'Pénalité annulée : '+t.titre : 'Pénalité remise : '+t.titre); }; act.appendChild(b); }
+  if(isAdm && t.statut==='ouverte' && t.assigneA && t.assigneA!=='equipe' && (tdLate(t) || !t.echeance)){
+    const ok = el('<button class="btn primary" style="background:#37D6A5;">✓ Elle a été faite</button>'); ok.onclick = ()=>tdFaiteParAdmin(t); act.appendChild(ok);
+    const no = el('<button class="btn" style="color:#A42834;border-color:#A42834;">✗ Pas faite (−'+tdPenalite()+' pts)</button>'); no.onclick = ()=>{ if(confirm('La tâche « '+t.titre+' » n’a pas été faite ?\n\n'+tdName(t.assigneA)+' perd '+tdPenalite()+' points.')) tdNonFaite(t); }; act.appendChild(no); }
+  if(isAdm && t.statut==='nonfaite'){ const b = el('<button class="btn">Annuler « pas faite » (remettre à faire)</button>'); b.onclick = ()=>tdAnnulerNonFaite(t); act.appendChild(b); }
   if(t.statut==='validee' && admin){ const b = el('<button class="btn">Rouvrir la tâche</button>'); b.onclick = ()=>{ if(confirm('Rouvrir la tâche ? Les points gagnés seront retirés.')) tdReopen(t); }; act.appendChild(b); }
   if(admin){ const del = el('<button class="btn" style="color:#A42834;border-color:#A42834;">Supprimer</button>'); del.onclick = ()=>{ if(!confirm('Supprimer la tâche « '+t.titre+' » ?')) return; TD().items = TD().items.filter(z=>z.id!==t.id); view.td.sel = null; saveState('Tâche supprimée'); }; act.appendChild(del); }
   d.appendChild(act);
@@ -16481,7 +16500,7 @@ function tdPointsView(main){
     const mine = TD().items.filter(t=>tdOwner(t)===id);
     const val = mine.filter(t=>t.statut==='validee' && (!m || String(t.valideLe||'').slice(0,7)===m));
     const ontime = val.filter(t=>!t.enRetard).length;
-    const manq = mine.filter(t=>t.assigneA===id && tdManquee(t) && (!m || String(t.echeance||'').slice(0,7)===m));
+    const manq = mine.filter(t=>t.assigneA===id && tdManquee(t) && (!m || tdMalusMois(t)===m));
     return {pts: val.reduce((a,t)=>a+tdEarned(t),0) - manq.reduce((a,t)=>a+tdMalus(t),0), malus: manq.reduce((a,t)=>a+tdMalus(t),0), manq: manq, val: val.length, ontime: ontime, pct: val.length ? Math.round(100*ontime/val.length) : null,
       ouvertes: mine.filter(t=>t.statut==='ouverte').length, retard: mine.filter(t=>t.statut==='ouverte' && tdLate(t)).length, total: tdPointsOf(id,'')};
   };
@@ -16496,7 +16515,7 @@ function tdPointsView(main){
     const ri = document.createElement('input'); ri.type='number'; ri.min='0'; ri.max='100'; ri.value = tdRetardPct(); ri.style.width='80px';
     const sv = el('<button class="btn small primary">Enregistrer</button>'); sv.onclick = ()=>{ TD().cfg.retardPct = trNum(ri.value); saveState('Règle des points enregistrée'); };
     cfg.appendChild(ri); cfg.appendChild(el('<span>% des points</span>'));
-    cfg.appendChild(el('<span style="margin-left:10px">· Tâche pas faite (échéance passée) : −</span>'));
+    cfg.appendChild(el('<span style="margin-left:10px">· Tâche marquée « pas faite » par l’admin : −</span>'));
     const pi2 = document.createElement('input'); pi2.type='number'; pi2.min='0'; pi2.value = tdPenalite(); pi2.style.width='70px'; cfg.appendChild(pi2); cfg.appendChild(el('<span>points</span>'));
     sv.onclick = ()=>{ TD().cfg.retardPct = trNum(ri.value); TD().cfg.penalite = Math.max(0, trNum(pi2.value)); saveState('Règle des points enregistrée'); };
     cfg.appendChild(sv);
