@@ -1103,9 +1103,14 @@ button.shp-tier{width:100%;border-width:2px}
    Thème d'affichage seulement (aucune donnée touchée). Choix gardé sur l'appareil :
    localStorage 'djp_theme' = 'dark' (défaut) | 'light'. Le bouton « Thème » de la barre du haut bascule. */
 (function(){
-  var mode = 'dark';   // thème unique : noir & rouge
-  try{ localStorage.removeItem('djp_theme'); }catch(e){}
+  var mode = 'dark';   // 2 thèmes : 'dark' (noir & rouge, par défaut) ou 'light' (l'ancien thème crème)
+  try{ mode = localStorage.getItem('djp_theme')==='light' ? 'light' : 'dark'; }catch(e){}
   window.DJP_THEME = mode;
+  window.djpToggleTheme = function(){
+    try{ localStorage.setItem('djp_theme', window.DJP_THEME==='dark' ? 'light' : 'dark'); }catch(e){}
+    location.reload();
+  };
+  if(mode !== 'dark') return;
   var root = document.documentElement;
   root.classList.add('dk');
   try{
@@ -2456,8 +2461,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.3.8';
-const APP_BUILD = 180;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.3.9';
+const APP_BUILD = 181;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -3597,6 +3602,9 @@ function topbar(title, badgeCount){
   chat.innerHTML = chatBtnHtml();
   chat.onclick = ()=>{ view.discussionOpen=true; render(); pollMessages(); };
   bar.appendChild(chat);
+  const thm = el('<button class="link theme-tg" title="Changer de thème (noir & rouge / clair)">'+(window.DJP_THEME==='dark' ? '☀ Thème clair' : '☾ Thème noir')+'</button>');
+  thm.onclick = ()=>{ if(SAVE_PENDING>0){ showToast('⏳ Enregistrement en cours… réessaie dans une seconde'); return; } if(window.djpToggleTheme) window.djpToggleTheme(); };
+  bar.appendChild(thm);
   const upd = el('<button class="link upd-top'+(NEW_VERSION?' hot':'')+'" title="Recharger la dernière version">↻ Mettre à jour</button>');
   upd.onclick = appUpdate;
   bar.appendChild(upd);
@@ -7015,7 +7023,9 @@ function smPanelBL(panel){
   const q = document.createElement('input'); q.placeholder = 'Rechercher : V-00012, BL-2026-0003, client…'; q.value = st.bl.q; q.style.cssText = 'flex:1 1 220px;padding:8px 10px;border:2px solid #001D51;border-radius:10px;background:#FFF6E6;font-weight:600;'; bar.appendChild(q);
   body.appendChild(bar);
   const holder = el('<div></div>'); body.appendChild(holder);
-  const list0 = smVentes().filter(v=>smInPeriod(v.date, st.bl.per)).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const lv0 = smVentes().filter(v=>smInPeriod(v.date, st.bl.per));
+  body.appendChild(blParFilter(st, lv0.map(v=>v.vendeurId)));
+  const list0 = lv0.filter(v=>!st.bl.par || (v.vendeurId||'')===st.bl.par).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const draw = ()=>{
     holder.innerHTML = '';
     const t = normName(st.bl.q||'');
@@ -7033,6 +7043,18 @@ function smPanelBL(panel){
   };
   q.oninput = ()=>{ st.bl.q = q.value; draw(); };
   draw();
+}
+// filtre « fait par » (commercial / vendeur) : FELLA, HADJER… chacun ses bons, sans mélanger
+function blParFilter(st, ids){
+  const cnt = {}; ids.forEach(id=>{ const k = id||''; cnt[k] = (cnt[k]||0)+1; });
+  const ppl = Object.keys(cnt).filter(Boolean).map(id=>[id, crPersonName(id)||'?']).sort((a,b)=>String(a[1]).localeCompare(String(b[1]),'fr'));
+  if(st.bl.par && !cnt[st.bl.par]) ppl.push([st.bl.par, crPersonName(st.bl.par)||'?']);
+  const fr = el('<div class="bl-etats"><span>Fait par :</span></div>');
+  const mk = (k, l, n)=>{ const b = el('<button type="button" class="bl-etat-b'+((st.bl.par||'')===k?' on':'')+'" data-par="'+esc(k)+'">'+esc(l)+' <i>'+n+'</i></button>'); b.onclick = ()=>{ st.bl.par = k; render(); }; fr.appendChild(b); };
+  mk('', 'Tous', ids.length);
+  ppl.forEach(([id, nm])=>mk(id, nm, cnt[id]||0));
+  if(cnt['']) fr.appendChild(el('<span style="font-size:12px;opacity:.7">'+cnt['']+' sans nom</span>'));
+  return fr;
 }
 // ---- Stock Market : bons de livraison libres (séparés du comptoir) ----
 function smBLs(){ const s = SMD(); if(!Array.isArray(s.bls)) s.bls = []; return s.bls; }
@@ -7226,7 +7248,9 @@ function smPanelBLLibres(panel){
   row.appendChild(trBtn('+ Nouveau bon de livraison', smBLNew, true));
   body.appendChild(row);
   const t = normName(st.bl.q||'');
-  const base = smBLs().filter(b=>(smInPeriod(b.date+'T12:00:00', st.bl.per) || (b.creeLe && smInPeriod(b.creeLe, st.bl.per))) && (!t || normName([b.no, b.clientNom, b.note].join(' ')).indexOf(t)>=0));
+  const base0 = smBLs().filter(b=>(smInPeriod(b.date+'T12:00:00', st.bl.per) || (b.creeLe && smInPeriod(b.creeLe, st.bl.per))) && (!t || normName([b.no, b.clientNom, b.note].join(' ')).indexOf(t)>=0));
+  body.appendChild(blParFilter(st, base0.map(b=>b.par)));
+  const base = base0.filter(b=>!st.bl.par || (b.par||'')===st.bl.par);
   { const fr = el('<div class="bl-etats"><span>Filtrer :</span></div>'); const cnt = {}; base.forEach(b=>{ const e = blEtat(b); cnt[e] = (cnt[e]||0)+1; });
     const keys = [['','Tous']].concat(BL_SUIVI_RAPIDE.map(x=>[x,x])).concat([['aucun',BL_ETAT_LBL.aucun],['perso',BL_ETAT_LBL.perso],['nonpaye','Reste à payer'],['annule',BL_ETAT_LBL.annule]]);
     const nonPaye = base.filter(b=>!b.annule && trNum(b.total)-trNum(b.paye)>0.5).length;
