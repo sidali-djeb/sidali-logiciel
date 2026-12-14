@@ -2461,8 +2461,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.3.9';
-const APP_BUILD = 181;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.4.0';
+const APP_BUILD = 182;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2500,6 +2500,11 @@ async function verCheckDeploy(){
 }
 try{ const x = new URL(location.href); if(x.searchParams.has('u')){ x.searchParams.delete('u'); history.replaceState(null, '', x.pathname+(x.search||'')+x.hash); } }catch(e){}
 const ROLE_LABEL = {admin:"Admin",commercial:"Commercial",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock",crea:"Créa",superviseur:"Superviseur",tricotage:"Tricotage",personnalisation:"Personnalisation",acheteur:"Acheteur / Démarcheur",stockmarket:"Stock Market (magasin)",apresvente:"Après-vente"};
+// une personne peut avoir plusieurs rôles : p.role (principal) + p.roles (en plus)
+function hasRole(p, r){ return !!(p && (p.role===r || (Array.isArray(p.roles) && p.roles.indexOf(r)>=0))); }
+function extraRoles(p){ return (p && Array.isArray(p.roles)) ? p.roles.filter(r=>r && r!=='admin' && r!==p.role && ROLE_LABEL[r]) : []; }
+function rolesTxt(p){ const x = extraRoles(p); return (ROLE_LABEL[p.role]||p.role)+(x.length ? ' + '+x.map(r=>ROLE_LABEL[r]||r).join(' + ') : ''); }
+const ROLE_SWITCH = ['decoupe','confection','emballage','stock','commercial','superviseur','acheteur'];   // rôles qui ont leur propre écran
 const ROLE_OPTIONS = ["admin","commercial","decoupe","confection","emballage","stock","crea","superviseur","tricotage","personnalisation","acheteur","stockmarket","apresvente"];
 
 // Configuration Supabase
@@ -2597,10 +2602,14 @@ function render(){
   if(hubSp.length>=2){
     if(view.homeDept===undefined){ try{ view.homeDept = localStorage.getItem('dj_home_'+view.personId) || null; }catch(e){ view.homeDept = null; } }
     if(view.homeDept && !hubSp.some(x=>x.key===view.homeDept)) view.homeDept = null;
-    if(view.homeDept==='main') HUB_MAIN = true;
+    if(view.homeDept==='main' || String(view.homeDept||'').indexOf('role:')===0) HUB_MAIN = true;
   }
+  { const P0 = (view.screen!=='login' && view.personId) ? currentPerson() : null;
+    if(P0 && P0.role!=='admin'){ const hd = String(view.homeDept||''); const want = (hubSp.length>=2 && hd.indexOf('role:')===0 && hasRole(P0, hd.slice(5))) ? hd.slice(5) : P0.role;
+      if(view.role!==want){ view.role = want; view.screen = screenForRole(want); } } }
+  const mainLike = view.homeDept==='main' || String(view.homeDept||'').indexOf('role:')===0;
   if(hubSp.length>=2 && !view.homeDept) app.appendChild(renderStaffHub(hubSp));
-  else if(hubSp.length>=2 && view.homeDept!=='main') app.appendChild(renderStaffSpace(hubSp.find(x=>x.key===view.homeDept)));
+  else if(hubSp.length>=2 && !mainLike) app.appendChild(renderStaffSpace(hubSp.find(x=>x.key===view.homeDept)));
   else if(view.screen==='login') app.appendChild(renderLogin());
   else if(view.screen==='dept') app.appendChild(renderDeptScreen());
   else if(view.screen==='commercial') app.appendChild(renderCommercialScreen());
@@ -2610,7 +2619,7 @@ function render(){
   else if(view.screen==='achat') app.appendChild(renderAcheteurScreen());
   else if(view.screen==='sm') app.appendChild(renderSmScreen());
   else if(view.screen==='sav') app.appendChild(renderSavScreen());
-  if(hubSp.length>=2 && view.homeDept==='main'){ const wr = app.querySelector('.wrap'); if(wr) wr.insertBefore(hubBackBar(hubSp.find(x=>x.key==='main')), wr.firstChild); }
+  if(hubSp.length>=2 && mainLike){ const wr = app.querySelector('.wrap'); if(wr) wr.insertBefore(hubBackBar(hubSp.find(x=>x.key===view.homeDept)), wr.firstChild); }
   HUB_MAIN = false;
   if(view.screen!=='login' && view.personId){ const av = el('<div class="app-ver">'+esc(APP_VERSION)+' </div>'); const ub = el('<button class="upd-mini">↻ Mettre à jour</button>'); ub.onclick = appUpdate; av.appendChild(ub); app.appendChild(av); }
   if(NEW_VERSION) setTimeout(showUpdateBanner, 0);
@@ -2906,7 +2915,7 @@ async function sendDemandeClient(p, f, t){
   const txt = '🛒 Nouvelle demande client '+ref+' (site, à valider avant de créer la JB) : '+d.article+' · '+t+' pièces · '+d.prenom+' '+d.nom+(d.boutique?' ('+d.boutique+')':'')+' · '+d.tel+'. À confirmer dans « Demandes clients ».';
   DATA.messages = DATA.messages || [];
   DATA.messages.push({id:'msg_'+Date.now()+'_dm', author:'Demande client', role:'system', personId:'system', alert:true, demId:d.id, text:txt, ts:new Date().toISOString()});
-  (DATA.people||[]).filter(x=>x.role==='commercial' && x.active!==false).forEach((x,k)=>DATA.messages.push({id:'msg_'+Date.now()+'_dmc'+k, author:'Demande client', role:'system', personId:'system', to:x.id, demId:d.id, text:txt, ts:new Date().toISOString()}));
+  (DATA.people||[]).filter(x=>hasRole(x,'commercial') && x.active!==false).forEach((x,k)=>DATA.messages.push({id:'msg_'+Date.now()+'_dmc'+k, author:'Demande client', role:'system', personId:'system', to:x.id, demId:d.id, text:txt, ts:new Date().toISOString()}));
   if(DATA.messages.length>200) DATA.messages = DATA.messages.slice(-200);
   const ok = await saveToSupabase();
   return ok ? ref : null;
@@ -4822,7 +4831,7 @@ function vueOn(dept, key, p){
   const o = ((p && p.vue) || {})[dept] || {}; if(o[key]!=null) return !!o[key];
   const d = (((DATA.settings||{}).vueDept)||{})[dept] || {}; return d[key]!==false;
 }
-function deptPeople(dept){ return (DATA.people||[]).filter(p=>p.role===dept && p.active!==false); }
+function deptPeople(dept){ return (DATA.people||[]).filter(p=>hasRole(p, dept) && p.active!==false); }
 // aperçu : l'admin voit l'écran exactement comme le compte (rien n'est enregistré)
 function apercuStart(p){
   if(!p || view.apercu) return;
@@ -5005,7 +5014,7 @@ function autoEval(p){
   const STARTED = ['Prête','En cours','Problème','Tissu non disponible'];
   const crits = []; let n = 0;
   const probWhy = k=>c=> c[k].statut==='Problème' ? 'statut « Problème »' : 'sans problème';
-  if(p.role==='decoupe'){
+  if(hasRole(p,'decoupe')){
     const started = cmds.filter(c=>STARTED.indexOf(c.decoupe.statut)>=0 && personHandles(c,'decoupe',p));
     const done = started.filter(c=>c.decoupe.statut==='Prête');
     const wd = done.filter(c=>c.decoupe.prevueLe && c.decoupe.faiteLe);
@@ -5014,7 +5023,7 @@ function autoEval(p){
     crits.push(critL('Délais','Découpe faite à la date prévue', wd, c=>anDays(c.decoupe.prevueLe,c.decoupe.faiteLe)<=0, c=>'prévue '+dFr(c.decoupe.prevueLe)+' · faite '+dFr(c.decoupe.faiteLe)+lateTxt(anDays(c.decoupe.prevueLe,c.decoupe.faiteLe))));
     crits.push(critL('Qualité','Consommation de tissu conforme', cmp, c=>consoCompare(c).status==='ok', c=>{ const r=consoCompare(c); return consoLabel(r.status)+' ('+fmtSigned(r.pct,1)+' %)'; }));
     crits.push(critL('Fiabilité','Commandes sans problème', started, c=>c.decoupe.statut!=='Problème', probWhy('decoupe')));
-  } else if(p.role==='confection' || p.role==='emballage'){
+  } else if(hasRole(p,'confection') || hasRole(p,'emballage')){
     const k = p.role;
     const started = cmds.filter(c=>STARTED.indexOf(c[k].statut)>=0 && personHandles(c,k,p));
     const done = started.filter(c=>c[k].statut==='Prête');
@@ -5024,14 +5033,14 @@ function autoEval(p){
     crits.push(critL('Délais','Terminée avant la livraison prévue', wl, c=>c[k].fin<=c.dateLivraisonPrevue, c=>'fin '+dFr(c[k].fin)+' · livraison prévue '+dFr(c.dateLivraisonPrevue)+lateTxt(anDays(c.dateLivraisonPrevue,c[k].fin))));
     crits.push(critL('Qualité','Quantité reçue conforme (sans écart)', rec, c=>ecartStock(c)===0, c=>'commandé '+c.quantite+' · reçu '+c.stock.quantiteRecue+' ('+statutReception(c)+')'));
     crits.push(critL('Fiabilité','Commandes sans problème', started, c=>c[k].statut!=='Problème', probWhy(k)));
-  } else if(p.role==='stock'){
+  } else if(hasRole(p,'stock')){
     const rec = cmds.filter(c=>ecartStock(c)!==null && personHandles(c,'stock',p));
     const wd = rec.filter(c=>c.emballage.fin && c.stock.dateReception);
     const packed = cmds.filter(c=>c.emballage.statut==='Prête' && (ecartStock(c)!==null ? personHandles(c,'stock',p) : roleCount('stock')===1));
     n = rec.length;
     crits.push(critL('Délais','Réception enregistrée sous 2 jours', wd, c=>anDays(c.emballage.fin,c.stock.dateReception)<=2, c=>'emballée '+dFr(c.emballage.fin)+' · reçue '+dFr(c.stock.dateReception)+' ('+anDays(c.emballage.fin,c.stock.dateReception)+' j)'));
     crits.push(critL('Fiabilité','Commandes emballées déjà réceptionnées', packed, c=>ecartStock(c)!==null, c=>ecartStock(c)!==null ? 'réceptionnée' : 'pas encore réceptionnée'));
-  } else if(p.role==='commercial'){
+  } else if(hasRole(p,'commercial')){
     const mine = cmds.filter(c=>c.commercialId===p.id && !cmdInterne(c));
     const wd = mine.filter(c=>c.stock.dateReception && c.dateLivraisonPrevue);
     const rec = mine.filter(c=>ecartStock(c)!==null);
@@ -5045,19 +5054,19 @@ function autoEval(p){
     const cut = (view.teamPeriod && view.teamPeriod!=='tout') ? new Date(Date.now() - Number(view.teamPeriod)*86400000).toISOString().slice(0,10) : '';
     const inPer = d=>!cut || String(d||'').slice(0,10) >= cut;
     const crit = (label, hint, list, okFn, whyFn, refFn)=>{ const items = list.map(x=>({ref:refFn(x), ok:!!okFn(x), why:whyFn(x)})); if(!items.length) return {label, hint, none:true, items:[]}; const good = items.filter(x=>x.ok).length, pct = good/items.length*100; return {label, hint, good, total:items.length, pct, stars:starsFromPct(pct), items}; };
-    if(p.role==='personnalisation' || allowedPs(p).some(k=>PS_TECH[k])){
+    if(hasRole(p,'personnalisation') || allowedPs(p).some(k=>PS_TECH[k])){
       const jobs = PS().jobs.filter(j=>j.termineePar===p.id && inPer(j.termineLe||j.date));
       const reps = []; PS().jobs.forEach(j=>psReps(j).forEach(r=>{ if(r.resp===p.id && inPer(r.date)) reps.push({j, r}); }));
       n = jobs.length;
       crits.push(crit('Délais','Personnalisation terminée à la date prévue', jobs.filter(j=>j.finPrevue && j.termineLe), j=>{ const d = psDelai(j); return d && !d.late; }, j=>{ const d = psDelai(j); return d ? d.txt : ''; }, j=>j.ref));
       crits.push(crit('Qualité','Commandes sans pièce ratée', jobs.concat(reps.map(x=>x.j).filter(j=>jobs.indexOf(j)<0)), j=>!reps.some(x=>x.j===j), j=>{ const q = reps.filter(x=>x.j===j).reduce((a,x)=>a+trNum(x.r.qte),0); return q ? q+' pièce(s) ratée(s)' : 'aucune pièce ratée'; }, j=>j.ref));
       crits.push(crit('Satisfaction','Client satisfait (noté après l’envoi)', jobs.filter(j=>j.satisfaction), j=>j.satisfaction==='oui', j=>j.satisfaction==='oui'?'satisfait':'pas satisfait'+(j.satisfactionNote?' : '+j.satisfactionNote:''), j=>j.ref));
-    } else if(p.role==='tricotage' || allowedTri(p).length){
+    } else if(hasRole(p,'tricotage') || allowedTri(p).length){
       const lots = TR().prods.filter(x=>x.termineePar===p.id && inPer(x.finDate||x.date)); const cfg = trEvalCfg();
       n = lots.length;
       crits.push(crit('Délais','Lot terminé à la date prévue', lots.filter(x=>x.statut==='Terminé' && x.finPrevue && x.finDate), x=>{ const d = trDelai(x); return d && !d.late; }, x=>{ const d = trDelai(x); return d ? d.txt : ''; }, x=>x.ref));
       crits.push(crit('Qualité','Déchet de fil ≤ '+cfg.dechet+' %', lots.filter(x=>x.statut==='Terminé' && trDechet(x)!==null), x=>trDechet(x)<=cfg.dechet, x=>'déchet '+fmt1(trDechet(x))+' %', x=>x.ref));
-    } else if(p.role==='crea'){
+    } else if(hasRole(p,'crea')){
       const prods = (CR().produits||[]).filter(x=>(x.responsable===p.id || (!x.responsable && x.creePar===p.id)) && inPer(x.creeLe||x.dateObjectif));
       const ech = ESL().filter(e=>(e.etapesPar && Object.values(e.etapesPar).indexOf(p.id)>=0) || e.creePar===p.id).filter(e=>inPer(e.creeLe));
       n = prods.length + ech.length;
@@ -5079,11 +5088,11 @@ function autoEval(p){
   if(g && g.stars){ stars = g.stars; manual = true; }
   let info = '';
   try{
-    if(p.role==='stockmarket' || p.role==='commercial' || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout'); info = '🏆 Ventes : '+vM.total+' article(s) ce mois ('+venduTxt(vM)+') · '+vM.points+' points · total '+vA.points+' points'+(vA.interne?' · '+vA.interne+' pièce(s) Stock Market / Djeb’s Official sans points':''); }
+    if(hasRole(p,'stockmarket') || hasRole(p,'commercial') || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout'); info = '🏆 Ventes : '+vM.total+' article(s) ce mois ('+venduTxt(vM)+') · '+vM.points+' points · total '+vA.points+' points'+(vA.interne?' · '+vA.interne+' pièce(s) Stock Market / Djeb’s Official sans points':''); }
     if(prodRole(p)){ const pM = prodPieces(p.id, 'mois'), pA = prodPieces(p.id, 'tout'); info = '🏆 Points : '+pM.points+' ce mois ('+prodTxt(pM)+') · total '+pA.points+' points ('+pA.total+' pièces)'; }
-    if(p.role==='apresvente'){ const m0 = todayISO().slice(0,7); const ap = SAV().appels.filter(a=>a.par===p.id); info = '📞 Après-vente : '+ap.filter(a=>String(a.date).slice(0,7)===m0).length+' appel(s) ce mois · '+ap.length+' au total'; }
-    if(trVendeurRole(p)){ const tM = trVentePts(p.id, 'mois'), tA = trVentePts(p.id, 'tout'); if(tA.n || p.role==='tricotage' || allowedTri(p).indexOf('vente')>=0) info = (info?info+' · ':'')+'🧶 Ventes tissu : '+tM.points+' pts ce mois ('+trKg(tM.kg)+') · total '+tA.points+' pts'; }
-    { const pts = tdPointsOf(p.id, todayISO().slice(0,7)); if(pts || p.role==='acheteur') info = (info?info+' · ':'')+'✅ Tâches : '+pts+' point(s) ce mois'; }
+    if(hasRole(p,'apresvente')){ const m0 = todayISO().slice(0,7); const ap = SAV().appels.filter(a=>a.par===p.id); info = '📞 Après-vente : '+ap.filter(a=>String(a.date).slice(0,7)===m0).length+' appel(s) ce mois · '+ap.length+' au total'; }
+    if(trVendeurRole(p)){ const tM = trVentePts(p.id, 'mois'), tA = trVentePts(p.id, 'tout'); if(tA.n || hasRole(p,'tricotage') || allowedTri(p).indexOf('vente')>=0) info = (info?info+' · ':'')+'🧶 Ventes tissu : '+tM.points+' pts ce mois ('+trKg(tM.kg)+') · total '+tA.points+' pts'; }
+    { const pts = tdPointsOf(p.id, todayISO().slice(0,7)); if(pts || hasRole(p,'acheteur')) info = (info?info+' · ':'')+'✅ Tâches : '+pts+' point(s) ce mois'; }
   }catch(e){}
   return {crits:crits, stars:stars, autoStars:autoStars, n:n, ov:g, manual:manual, info:info};
 }
@@ -5305,7 +5314,7 @@ function myEvalSection(wrap){
   if(prodRole(p)){ const pM = prodPieces(p.id, 'mois'), pA = prodPieces(p.id, 'tout');
     b.appendChild(el('<div class="com-pts"><b>🏆 Mes points : '+pM.points+'</b> ce mois-ci ('+pM.total+' pièce(s) : '+esc(prodTxt(pM))+') · total '+pA.points+' points<br><small>'+smPtsParArticle()+' points pour chaque pièce des commandes JB que tu as terminées (ex : 30 pièces = '+(30*smPtsParArticle())+' points), calculés automatiquement.</small></div>')); }
   { const tb = trPtsBox(p); if(tb) b.appendChild(tb); }
-  if(p.role==='commercial' || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout');
+  if(hasRole(p,'commercial') || allowedSm(p).length){ const vM = venduPieces(p.id, 'mois'), vA = venduPieces(p.id, 'tout');
     b.appendChild(el('<div class="com-pts"><b>🏆 Mes points ventes : '+vM.points+'</b> ce mois-ci ('+vM.total+' article(s) : '+esc(venduTxt(vM))+') · total '+vA.points+' points<br><small>'+smPtsParArticle()+' points pour chaque article vendu, calculés automatiquement. Les commandes JB pour STOCK MARKET ou DJEB’S OFFICIAL ne donnent pas de points'+(vA.interne?' ('+vA.interne+' pièce(s) au total, non comptées)':'')+'.</small></div>')); }
   wrap.appendChild(b);
 }
@@ -5382,7 +5391,7 @@ function csvToCommandes(rows){
     c.dateCommande = csvDate(g('dateCommande')) || todayISO(); c.dateLivraisonPrevue = csvDate(g('liv'));
     c.urgent = /^(oui|yes|1|true|x)$/i.test(g('urgent'));
     const rn = g('resp').toLowerCase();
-    const com = rn ? (DATA.people||[]).find(p=>p.role==='commercial' && (p.name||'').toLowerCase()===rn) : null;
+    const com = rn ? (DATA.people||[]).find(p=>hasRole(p,'commercial') && (p.name||'').toLowerCase()===rn) : null;
     c.commercialId = com ? com.id : '';
     const t = parseFloat(g('total').replace(/\s/g,'').replace(',','.')); c.paiement = {total: isNaN(t)?'':t, versements:[]};
     list.push(c);
@@ -5982,8 +5991,8 @@ let RO_MODE = false;
 function screenForRole(r){ return r==='admin' ? 'admin' : r==='commercial' ? 'commercial' : (r==='crea'||r==='superviseur') ? 'crea' : r==='tricotage' ? 'trico' : r==='personnalisation' ? 'perso' : r==='acheteur' ? 'achat' : r==='stockmarket' ? 'sm' : r==='apresvente' ? 'sav' : 'dept'; }
 const TRI_TILE_CHOICES = [['fil','Stock de fil'],['prod','Production'],['fini','Finition'],['stock','Stock tissu fini'],['ancien','Ancien stock'],['vente','Vente tissu fini'],['clients','Clients'],['eval','Évaluation']];
 const PS_TILE_CHOICES = [['board','Tableau de bord'],['cmd','Commandes'],['dtf','DTF'],['broderie','Broderie'],['serigraphie','Sérigraphie'],['flex','Flex'],['conso','Stock consommables'],['devis','Tarifs & devis (prix)'],['clients','Clients'],['eval','Évaluation']];
-function allowedTri(p){ if(p && Array.isArray(p.triTiles) && p.triTiles.length) return p.triTiles.filter(k=>TRI_TILE_CHOICES.some(t=>t[0]===k)); return (p && p.role==='tricotage') ? ['fil','prod','fini','stock'] : []; }
-function allowedPs(p){ if(p && Array.isArray(p.psTiles) && p.psTiles.length){ const l = p.psTiles.filter(k=>PS_TILE_CHOICES.some(t=>t[0]===k)); if(p.role==='personnalisation' && l.indexOf('board')<0) l.unshift('board'); if(p.role==='personnalisation' && l.indexOf('dtf')>=0 && l.indexOf('flex')<0 && !p.flexChoisi) l.splice(l.indexOf('dtf')+1, 0, 'flex'); return l; } return (p && p.role==='personnalisation') ? ['board','cmd','dtf','broderie','serigraphie','flex','conso'] : []; }
+function allowedTri(p){ if(p && Array.isArray(p.triTiles) && p.triTiles.length) return p.triTiles.filter(k=>TRI_TILE_CHOICES.some(t=>t[0]===k)); return (p && hasRole(p,'tricotage')) ? ['fil','prod','fini','stock'] : []; }
+function allowedPs(p){ if(p && Array.isArray(p.psTiles) && p.psTiles.length){ const l = p.psTiles.filter(k=>PS_TILE_CHOICES.some(t=>t[0]===k)); if(hasRole(p,'personnalisation') && l.indexOf('board')<0) l.unshift('board'); if(hasRole(p,'personnalisation') && l.indexOf('dtf')>=0 && l.indexOf('flex')<0 && !p.flexChoisi) l.splice(l.indexOf('dtf')+1, 0, 'flex'); return l; } return (p && hasRole(p,'personnalisation')) ? ['board','cmd','dtf','broderie','serigraphie','flex','conso'] : []; }
 function trMoney(){ return view.role==='admin' || allowedTri(currentPerson()).indexOf('vente')>=0; }
 function psMoney(){ return view.role==='admin' || allowedPs(currentPerson()).indexOf('devis')>=0; }
 // cases des autres départements ajoutées à l'écran d'une personne
@@ -6014,10 +6023,10 @@ function allowedSm(p){
   if(p.role==='admin') return SM_TILES.filter(t=>!t.vonly).map(t=>t.key);
   if(Array.isArray(p.smTiles) && p.smTiles.length) return p.smTiles.filter(k=>SM_TILES.some(t=>t.key===k));
   if(smGerantOf(p)) return SM_TILES.filter(t=>!t.vonly).map(t=>t.key);
-  if(p.role==='stockmarket' || (Array.isArray(p.xDepts) && p.xDepts.indexOf('sm')>=0)) return SM_TILES.filter(t=>t.v).map(t=>t.key);
+  if(hasRole(p,'stockmarket') || (Array.isArray(p.xDepts) && p.xDepts.indexOf('sm')>=0)) return SM_TILES.filter(t=>t.v).map(t=>t.key);
   return [];
 }
-function savCanAccess(){ return view.role==='admin' || view.role==='apresvente' || hasX('sav'); }
+function savCanAccess(){ return view.role==='admin' || view.role==='apresvente' || hasX('sav') || hasRole(currentPerson(), 'apresvente'); }
 // commandes à suivre : confection (JB) et personnalisation (PS)
 function savItems(){
   const out = [];
@@ -6107,7 +6116,7 @@ function renderApresVente(w, wrap, opts){
   const bar = el('<div class="cat-bar"></div>');
   const qi = document.createElement('input'); qi.placeholder = 'Rechercher : référence, client, téléphone…'; qi.value = st.q; bar.appendChild(qi);
   const ts = document.createElement('select'); [['','Confection + Personnalisation'],['cmd','Confection (JB)'],['ps','Personnalisation (PS)']].forEach(([v,l])=>{ const o = document.createElement('option'); o.value = v; o.textContent = l; if(v===st.type) o.selected = true; ts.appendChild(o); }); ts.onchange = ()=>{ st.type = ts.value; render(); }; bar.appendChild(ts);
-  if(adm){ const cs = document.createElement('select'); [['','Tous les commerciaux']].concat((DATA.people||[]).filter(p=>p.role==='commercial').map(p=>[p.id, p.name])).forEach(([v,l])=>{ const o = document.createElement('option'); o.value = v; o.textContent = l; if(v===st.com) o.selected = true; cs.appendChild(o); }); cs.onchange = ()=>{ st.com = cs.value; render(); }; bar.appendChild(cs); }
+  if(adm){ const cs = document.createElement('select'); [['','Tous les commerciaux']].concat((DATA.people||[]).filter(p=>hasRole(p,'commercial')).map(p=>[p.id, p.name])).forEach(([v,l])=>{ const o = document.createElement('option'); o.value = v; o.textContent = l; if(v===st.com) o.selected = true; cs.appendChild(o); }); cs.onchange = ()=>{ st.com = cs.value; render(); }; bar.appendChild(cs); }
   wrap.appendChild(bar);
   const holder = el('<div class="sav-list"></div>'); wrap.appendChild(holder);
   const draw = ()=>{
@@ -6151,7 +6160,7 @@ function savStatsPanel(wrap, all){
   const pr = SAV_PROBS.map(p=>({l:p[1], v:st.probs[p[0]]||0})).filter(x=>x.v).sort((a,b)=>b.v-a.v);
   if(pr.length) pb.appendChild(smBars(pr, v=>v+' fois')); else trEmpty(pb, 'Aucun problème signalé.');
   const cb = trSection(wrap, 'Satisfaction par commercial');
-  const coms = (DATA.people||[]).filter(p=>p.role==='commercial');
+  const coms = (DATA.people||[]).filter(p=>hasRole(p,'commercial'));
   const rows = coms.map(p=>{ const s = savStats(all.filter(it=>it.commercialId===p.id)); return [esc(p.name), s.sat, s.pas, s.taux==null?'—':'<b>'+s.taux+' %</b>', star(s.moy.q), star(s.moy.d), star(s.moy.s)]; });
   if(rows.length) cb.appendChild(trTable(['Commercial','Satisfaits','Pas satisfaits','Taux','Qualité','Délai','Service'], rows)); else trEmpty(cb, 'Aucun commercial.');
   const eb = trSection(wrap, 'Appels par employé');
@@ -7262,7 +7271,7 @@ function smPanelBLLibres(panel){
   body.appendChild(trTable(['N° BL','Date','Client','Pièces','Total','Payé / reste',''], list.map(b=>{
     const pcs = b.lignes.reduce((a,l)=>a+trNum(l.qte),0), reste = Math.max(0, trNum(b.total)-trNum(b.paye));
     const acts = [trBtn('Afficher', ()=>{ view.smBlView = b.id; render(); }, true), trBtn('🖨 Imprimer', ()=>smBLFreePrint(b))];
-    if(!b.annule) acts.push(trBtn('✎ Modifier', ()=>smBLEdit(b)));
+    if(!b.annule && view.role==='admin') acts.push(trBtn('✎ Modifier', ()=>smBLEdit(b)));
     if(!b.annule && reste>0) acts.push(trBtn('Paiement', ()=>smBLPayer(b)));
     if(!b.annule && smIsAdmin()) acts.push(trBtn('Annuler', ()=>smBLAnnuler(b)));
     const ls = (b.suivi||[]).slice(-1)[0];
@@ -7429,6 +7438,7 @@ function smColorChips(m, d, g){
 const BL_SUIVI_RAPIDE = ['En préparation','Expédié','En cours de livraison','Livré au client','Paiement reçu','Retour'];
 function smBLEdit(b){
   if(!b || b.annule) return;
+  if(view.role!=='admin'){ alert('Seul l’admin peut modifier un bon de livraison.'); return; }
   view.smBlView = null;
   view.smBlNew = {id:b.id, editId:b.id, date:b.date, clientId:b.clientId||'', clientNom:b.clientNom||'', clientTel:b.clientTel||'', tarif:b.tarif||'detail',
     lignes:JSON.parse(JSON.stringify(b.lignes||[])), note:b.note||'', paye:b.paye||'', remise:(b.remiseType==='pct' ? b.remiseSaisie : b.remise)||'', remiseType:b.remiseType||'da', sansPrix:!!b.sansPrix, stock:!!b.stockSorti, q:''};
@@ -7496,7 +7506,7 @@ function renderSmBlView(){
         cands.forEach(j=>sl.appendChild(new Option(j.ref+' · '+(j.client||'sans client')+' · '+psTechLabel(j)+' · '+(j.article||'')+' · '+trNum(j.quantite)+' pcs'+(blSameClient(b,j)?'  ★ même client':''), j.id)));
         const ok = el('<button class="btn small primary">🔗 Relier</button>'); ok.onclick = ()=>{ const j = psJob(sl.value); if(!j){ alert('Choisis une commande de personnalisation.'); return; } blPsLink(b, j); saveState(b.no+' relié à la personnalisation '+j.ref); };
         bx.appendChild(sl); bx.appendChild(ok); }
-      const nw = el('<button class="btn small">+ Nouvelle personnalisation pour ce bon</button>'); nw.onclick = ()=>smBLEdit(b); bx.appendChild(nw);
+      if(view.role==='admin'){ const nw = el('<button class="btn small">+ Nouvelle personnalisation pour ce bon</button>'); nw.onclick = ()=>smBLEdit(b); bx.appendChild(nw); }
       m.appendChild(bx); } }
   { const yi = smYal().find(x=>x.blId===b.id);
     const yw = el('<div class="yal-bl-box"><b>🚚 Yalidine :</b> </div>');
@@ -7518,7 +7528,7 @@ function renderSmBlView(){
   const cl = el('<button class="btn">Fermer</button>'); cl.onclick = close; a.appendChild(cl);
   const pr = el('<button class="btn">🖨 Imprimer</button>'); pr.onclick = ()=>smBLFreePrint(b); a.appendChild(pr);
   if(!b.annule && reste>0){ const pb = el('<button class="btn">Paiement</button>'); pb.onclick = ()=>smBLPayer(b); a.appendChild(pb); }
-  if(!b.annule){ const md = el('<button class="btn primary">✎ Modifier</button>'); md.onclick = ()=>smBLEdit(b); a.appendChild(md); }
+  if(!b.annule && view.role==='admin'){ const md = el('<button class="btn primary">✎ Modifier</button>'); md.onclick = ()=>smBLEdit(b); a.appendChild(md); }
   return overlay;
 }
 // ---- Stock Market : suivi des colis Yalidine ----
@@ -7843,7 +7853,8 @@ function staffSpaces(p){
   if(r!=='personnalisation' && allowedPs(p).length) out.push({key:'perso', name:'Département Personnalisation', sub:tl(allowedPs(p), PS_TILE_CHOICES), bg:'#FF5A4D', color:'#fff', ic:PS_ICON});
   const x = allowedX(p);
   if(r!=='stockmarket' && allowedSm(p).length) out.push({key:'sm', name:'Département Stock Market', sub:tl(allowedSm(p), SM_TILES.map(t=>[t.key, t.label])), bg:'#001D51', color:'#fff', ic:SM_ICON});
-  if(r!=='apresvente' && x.indexOf('sav')>=0) out.push({key:'sav', name:'Département Après-vente', sub:'Appels clients : satisfait ou pas', bg:'#37D6A5', ic:SAV_ICON});
+  extraRoles(p).filter(x2=>ROLE_SWITCH.indexOf(x2)>=0).forEach(x2=>{ const sp = staffMainSpace(Object.assign({}, p, {role:x2})); out.push(Object.assign({}, sp, {key:'role:'+x2})); });
+  if(r!=='apresvente' && (x.indexOf('sav')>=0 || hasRole(p,'apresvente'))) out.push({key:'sav', name:'Département Après-vente', sub:'Appels clients : satisfait ou pas', bg:'#37D6A5', ic:SAV_ICON});
   if(x.indexOf('cli')>=0) out.push({key:'cli', name:'Département Clients', sub:'Tous les clients de la plateforme', bg:'#E9D5B0', ic:(ICONS.clients||HOME_IC.client)});
   if(x.indexOf('glob')>=0) out.push({key:'glob', name:'Tableau de bord global', sub:'Chiffre d’affaires · créances', bg:'#FFC933', ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>'});
   if(x.indexOf('sauv')>=0) out.push({key:'sauv', name:'Sauvegardes & journal', sub:'Retrouver ce qui a été supprimé', bg:'#D9C8FF', ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3Z"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>'});
@@ -7904,7 +7915,7 @@ function renderStaffSpace(sp){
   return w;
 }
 // ---- Espace Acheteur / Démarcheur : il travaille directement depuis ses tâches ----
-function acheteurs(){ return (DATA.people||[]).filter(p=>p.role==='acheteur' && p.active!==false); }
+function acheteurs(){ return (DATA.people||[]).filter(p=>hasRole(p,'acheteur') && p.active!==false); }
 function renderAcheteurScreen(){
   const p = currentPerson();
   const w = el('<div></div>');
@@ -8165,7 +8176,7 @@ function trVentePts(pid, per){
   try{ TR().ventes.forEach(v=>{ if(v.par!==pid || v.annule) return; if(!smInPeriod(String(v.date||'').length===10 ? v.date+'T12:00:00' : (v.creeLe||''), per)) return; r.kg += trNum(v.qte); r.n++; }); }catch(e){}
   r.kg = Math.round(r.kg*100)/100; r.points = smPtsVendeur(r.kg); return r;
 }
-function trVendeurRole(p){ return !!(p && (p.role==='tricotage' || allowedTri(p).indexOf('vente')>=0 || TR().ventes.some(v=>v.par===p.id))); }
+function trVendeurRole(p){ return !!(p && (hasRole(p,'tricotage') || allowedTri(p).indexOf('vente')>=0 || TR().ventes.some(v=>v.par===p.id))); }
 function trPtsBox(p){
   if(!trVendeurRole(p)) return null; const M = trVentePts(p.id, 'mois'), A = trVentePts(p.id, 'tout');
   return el('<div class="com-pts" style="background:#D8F7EC"><b>🧶 Mes points ventes tissu : '+M.points+'</b> ce mois-ci ('+M.n+' vente(s) · '+trKg(M.kg)+') · total '+A.points+' points ('+trKg(A.kg)+')<br><small>'+smPtsParArticle()+' points pour chaque kg de tissu fini vendu, calculés automatiquement.</small></div>');
@@ -8976,9 +8987,10 @@ function smPanelVentes(panel){
     const acts = [trBtn('Ticket', ()=>{ view.smModal = {type:'ticket', id:v.id}; render(); }), trBtn('📦 BL', ()=>smBL(v))];
     if(!v.annulee && ret<nb) acts.push(trBtn('Retour / échange', ()=>{ view.smModal = {type:'retour', id:v.id, q:{}, remis:{}, mode:'avoir'}; render(); }));
     if(avoirLibre) acts.push(trBtn('Utiliser l’avoir', ()=>{ const p = smPos(); p.avoir = {venteId:v.id, retourId:avoirLibre.id, venteRef:v.ref, montant:avoirLibre.total}; view.smk.open = 'comptoir'; render(); }, true));
+    if(view.role==='admin' && !v.annulee) acts.push(trBtn('✎ Modifier', ()=>smVenteEdit(v)));
     if(adm && !v.annulee) acts.push(trBtn('Annuler', ()=>{ if(!confirm('Annuler la vente '+v.ref+' ? Les articles reviennent dans le stock.')) return; v.annulee = psNow(); v.annulePar = view.personId||''; saveState('Vente annulée : '+v.ref); }));
     return [
-      '<b>'+esc(v.ref)+'</b>'+(v.annulee?' <span class="pill annulee">annulée</span>':''),
+      '<b>'+esc(v.ref)+'</b>'+(v.annulee?' <span class="pill annulee">annulée</span>':'')+((v.modifs||[]).length?'<br><small>✎ modifiée'+(v.modifs.length>1?' ('+v.modifs.length+'×)':'')+'</small>':''),
       esc(fmtDT(v.date)),
       esc(v.clientNom||'—')+(v.note?'<div class="smk-vnote">🗒 '+esc(v.note)+'</div>':'')+(v.persoRef?'<div class="smk-vnote">🎨 '+esc(v.persoRef)+(psJob(v.persoId)?' · '+esc(psStepLabel(psJob(v.persoId), psEtape(psJob(v.persoId)).i)):'')+'</div>':''),
       nb+(ret?' <small>(−'+ret+' retour)</small>':''),
@@ -9586,6 +9598,8 @@ function smPanelReglages(panel){
 // =====================================================================
 // ---- fenêtres du Stock Market ----
 // =====================================================================
+function smVenteEdit(v){ if(view.role!=='admin'){ alert('Seul l’admin peut modifier une vente.'); return; } if(!v || v.annulee) return;
+  view.smModal = {type:'venteEdit', id:v.id, d:{lignes:JSON.parse(JSON.stringify(v.lignes||[])), remiseManuelle:trNum(v.remiseManuelle)||'', paiement:v.paiement||'especes', note:v.note||'', q:1}}; render(); }
 function smCloseModal(){ smStopScan(); view.smModal = null; render(); }
 function renderSmModal(){
   const M = view.smModal; const s = SMD(); const adm = smIsAdmin();
@@ -9610,8 +9624,68 @@ function renderSmModal(){
     const blb = el('<button class="btn sm-bl-btn">📦 Bon de livraison</button>'); blb.onclick = ()=>smBL(v); a.appendChild(blb);
     if(v.docs && v.docs.BL) m.appendChild(el('<div class="doc-nos">Bon de livraison <b>'+esc(v.docs.BL)+'</b></div>'));
     { const nb = el('<button class="btn">🗒 '+(v.note?'Modifier la note':'Ajouter une note')+'</button>'); nb.onclick = ()=>{ const r = prompt('Note de la vente '+v.ref+' (imprimée sur le ticket) :', v.note||''); if(r==null) return; const t = String(r).trim(); if(t) v.note = t; else delete v.note; v.noteModifLe = psNow(); v.noteModifPar = view.personId||''; saveState('Note de la vente '+v.ref+' enregistrée'); }; a.appendChild(nb); }
+    if(view.role==='admin' && !v.annulee){ const eb = el('<button class="btn">✎ Modifier la vente</button>'); eb.onclick = ()=>smVenteEdit(v); a.appendChild(eb); }
     if(M.fresh){ const nv = el('<button class="btn">Nouvelle vente</button>'); nv.onclick = ()=>{ view.smModal = null; view.smk.open = 'comptoir'; view.smk.focusSearch = true; render(); }; a.appendChild(nv); }
     else a.appendChild(closeBtn());
+    return overlay;
+  }
+
+  if(M.type==='venteEdit'){
+    const v = s.ventes.find(x=>x.id===M.id); if(!v || view.role!=='admin'){ view.smModal = null; return el('<div></div>'); }
+    const d = M.d; const lock = (v.retours||[]).length>0;
+    m.appendChild(el('<h2>✎ Modifier la vente '+esc(v.ref)+'</h2>'));
+    m.appendChild(el('<div class="sm-hint">'+(lock ? 'Cette vente a déjà un retour / échange : les articles ne peuvent plus être changés (seulement le paiement, la remise et la note).' : 'Change les quantités, les prix, retire ou ajoute un article. Le stock du magasin se met à jour tout seul.')+'</div>'));
+    const map = smStockMap(); const oldQ = {}; if(!v.annulee) (v.lignes||[]).forEach(l=>{ oldQ[l.varId] = (oldQ[l.varId]||0) + trNum(l.qte); });
+    const rows = d.lignes.map((l,i)=>{
+      const qi = document.createElement('input'); qi.type = 'number'; qi.min = '1'; qi.value = l.qte; qi.style.width = '70px'; qi.disabled = lock; qi.oninput = ()=>{ l.qte = qi.value; drawT(); };
+      const pi = document.createElement('input'); pi.type = 'number'; pi.min = '0'; pi.value = l.prix; pi.style.width = '100px'; pi.disabled = lock; pi.oninput = ()=>{ l.prix = pi.value; drawT(); };
+      const rm = trBtn('✕', ()=>{ d.lignes.splice(i,1); render(); }); rm.disabled = lock;
+      return [esc(l.nom), esc(l.label||''), qi, pi, '<span data-lt="'+i+'">'+fmtDA(trNum(l.qte)*trNum(l.prix))+'</span>', rm];
+    });
+    m.appendChild(trTable(['Article','Couleur · taille','Qté','Prix','Total',''], rows));
+    if(!lock){
+      const ar = el('<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0"></div>');
+      const ps = document.createElement('select'); ps.appendChild(new Option('+ Ajouter un article…',''));
+      s.produits.filter(p=>p.actif!==false && (p.variantes||[]).length).sort((a,b)=>String(a.nom).localeCompare(String(b.nom),'fr')).forEach(p=>{ const o = new Option(p.nom+(p.ref?' · '+p.ref:''), p.id); if(d.pid===p.id) o.selected = true; ps.appendChild(o); });
+      ps.onchange = ()=>{ d.pid = ps.value; d.vid = ''; render(); };
+      const pw = el('<div style="flex:1 1 220px;min-width:0"></div>'); pw.appendChild(ps); ar.appendChild(pw);
+      const pr = d.pid ? smProd(d.pid) : null;
+      if(pr){ const vs = document.createElement('select'); vs.appendChild(new Option('— Couleur · taille —',''));
+        smSortVars(pr.variantes||[]).forEach(x=>{ const o = new Option(smVarLabel(x)+' ('+Math.max(0, map[x.id]||0)+' en stock)', x.id); if(d.vid===x.id) o.selected = true; vs.appendChild(o); }); vs.onchange = ()=>{ d.vid = vs.value; }; ar.appendChild(vs);
+        const qn = document.createElement('input'); qn.type = 'number'; qn.min = '1'; qn.value = d.q||1; qn.style.width = '70px'; qn.oninput = ()=>{ d.q = qn.value; }; ar.appendChild(qn);
+        ar.appendChild(trBtn('Ajouter', ()=>{ const x = (pr.variantes||[]).find(z=>z.id===d.vid); const q = Math.round(trNum(d.q||1)); if(!x || q<=0){ showToast('Choisis la couleur · taille et la quantité'); return; }
+          const ex = d.lignes.find(l=>l.varId===x.id); if(ex) ex.qte = trNum(ex.qte)+q; else d.lignes.push({prodId:pr.id, varId:x.id, nom:pr.nom, label:smVarLabel(x), sku:x.sku||'', qte:q, prix:smPrix(pr, x, v.tarif||'detail'), cout:smCout(pr, x)});
+          d.pid = ''; d.vid = ''; d.q = 1; render(); }, true)); }
+      m.appendChild(ar); setTimeout(()=>{ try{ selFinder(ps, '🔍 Tape le nom du produit…'); }catch(e){} }, 0);
+    }
+    const r2 = frow();
+    field(r2, 'Remise (DA)', d, 'remiseManuelle', {type:'number'});
+    { const w = el('<div><label>Paiement</label></div>'); const sp = document.createElement('select'); [['especes','Espèces'],['tpe','TPE (carte)']].forEach(([k,l])=>{ const o = new Option(l, k); if((d.paiement||'especes')===k) o.selected = true; sp.appendChild(o); }); sp.onchange = ()=>{ d.paiement = sp.value; }; w.appendChild(sp); r2.appendChild(w); }
+    field(m, 'Note (imprimée sur le ticket)', d, 'note', {area:true});
+    const tot = el('<div class="smk-tot"></div>'); m.appendChild(tot);
+    const autres = trNum(v.remiseBon)+trNum(v.remisePalier)+trNum(v.avoir)+trNum(v.remisePts);
+    const calcT = ()=>{ const st0 = d.lignes.reduce((a,l)=>a+trNum(l.qte)*trNum(l.prix),0); return {st:st0, total:Math.max(0, st0 - autres - trNum(d.remiseManuelle))}; };
+    function drawT(){ const c = calcT(); d.lignes.forEach((l,i)=>{ const x = m.querySelector('[data-lt="'+i+'"]'); if(x) x.textContent = fmtDA(trNum(l.qte)*trNum(l.prix)); });
+      tot.innerHTML = '<div class="smk-tl"><span>Sous-total</span><b>'+fmtDA(c.st)+'</b></div>'+(autres?'<div class="smk-tl g"><span>Autres remises (bon, points, avoir…)</span><b>−'+fmtDA(autres)+'</b></div>':'')+(trNum(d.remiseManuelle)?'<div class="smk-tl g"><span>Remise</span><b>−'+fmtDA(d.remiseManuelle)+'</b></div>':'')+'<div class="smk-tl big"><span>NOUVEAU TOTAL</span><b>'+fmtDA(c.total)+'</b></div><div class="smk-tl"><span>Total avant</span><b>'+fmtDA(v.total)+'</b></div>'; }
+    m.addEventListener('input', ()=>setTimeout(drawT, 0)); drawT();
+    const a = actions();
+    const sv = el('<button class="btn primary">Enregistrer les modifications</button>');
+    sv.onclick = ()=>{
+      if(!lock){
+        if(!d.lignes.length){ alert('La vente doit garder au moins un article. Pour l’annuler, utilise « Annuler ».'); return; }
+        const bad = d.lignes.find(l=>!(Math.round(trNum(l.qte))>0) || trNum(l.prix)<0); if(bad){ alert('Vérifie la quantité et le prix de '+bad.nom+'.'); return; }
+        const need = {}; d.lignes.forEach(l=>{ need[l.varId] = (need[l.varId]||0) + Math.round(trNum(l.qte)); });
+        const manque = Object.keys(need).filter(k=>need[k] > (map[k]||0) + (oldQ[k]||0));
+        if(manque.length && !confirm('Stock insuffisant pour '+manque.length+' article(s). Enregistrer quand même ?')) return;
+      }
+      const c = calcT();
+      v.modifs = (v.modifs||[]).concat([{le:psNow(), par:view.personId||'', avant:{total:v.total, sousTotal:v.sousTotal, pieces:(v.lignes||[]).reduce((x,l)=>x+trNum(l.qte),0), lignes:(v.lignes||[]).map(l=>l.nom+' '+(l.label||'')+' ×'+trNum(l.qte)+' @'+trNum(l.prix)).join(' | ')}}]);
+      if(!lock){ v.lignes = d.lignes.map(l=>{ const o = {prodId:l.prodId, varId:l.varId, nom:l.nom, label:l.label, sku:l.sku||'', qte:Math.round(trNum(l.qte)), prix:trNum(l.prix), cout:trNum(l.cout)}; if(l.perso) o.perso = l.perso; return o; }); v.sousTotal = c.st; }
+      v.remiseManuelle = trNum(d.remiseManuelle); v.total = c.total; v.paiement = d.paiement||'especes';
+      const nt = String(d.note||'').trim(); if(nt) v.note = nt; else delete v.note;
+      view.smModal = null; saveState('Vente '+v.ref+' modifiée · '+fmtDA(v.total));
+    };
+    a.appendChild(sv); a.appendChild(closeBtn('Annuler'));
     return overlay;
   }
 
@@ -10125,7 +10199,7 @@ function renderAdminScreen(extra){
         t13.appendChild(el('<div><div class="dept-name">Sauvegardes & journal</div><div class="dept-sub">Retrouver ce qui a été supprimé<br>Qui a modifié quoi, et quand</div></div>'));
         t13.onclick = ()=>{ view.adminDept = 'sauv'; view.adminOpen = {}; view.bk = null; try{ localStorage.setItem('dj_dept','sauv'); }catch(e){} render(); };
         grid.appendChild(t13);
-        { const rows = teamRows(); const rated = rows.filter(r=>r.e.stars!==null); const avg = avgOf(rated.map(r=>r.e.stars)); const com = rows.filter(r=>r.p.role==='commercial');
+        { const rows = teamRows(); const rated = rows.filter(r=>r.e.stars!==null); const avg = avgOf(rated.map(r=>r.e.stars)); const com = rows.filter(r=>hasRole(r.p,'commercial'));
           const t14 = el('<button class="dept-tile" style="background:#B8860B;color:#fff;"></button>');
           t14.appendChild(el('<div class="dept-ic" style="color:#fff">★</div>'));
           t14.appendChild(el('<div><div class="dept-name">Évaluation de l’équipe</div><div class="dept-sub" style="color:#fff;opacity:.9">Commerciaux, découpe, confection, emballage, stock<br>'+(avg!==null?'Moyenne <b>'+fmt1(avg)+' ★</b> · ':'')+com.length+' commercial(aux)</div></div>'));
@@ -10414,7 +10488,7 @@ function renderPeopleTable(){
     function td(text){ const cell=document.createElement('td'); cell.textContent=text; tr.appendChild(cell); }
     td(p.name||'—');
     td(p.email||'—');
-    td(ROLE_LABEL[p.role]||p.role);
+    td(rolesTxt(p));
     td(deptName(deptOf(p)));
     td(p.code||'—');
     td(p.active!==false ? 'Oui' : 'Non');
@@ -10465,9 +10539,20 @@ function renderPersonModal(){
     field('Email', data.email, v=>data.email=v, 'email')
   ]);
   frow([
-    field('Rôle / département', data.role, v=>{ data.role=v; data.tiles=undefined; data.triTiles=undefined; data.psTiles=undefined; data.crTiles=undefined; if(v==='tricotage'||v==='personnalisation'||v==='crea'){ data.departement=v; const ds=m.querySelector('select[data-dep]'); if(ds) ds.value=v; } refreshPerm(); }, 'role-select'),
+    field('Rôle / département', data.role, v=>{ data.role=v; if(Array.isArray(data.roles)) data.roles = data.roles.filter(x=>x!==v); try{ if(m._drawRoles) m._drawRoles(); }catch(e){} data.tiles=undefined; data.triTiles=undefined; data.psTiles=undefined; data.crTiles=undefined; if(v==='tricotage'||v==='personnalisation'||v==='crea'){ data.departement=v; const ds=m.querySelector('select[data-dep]'); if(ds) ds.value=v; } refreshPerm(); }, 'role-select'),
     field('Code (4 chiffres)', data.code, v=>data.code=v)
   ]);
+  { const rb = el('<div class="roles-plus" style="background:#E9D5B0;border:2px solid #001D51;border-radius:12px;padding:10px 12px;margin:6px 0 10px;"></div>');
+    const drawR = ()=>{ rb.innerHTML = '';
+      if(data.role==='admin'){ rb.style.display = 'none'; return; } rb.style.display = '';
+      rb.appendChild(el('<div style="font-weight:800;font-size:14px;margin-bottom:2px;">Rôles en plus (plusieurs départements)</div>'));
+      rb.appendChild(el('<div style="font-size:12px;margin-bottom:6px;">Coche les autres rôles de cette personne. Elle choisit son département à l’accueil, avec son écran complet pour chaque rôle.</div>'));
+      const g = el('<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:4px 12px;"></div>');
+      ROLE_OPTIONS.filter(r=>r!=='admin' && r!==data.role).forEach(r=>{ const lab = el('<label style="display:flex;align-items:center;gap:6px;font-size:13px;"></label>'); const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = Array.isArray(data.roles) && data.roles.indexOf(r)>=0;
+        cb.onchange = ()=>{ const cur = (Array.isArray(data.roles) ? data.roles : []).filter(x=>x!==r && x!==data.role); if(cb.checked) cur.push(r); data.roles = ROLE_OPTIONS.filter(x=>cur.indexOf(x)>=0); };
+        lab.appendChild(cb); lab.appendChild(document.createTextNode(ROLE_LABEL[r]||r)); g.appendChild(lab); });
+      rb.appendChild(g); };
+    drawR(); m.appendChild(rb); m._drawRoles = drawR; }
   const depWrap = el('<div style="margin:2px 0 8px;"></div>');
   depWrap.appendChild(el('<label>Département</label>'));
   const depSel = document.createElement('select'); depSel.setAttribute('data-dep','1');
@@ -12830,7 +12915,7 @@ function renderModal(){
   const comSel = document.createElement('select');
   const comEmpty = document.createElement('option'); comEmpty.value=''; comEmpty.textContent='— Choisir un commercial —';
   comSel.appendChild(comEmpty);
-  (DATA.people||[]).filter(p=>p.role==='commercial' && (p.active!==false || p.id===data.commercialId)).forEach(p=>{
+  (DATA.people||[]).filter(p=>hasRole(p,'commercial') && (p.active!==false || p.id===data.commercialId)).forEach(p=>{
     const o = document.createElement('option'); o.value = p.id; o.textContent = p.name;
     if(p.id===data.commercialId) o.selected = true;
     comSel.appendChild(o);
@@ -14476,11 +14561,11 @@ const PS_REP_ST = {arefaire:['À refaire','#FF5A4D','#fff'], refait:['Refait · 
 function psReps(j){ return (j && Array.isArray(j.reprises)) ? j.reprises : []; }
 function psRepOpen(j){ return psReps(j).filter(r=>r.statut!=='controle'); }
 function psRepQteOpen(j){ return psRepOpen(j).reduce((a,r)=>a+trNum(r.qte),0); }
-function psCanControl(){ const p = currentPerson(); return view.role==='admin' || (p && p.role==='superviseur') || allowedPs(p).indexOf('eval')>=0; }
+function psCanControl(){ const p = currentPerson(); return view.role==='admin' || (p && hasRole(p,'superviseur')) || allowedPs(p).indexOf('eval')>=0; }
 function psPName(id){ const p = (DATA.people||[]).find(x=>x.id===id); return p ? p.name : '—'; }
 function psRepTech(j, r){ return (r && r.tech && PS_TECH[r.tech]) ? r.tech : psTechs(j)[0]; }
 function psRepStaff(){
-  const l = (DATA.people||[]).filter(p=>p.active!==false && p.role!=='admin' && (p.role==='personnalisation' || (Array.isArray(p.psTiles) && p.psTiles.length)));
+  const l = (DATA.people||[]).filter(p=>p.active!==false && p.role!=='admin' && (hasRole(p,'personnalisation') || (Array.isArray(p.psTiles) && p.psTiles.length)));
   const me = currentPerson(); if(me && !l.some(p=>p.id===me.id)) l.unshift(me);
   return l;
 }
@@ -15011,7 +15096,7 @@ function renderPsModal(){
       drawT(); }
     const origJob = mode==='edit' ? p.jobs.find(x=>x.id===data.id) : null;
     frow([field('Quantité (pièces) *','quantite',{type:'number', onchange:()=>upd()}), dateLockWrap(field('Fin prévue le (délai personnalisation)','finPrevue',{type:'date'}), origJob && origJob.finPrevue)]);
-    { const coms = (DATA.people||[]).filter(p=>p.role==='commercial' && (p.active!==false || p.id===data.commercialId));
+    { const coms = (DATA.people||[]).filter(p=>hasRole(p,'commercial') && (p.active!==false || p.id===data.commercialId));
       if(!data.commercialId && psCommercialId(data)) data.commercialId = psCommercialId(data);
       const cw = select('Commercial qui a fait la commande','commercialId', [['','— Aucun (client direct) —']].concat(coms.map(p=>[p.id, p.name])));
       const cs = cw.querySelector('select'); if(cs) cs.setAttribute('data-k','commercialId');
@@ -15182,7 +15267,7 @@ const CR_CIBLES = ['Homme','Femme','Unisexe','Enfant'];
 const CR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5L9 20H4v-5L14.5 4.5Z"/><path d="M12.5 6.5l5 5"/><path d="M4 20l3.5-1.2"/></svg>';
 const CR_TILE_CHOICES = [['new','Nouveau produit'],['suivi','Suivi des créations'],['fiches','Fiches produits'],['couts','Coûts et prix'],['echant','Échantillons']];
 function CR(){ DATA.crea = DATA.crea || {}; if(!Array.isArray(DATA.crea.produits)) DATA.crea.produits = []; return DATA.crea; }
-function allowedCr(p){ if(p && Array.isArray(p.crTiles) && p.crTiles.length) return p.crTiles.filter(k=>CR_TILE_CHOICES.some(t=>t[0]===k)); return (p && p.role==='crea') ? ['new','suivi','fiches','couts','echant'] : []; }
+function allowedCr(p){ if(p && Array.isArray(p.crTiles) && p.crTiles.length) return p.crTiles.filter(k=>CR_TILE_CHOICES.some(t=>t[0]===k)); return (p && hasRole(p,'crea')) ? ['new','suivi','fiches','couts','echant'] : []; }
 function crMoney(){ return view.role==='admin' || allowedCr(currentPerson()).indexOf('couts')>=0; }
 function crProd(id){ return CR().produits.find(x=>x.id===id); }
 function crEtape(x){ const i = Math.max(0, Math.min(CR_STEPS.length-1, Number(x.etape)||0)); return {i:i, label:CR_STEPS[i], last:CR_STEPS.length-1}; }
@@ -15217,7 +15302,7 @@ function crSetEtape(x, i){ if(i===5 && !(trNum(x.prixVente)>0)){ const r = promp
 // ---- validation du prototype par le commercial ----
 // ---- envoi automatique en Personnalisation (prototype Créa / commande Confection) ----
 function psStaffIds(techs){
-  return (DATA.people||[]).filter(p=>p.active!==false && (p.role==='personnalisation' || (Array.isArray(p.psTiles) && p.psTiles.some(k=>k==='cmd' || (techs||[]).indexOf(k)>=0))) ).map(p=>p.id);
+  return (DATA.people||[]).filter(p=>p.active!==false && (hasRole(p,'personnalisation') || (Array.isArray(p.psTiles) && p.psTiles.some(k=>k==='cmd' || (techs||[]).indexOf(k)>=0))) ).map(p=>p.id);
 }
 function psNotifyNew(j, why){
   const me = currentPerson(); DATA.messages = DATA.messages || [];
@@ -15258,10 +15343,10 @@ function cmdSendPerso(c){
   psNotifyNew(j, 'commande confection '+c.reference+(c.client?' · '+c.client:''));
   return j;
 }
-function crHasAccess(p){ return !!p && p.active!==false && (p.role==='admin' || p.role==='crea' || p.role==='superviseur' || allowedCr(p).length>0); }
+function crHasAccess(p){ return !!p && p.active!==false && (p.role==='admin' || hasRole(p,'crea') || hasRole(p,'superviseur') || allowedCr(p).length>0); }
 function crCanEdit(){ return view.role==='admin' || view.role==='crea' || view.role==='superviseur' || allowedCr(currentPerson()).length>0; }
 function crCommerciaux(x){
-  const all = (DATA.people||[]).filter(p=>p.role==='commercial' && p.active!==false);
+  const all = (DATA.people||[]).filter(p=>hasRole(p,'commercial') && p.active!==false);
   if(x && x.commercialId){ const one = all.find(p=>p.id===x.commercialId); if(one) return [one]; }
   return all;
 }
@@ -15694,7 +15779,7 @@ function renderEsModal(){
     } }
   frow([sel('Pour','pour', ES_POUR)]);
   cliCreaBlock(m, data, frow, fld, ()=>{ if(!data.pour || data.pour==='interne') data.pour = 'client'; });
-  frow([sel('Commercial','commercialId', [['','—']].concat((DATA.people||[]).filter(x=>x.role==='commercial' && (x.active!==false || x.id===data.commercialId)).map(x=>[x.id, x.name]))), dateLockWrap(fld('Souhaité pour le','dateSouhaitee',{type:'date'}), mode==='edit' && ((ESL().find(x=>x.id===data.id)||{}).dateSouhaitee))]);
+  frow([sel('Commercial','commercialId', [['','—']].concat((DATA.people||[]).filter(x=>hasRole(x,'commercial') && (x.active!==false || x.id===data.commercialId)).map(x=>[x.id, x.name]))), dateLockWrap(fld('Souhaité pour le','dateSouhaitee',{type:'date'}), mode==='edit' && ((ESL().find(x=>x.id===data.id)||{}).dateSouhaitee))]);
   frow([sel('Statut','statut', ES_STATUTS.map(s=>[s[0], s[1]]))]);
   { const u = el('<label style="display:flex;align-items:center;gap:6px;font-size:13px;margin:0 0 8px;"></label>'); const cb = document.createElement('input'); cb.type='checkbox'; cb.checked=!!data.urgent; cb.style.width='auto'; cb.onchange=()=>{ data.urgent = cb.checked; }; u.appendChild(cb); u.appendChild(document.createTextNode('Urgent')); m.appendChild(u); }
   frow([fld('Notes (tissu, logo, finition…)','notes',{area:true})]);
@@ -15963,7 +16048,7 @@ function renderCrModal(){
   frow([field('Nom du produit *','nom',{ph:'ex : Hoodie Oversize Signature'}), field('Collection','collection',{list:'dl-cr-col', ph:'ex : Été 2027'})]);
   frow([select('Catégorie','categorie', CR_CATS.map(v=>[v,v])), select('Cible','cible', CR_CIBLES.map(v=>[v,v]))]);
   cliCreaBlock(m, data, frow, field);
-  frow([select('Commercial qui valide le prototype','commercialId', [['','Tous les commerciaux']].concat((DATA.people||[]).filter(p=>p.role==='commercial' && (p.active!==false || p.id===data.commercialId)).map(p=>[p.id, p.name])))]);
+  frow([select('Commercial qui valide le prototype','commercialId', [['','Tous les commerciaux']].concat((DATA.people||[]).filter(p=>hasRole(p,'commercial') && (p.active!==false || p.id===data.commercialId)).map(p=>[p.id, p.name])))]);
   frow([field('Saison','saison',{ph:'ex : Printemps-Été'}), select('Responsable (accès Créa)','responsable', [['','—']].concat((DATA.people||[]).filter(p=>crHasAccess(p) || p.id===data.responsable).map(p=>[p.id, p.name+' ('+(ROLE_LABEL[p.role]||p.role)+')'])))]);
   frow([dateLockWrap(field('Date objectif (lancement)','dateObjectif',{type:'date'}), mode==='edit' && ((c.produits.find(x=>x.id===data.id)||{}).dateObjectif)), select('Étape','etape', CR_STEPS.slice(0,7).map((s,i)=>[i,(i+1)+'. '+s]))]);
   frow([field('Description / idée','description',{area:true, ph:'Style, coupe, détails, inspiration…'})]);
