@@ -809,7 +809,8 @@ em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
 .sm-modal{max-width:880px}
 .sm-modal.narrow{max-width:460px}
 .cr-pour{margin:4px 0 10px}.cr-pour-b{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cr-pour-b button{text-align:left;border:2px solid #001D51;border-radius:12px;padding:8px 10px;background:#fff;color:#001D51;cursor:pointer;font:inherit}.cr-pour-b button b{display:block;font-size:13.5px}.cr-pour-b button span{font-size:11.5px;opacity:.75}.cr-pour-b button.on{background:#FFC933}.cr-cmd-box{border:2px dashed #C9B98F;border-radius:12px;padding:8px 10px;margin:0 0 10px}.cr-cmd-h{font-weight:800;margin-bottom:4px}.cr-cmd-hint{font-size:11.5px;opacity:.75;margin-top:4px}@media(max-width:560px){.cr-pour-b{grid-template-columns:1fr}}
-.cx-ok{color:#1E7A34;font-weight:800}.cx-wait{color:#C2410C;font-weight:800}.cx-deb{font-size:12.5px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cx-deb input{width:auto;padding:4px 6px}.cx-all{margin:0 0 10px}.sm-mini>div.cx-alert b{color:#C2410C}
+.lv-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.lv-tabs button{border:2px solid #001D51;border-radius:999px;padding:6px 12px;background:#fff;color:#001D51;font:inherit;font-weight:700;font-size:13px;cursor:pointer}.lv-tabs button.on{background:#FFC933}.lv-tabs button i{font-style:normal;background:#E0392D;color:#fff;border-radius:999px;padding:0 6px;margin-left:4px;font-size:11px}.lv-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.lv-q{flex:1 1 220px;min-width:0}.lv-call{max-width:190px}.lv-fee{font-size:13px;padding:6px 10px;border:2px dashed #C9B98F;border-radius:10px}.lv-items{display:flex;flex-direction:column;gap:6px}.lv-item{display:flex;gap:6px;align-items:center}.lv-item span{flex:1;min-width:0}.lv-item input{width:70px}.lv-opts{display:flex;flex-direction:column;gap:4px;font-size:13px}.lv-note{font-size:12.5px;margin-bottom:8px}.lv-reg{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.lv-reg select{width:auto;min-width:220px}
+.cx-ok{color:#1E7A34;font-weight:800}.cx-wait{color:#C2410C;font-weight:800}.cx-deb{font-size:12.5px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cx-deb input{width:auto;padding:4px 6px}.cx-all{margin:0 0 10px}.cx-all2{margin-right:8px}.cx-pper{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px;font-size:13px;font-weight:700}.cx-pper select{width:auto}.sm-mini>div.cx-alert b{color:#C2410C}
 .sm-mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 4px}
 .sm-mini>div{background:#fff;border:3px solid #001D51;border-radius:14px;padding:10px 12px;box-shadow:3px 3px 0 #001D51}
 .sm-mini>div b{display:block;font:900 18px 'Arial Black',Arial,sans-serif;color:#001D51;letter-spacing:-.02em}
@@ -2643,8 +2644,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.5.6';
-const APP_BUILD = 198;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.5.8';
+const APP_BUILD = 200;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2894,6 +2895,7 @@ function renderApp(){
   else if(view.smBlView && smCanAccess()) app.appendChild(renderSmBlView());
   if(view.smAchatView && smCanAccess() && !view.smModal) app.appendChild(renderSmAchatView());
   if(view.smFournView && smCanAccess() && !view.smModal) app.appendChild(renderSmFournView());
+  if(view.lvModal && smCanAccess()) app.appendChild(renderLvModal());
   if(view.savModal && savCanAccess()) app.appendChild(renderSavModal());
   if(view.cliModal && cliCanAccess()) app.appendChild(renderCliModal());
   if(view.cardModal && cliCanAccess()) app.appendChild(renderCardModal());
@@ -7909,7 +7911,8 @@ function smBLApplyEdit(b, d, tot){
 }
 // colis / articles retournés : on peut remettre les articles dans le stock
 // ---------------- LA CAISSE : l'argent vraiment encaissé (confirmé par l'admin) ----------------
-function cxDebut(){ return SMD().caisseDebut || todayISO(); }
+const CX_ORIGINE = '2000-01-01';   // par défaut : toutes les ventes depuis le début de la plateforme
+function cxDebut(){ return SMD().caisseDebut2 || CX_ORIGINE; }
 function cxBLEnc(b){ return (b && Array.isArray(b.encaissements) ? b.encaissements : []).reduce((a,x)=>a+trNum(x.montant),0); }
 function cxBLAEnc(b){ if(!b || b.annule) return 0; return Math.max(0, (b.retourTotal ? 0 : trNum(b.paye)) - cxBLEnc(b)); }
 function cxVenteAEnc(v){ return (!v || v.annulee || v.encaisse || !(trNum(v.total)>0) || String(v.date||'').slice(0,10) < cxDebut()) ? 0 : trNum(v.total); }
@@ -7925,6 +7928,8 @@ function cxDeptDocs(){ const deb = cxDebut(), out = [], d10 = x=>String(x||'').s
     if(P.length){ P.forEach(x=>{ const dt = d10(x.le) || d10(v.date); if(dt>=deb){ paid += trNum(x.montant); if(dt>last) last = dt; } }); const sp = P.reduce((a,x)=>a+trNum(x.montant),0); if(trNum(v.paye)>sp+0.5 && d10(v.date)>=deb) paid += trNum(v.paye)-sp; }
     else if(d10(v.date)>=deb) paid = trNum(v.paye);
     if(paid>0 || (v.caisseEnc||[]).length) out.push({k:'tr', dep:'Tricotage', doc:v, ref:v.ref, date:last||v.date, client:v.client||v.clientNom||'', par:v.par||'', paid}); }); }catch(e){}
+  try{ lvColis().forEach(c=>{ if(c.blId || c.status!=='delivered') return; const dt = d10(c.cod_settled_at); const paid = (c.cod_settled && dt>=deb) ? Math.max(0, trNum(c.price) - (c.freeshipping ? trNum(c.delivery_fee) : 0)) : 0;
+    if(paid>0 || (c.caisseEnc||[]).length) out.push({k:'lv', dep:'Livraison Yalidine', doc:c, ref:c.ref+(c.tracking?' · '+c.tracking:''), date:c.cod_settled_at||c.delivered_at, client:[c.firstname,c.familyname].filter(Boolean).join(' '), par:c.par||'', paid}); }); }catch(e){}
   try{ CR().produits.forEach(x=>{ if(!crIsClient(x) && !(x.caisseEnc||[]).length) return; let paid = 0, last = ''; (x.paiements||[]).forEach(p=>{ const dt = d10(p.le); if(dt>=deb){ paid += trNum(p.montant); if(dt>last) last = dt; } });
     if(paid>0 || (x.caisseEnc||[]).length) out.push({k:'cr', dep:'Création', doc:x, ref:(x.cmdRef||x.ref)+' · '+(x.nom||''), date:last||x.cmdLe||x.creeLe, client:x.client||'', par:x.cmdPar||x.creePar||'', paid}); }); }catch(e){}
   return out; }
@@ -7982,17 +7987,17 @@ function cxTag(kind, doc){
   const e = cxBLEnc(doc), a = cxBLAEnc(doc); return (e>0 ? '<br><small class="cx-ok">✓ encaissé '+fmtDA(e)+'</small>' : '') + (a>0.5 && !doc.annule && (String(doc.date||'').slice(0,10)>=cxDebut() || String(doc.creeLe||'').slice(0,10)>=cxDebut()) ? '<br><small class="cx-wait">💰 à encaisser '+fmtDA(a)+'</small>' : ''); }
 function smPanelCaisse(panel){
   const s = SMD(), st = view.smk, adm = view.role==='admin';
-  st.cx = st.cx || {per:'jour', vend:''}; const f = st.cx;
-  if(adm && !s.caisseDebut){ s.caisseDebut = todayISO(); setTimeout(()=>saveState('La Caisse activée'), 0); }
+  st.cx = st.cx || {per:'jour', vend:'', pper:'tout'}; const f = st.cx;
   const bar = el('<div class="cat-bar"></div>');
   const ps = document.createElement('select'); SM_PERIODES.forEach(([k,l])=>{ const o = new Option(l, k); if(k===f.per) o.selected = true; ps.appendChild(o); }); ps.onchange = ()=>{ f.per = ps.value; render(); }; bar.appendChild(ps);
   const pend0 = cxPending(), hist0 = cxHistory();
   const vids = Array.from(new Set(pend0.map(x=>x.par).concat(hist0.map(x=>x.vend)).filter(Boolean)));
   const vs = document.createElement('select'); [['','Tous les vendeurs']].concat(vids.map(id=>[id, crPersonName(id)||'?'])).forEach(([k,l])=>{ const o = new Option(l, k); if(k===f.vend) o.selected = true; vs.appendChild(o); }); vs.onchange = ()=>{ f.vend = vs.value; render(); }; bar.appendChild(vs);
-  const dps = document.createElement('select'); [['','Tous les départements'],['sm','Stock Market (comptoir + BL)'],['Tricotage','Tricotage'],['Confection','Confection'],['Personnalisation','Personnalisation'],['Création','Création']].forEach(([k2,l])=>{ const o = new Option(l, k2); if(k2===(f.dep||'')) o.selected = true; dps.appendChild(o); }); dps.onchange = ()=>{ f.dep = dps.value; render(); }; bar.appendChild(dps);
+  const dps = document.createElement('select'); [['','Tous les départements'],['sm','Stock Market (comptoir + BL)'],['Tricotage','Tricotage'],['Confection','Confection'],['Personnalisation','Personnalisation'],['Création','Création'],['Livraison Yalidine','Livraison Yalidine']].forEach(([k2,l])=>{ const o = new Option(l, k2); if(k2===(f.dep||'')) o.selected = true; dps.appendChild(o); }); dps.onchange = ()=>{ f.dep = dps.value; render(); }; bar.appendChild(dps);
   panel.appendChild(bar);
   const depOk = x=>!f.dep || (f.dep==='sm' ? ['Espèces','TPE','BL'].indexOf(x.mode)>=0 : x.mode===f.dep);
-  const pend = pend0.filter(x=>(!f.vend || x.par===f.vend) && depOk(x));
+  f.pper = f.pper || 'tout';
+  const pend = pend0.filter(x=>(!f.vend || x.par===f.vend) && depOk(x) && (f.pper==='tout' || smInPeriod(String(x.date||'').length<=10 ? x.date+'T12:00:00' : x.date, f.pper)));
   const hist = hist0.filter(x=>smInPeriod(x.le, f.per) && (!f.vend || x.vend===f.vend) && depOk(x));
   const sum = (L, fn)=>L.filter(fn||(()=>true)).reduce((a,x)=>a+x.montant,0);
   const k = el('<div class="sm-mini"></div>');
@@ -8000,16 +8005,24 @@ function smPanelCaisse(panel){
   k.appendChild(el('<div><b>'+fmtDA(sum(hist, x=>x.mode==='Espèces'))+'</b><span>dont comptoir espèces</span></div>'));
   k.appendChild(el('<div><b>'+fmtDA(sum(hist, x=>x.mode==='TPE'))+'</b><span>dont comptoir TPE</span></div>'));
   k.appendChild(el('<div><b>'+fmtDA(sum(hist, x=>x.mode==='BL'))+'</b><span>dont bons de livraison</span></div>'));
-  [['Tricotage','dont Tricotage'],['Confection','dont Confection'],['Personnalisation','dont Personnalisation'],['Création','dont Création (clients)']].forEach(([m,l])=>k.appendChild(el('<div><b>'+fmtDA(sum(hist, x=>x.mode===m))+'</b><span>'+l+'</span></div>')));
+  [['Tricotage','dont Tricotage'],['Confection','dont Confection'],['Personnalisation','dont Personnalisation'],['Création','dont Création (clients)'],['Livraison Yalidine','dont colis Yalidine']].forEach(([m,l])=>k.appendChild(el('<div><b>'+fmtDA(sum(hist, x=>x.mode===m))+'</b><span>'+l+'</span></div>')));
   k.appendChild(el('<div class="'+(pend.length?'cx-alert':'')+'"><b>'+fmtDA(sum(pend))+'</b><span>À encaisser ('+pend.length+')</span></div>'));
   panel.appendChild(k);
-  const deb = el('<div class="cx-deb">La Caisse compte l’argent de tous les départements (Stock Market, Tricotage, Confection, Personnalisation, Création) à partir du <b>'+esc(fmtDate(cxDebut()))+'</b>.</div>');
-  if(adm){ const di = document.createElement('input'); di.type = 'date'; di.value = cxDebut(); di.title = 'Changer la date de début'; di.onchange = ()=>{ if(!di.value) return; s.caisseDebut = di.value; saveState('La Caisse : début le '+fmtDate(di.value)); }; deb.appendChild(el('<span> Changer : </span>')); deb.appendChild(di); }
+  const deb = el('<div class="cx-deb">La Caisse compte l’argent de tous les départements (Stock Market, Tricotage, Confection, Personnalisation, Création) '+(cxDebut()===CX_ORIGINE ? '<b>depuis le début de la plateforme</b>.' : 'à partir du <b>'+esc(fmtDate(cxDebut()))+'</b>.')+'</div>');
+  if(adm){ const di = document.createElement('input'); di.type = 'date'; di.value = cxDebut()===CX_ORIGINE ? '' : cxDebut(); di.title = 'Changer la date de début'; di.onchange = ()=>{ s.caisseDebut2 = di.value || ''; saveState(di.value ? 'La Caisse : début le '+fmtDate(di.value) : 'La Caisse : depuis le début'); }; deb.appendChild(el('<span> Commencer à partir du : </span>')); deb.appendChild(di);
+    if(cxDebut()!==CX_ORIGINE) deb.appendChild(trBtn('Tout depuis le début', ()=>{ s.caisseDebut2 = ''; saveState('La Caisse : depuis le début de la plateforme'); })); }
   panel.appendChild(deb);
   // à encaisser
   const b1 = trSection(panel, '💰 À encaisser'+(pend.length?' ('+pend.length+')':''));
+  { const pr = el('<div class="cx-pper"><span>Ventes faites :</span></div>'); const pp = document.createElement('select'); [['tout','Depuis le début']].concat(SM_PERIODES.filter(x=>x[0]!=='tout')).forEach(([k2,l])=>{ const o = new Option(l, k2); if(k2===f.pper) o.selected = true; pp.appendChild(o); }); pp.onchange = ()=>{ f.pper = pp.value; render(); }; pr.appendChild(pp); b1.appendChild(pr); }
   if(!pend.length) trEmpty(b1, 'Tout est encaissé.');
   else {
+    if(adm && pend.length>1){ const ta = el('<button class="btn primary cx-all cx-all2">💰 Tout encaisser (ce qui est affiché : '+pend.length+' · '+fmtDA(sum(pend))+')</button>');
+      ta.onclick = ()=>{ if(!confirm('Encaisser TOUT ce qui est affiché : '+pend.length+' ligne(s) pour '+fmtDA(sum(pend))+' ?\n\nL’argent est bien dans la caisse ?')) return;
+        let n = 0; const now = psNow(), me = view.personId||'';
+        pend.forEach(x=>{ if(x.k==='v'){ if(cxVenteEncaisser(x.doc, true)) n++; } else if(x.k==='b'){ x.doc.encaissements = (x.doc.encaissements||[]).concat([{le:now, montant:x.montant, par:me}]); n++; } else { x.doc.caisseEnc = (x.doc.caisseEnc||[]).concat([{le:now, montant:x.montant, par:me}]); n++; } });
+        saveState('Encaissé : '+n+' ligne(s) · '+fmtDA(sum(pend))); };
+      b1.appendChild(ta); }
     if(adm){ const nv = pend.filter(x=>x.k==='v'); if(nv.length){ const all = el('<button class="btn primary cx-all">💰 Encaisser toutes les ventes comptoir'+(f.vend?' de '+esc(crPersonName(f.vend)||'?'):'')+' ('+nv.length+' · '+fmtDA(sum(nv))+')</button>');
       all.onclick = ()=>{ if(!confirm('Encaisser '+nv.length+' vente(s) comptoir pour '+fmtDA(sum(nv))+' ?\n\nL’argent est bien arrivé dans la caisse ?')) return; let n = 0; nv.forEach(x=>{ if(cxVenteEncaisser(x.doc, true)) n++; }); saveState('Encaissé : '+n+' vente(s) · '+fmtDA(sum(nv))); };
       b1.appendChild(all); } }
@@ -8102,6 +8115,7 @@ function renderSmBlView(){
   const cl = el('<button class="btn">Fermer</button>'); cl.onclick = close; a.appendChild(cl);
   const pr = el('<button class="btn">🖨 Imprimer</button>'); pr.onclick = ()=>smBLFreePrint(b); a.appendChild(pr);
   if(!b.annule && reste>0){ const pb = el('<button class="btn">Paiement</button>'); pb.onclick = ()=>smBLPayer(b); a.appendChild(pb); }
+  if(!b.annule && !b.retourTotal && !b.yalidine && !lvColis().some(c=>c.blId===b.id && c.status!=='cancelled')){ const yb = el('<button class="btn">🚚 Colis Yalidine</button>'); yb.onclick = ()=>lvFromBL(b); a.appendChild(yb); }
   if(!b.annule && view.role==='admin' && !b.retourTotal && (cxBLAEnc(b)>0.5 || reste>0.5)){ const eb = el('<button class="btn primary">💰 Encaisser</button>'); eb.onclick = ()=>cxBLEncaisser(b); a.appendChild(eb); }
   if(!b.annule && view.role==='admin'){ const md = el('<button class="btn primary">✎ Modifier</button>'); md.onclick = ()=>smBLEdit(b); a.appendChild(md); }
   return overlay;
@@ -8151,9 +8165,269 @@ async function yalRefresh(items){
   view.smk.yalLast = psNow();
   saveState(changed ? changed+' colis Yalidine mis à jour' : 'Statuts Yalidine vérifiés'+(errs.indexOf('auth')>=0?' (identifiants Yalidine refusés)':(errs.length?' (problème de connexion)':'')));
 }
+// ===================== LIVRAISON YALIDINE (comme l’ERP DJEB’S OFFICIAL) =====================
+// Colis → appels de confirmation → envoi à Yalidine (numéro de suivi + bordereau) → suivi → livré / retour.
+function LV(){ const s = SMD(); if(!Array.isArray(s.colis)) s.colis = []; s.lvReg = s.lvReg || {}; return s; }
+function lvColis(){ return LV().colis; }
+const LV_PRE = ['new','callback','confirmed'];
+const LV_ST = {new:['Nouvelle','#E5E7EB','#001D51'], callback:['À rappeler','#FFC933','#001D51'], confirmed:['Confirmée','#BFD2FF','#001D51'], preparation:['En préparation','#FFE7A8','#001D51'], transit:['En route','#FFC933','#001D51'], out_for_delivery:['Sorti en livraison','#FFB347','#001D51'], failed:['Échec / alerte','#FF8A80','#001D51'], delivered:['Livré','#37D6A5','#001D51'], returned:['Retourné','#FF5A4D','#fff'], cancelled:['Annulé','#9CA3AF','#fff']};
+const LV_CALLS = [['Pas de réponse','callback',1],['Téléphone éteint','callback',1],['Boîte vocale','callback',1],['Occupé','callback',1],['À rappeler','callback',0],['Reporté par le client','callback',0],['Faux numéro','callback',0],['Confirmée','confirmed',0],['Annulée par le client','cancelled',0],['Doublon','cancelled',0]];
+const LV_TABS = [['colis','📞 Colis à confirmer'],['suivi','🚚 Suivi'],['livres','✅ Livrés · paiement'],['retours','↩ Retours · annulés'],['numeros','🔎 Suivi par numéro'],['reglages','⚙ Réglages']];
+const LV_ERR = {config:'La connexion à Yalidine n’est pas activée : dans Supabase → Edge Functions → Secrets, ajoute YALIDINE_API_ID et YALIDINE_API_TOKEN.', auth:'Identifiants Yalidine refusés.', limit:'Trop de demandes à Yalidine : réessaie dans 1 minute.', phone:'Numéro de téléphone invalide.', dest:'Wilaya et commune obligatoires.', name:'Nom du client obligatoire.', amount:'Montant maximum : 150 000 DA.', stopdesk:'Choisis le bureau Yalidine (stop desk).', from:'Choisis la wilaya de départ dans ⚙ Réglages.', origin:'Action refusée : ouvre la plateforme depuis djebspilot.com.', forbidden:'Accès refusé.'};
+function lvErr(e){ const m = String((e && e.message) || e || ''); return LV_ERR[m] || (m.indexOf('yalidine:')===0 ? 'Yalidine : '+m.slice(9).trim() : 'Problème de connexion'+(m?' ('+m+')':'')); }
+async function lvApi(action, body){
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/yalidine`, {method:'POST', headers:{'apikey':SUPABASE_KEY, 'Content-Type':'application/json'}, body:JSON.stringify(Object.assign({action}, body||{}))});
+  const j = await r.json().catch(()=>({}));
+  if(j && j.error) throw new Error(j.error); if(!r.ok) throw new Error('HTTP '+r.status); return j;
+}
+function lvMap(raw){ const s = smNorm(raw).trim(); if(!s) return null;
+  if(s.indexOf('retour')>=0) return 'returned'; if(s.indexOf('annul')>=0) return 'cancelled'; if(s==='livre') return 'delivered';
+  if(s.indexOf('sorti en livraison')>=0) return 'out_for_delivery'; if(s.indexOf('tentative')>=0 || s.indexOf('echec')>=0 || s.indexOf('echc')>=0 || s==='en alerte') return 'failed';
+  if(s.indexOf('preparation')>=0 || s.indexOf('pas encore')>=0 || s.indexOf('pret a expedier')>=0) return 'preparation';
+  return 'transit'; }
+function lvPill(c){ const e = LV_ST[c.status] || LV_ST.new; return '<span class="yal-pill" style="background:'+e[1]+';color:'+e[2]+'">'+esc(LV_PRE.indexOf(c.status)>=0 ? (c.last_status||e[0]) : (c.last_status||e[0]))+'</span>'; }
+function lvNextRef(){ let mx = 0; lvColis().forEach(c=>{ const n = parseInt(String(c.ref||'').replace(/\D/g,''),10); if(n>mx) mx = n; }); return 'COL-'+String(mx+1).padStart(5,'0'); }
+function lvTabsFor(){ const adm = view.role==='admin'; const reg = LV().lvReg; const acc = reg.acces && reg.acces[view.personId];
+  return LV_TABS.filter(([k])=>k==='reglages' ? adm : (adm || !Array.isArray(acc) || acc.indexOf(k)>=0)); }
+// ---- wilayas / communes / bureaux (gardés 15 jours dans le navigateur) ----
+let LV_GEO = null;
+function lvGeo(){ if(LV_GEO) return LV_GEO; try{ const g = JSON.parse(localStorage.getItem('djp_yal_geo')||'null'); if(g && Array.isArray(g.wilayas) && g.wilayas.length && Date.now()-new Date(g.at).getTime() < 15*864e5){ LV_GEO = g; return g; } }catch(e){} return null; }
+async function lvLoadGeo(force){
+  if(!force && lvGeo()) return LV_GEO; const st = view.smk; if(st.lvGeoBusy) return null;
+  st.lvGeoBusy = true; render();
+  try{ const j = await lvApi('geo'); LV_GEO = {at:j.at||new Date().toISOString(), wilayas:j.wilayas||[], communes:j.communes||[], centers:j.centers||[]}; try{ localStorage.setItem('djp_yal_geo', JSON.stringify(LV_GEO)); }catch(e){} st.lvGeoErr = ''; }
+  catch(e){ st.lvGeoErr = lvErr(e); }
+  st.lvGeoBusy = false; render(); return LV_GEO;
+}
+const LV_FEES = {};
+async function lvFees(toId){ const reg = LV().lvReg; if(!reg.fromId || !toId) return null; const k = reg.fromId+'>'+toId; if(LV_FEES[k]) return LV_FEES[k];
+  try{ const j = await lvApi('fees', {from_wilaya_id:reg.fromId, to_wilaya_id:toId}); LV_FEES[k] = j.fees || {}; }catch(e){ LV_FEES[k] = {err:lvErr(e)}; } return LV_FEES[k]; }
+function lvFeeFor(f, communeId, desk){ if(!f || !f.per_commune) return null; const pc = f.per_commune[communeId] || Object.values(f.per_commune).find(x=>String(x.commune_id)===String(communeId)); if(!pc) return null; const v = desk ? (pc.express_desk!=null ? pc.express_desk : pc.economic_desk) : (pc.express_home!=null ? pc.express_home : pc.economic_home); return v==null ? null : trNum(v); }
+// ---- stock ----
+function lvStockOut(c){ if(c.stockOut || c.noStock || !(c.items||[]).length) return; c.items.forEach(l=>SMD().mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:-trNum(l.qte), motif:'colis', ref:c.ref, note:'Colis Yalidine '+(c.tracking||''), par:view.personId||''})); c.stockOut = psNow(); }
+function lvRestock(c, why){ if(!c.stockOut || c.restocked || c.noStock) return 0; let n = 0; (c.items||[]).forEach(l=>{ SMD().mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:trNum(l.qte), motif:'colis', ref:c.ref, note:why, par:view.personId||''}); n += trNum(l.qte); }); c.restocked = psNow(); return n; }
+function lvStockManque(c){ if(c.noStock || c.stockOut) return null; const map = smStockMap(), need = {}; (c.items||[]).forEach(l=>{ need[l.varId] = (need[l.varId]||0) + trNum(l.qte); }); const k = Object.keys(need).find(id=>need[id] > (map[id]||0)); if(!k) return null; const l = c.items.find(x=>x.varId===k); return (l?l.nom+' '+(l.label||''):'article')+' ('+Math.max(0,map[k]||0)+' en stock)'; }
+function lvEvent(c, txt, reason){ c.histo = (c.histo||[]); c.histo.unshift({date:psNow(), status:txt, reason:reason||'', app:true}); }
+// ---- envoi à Yalidine ----
+async function lvSend(c){
+  const reg = LV().lvReg;
+  if(c.tracking){ alert('Ce colis est déjà envoyé ('+c.tracking+').'); return false; }
+  if(!reg.fromName){ alert(LV_ERR.from); return false; }
+  const manque = lvStockManque(c); if(manque){ alert('Stock insuffisant : '+manque+'. Impossible d’envoyer ce colis.'); return false; }
+  const p = {order_id:c.ref, from_wilaya_name:reg.fromName, firstname:c.firstname, familyname:c.familyname, phone:c.phone, phone2:c.phone2, address:c.address, to_wilaya_name:c.wilaya_name, to_commune_name:c.commune_name,
+    product_list:c.product_list, price:c.price, declared_value:c.declared_value||c.price, do_insurance:c.do_insurance, freeshipping:c.freeshipping, is_stopdesk:c.is_stopdesk, stopdesk_id:c.stopdesk_id, has_exchange:c.has_exchange, product_to_collect:c.product_to_collect, weight:c.weight, length:c.length, width:c.width, height:c.height};
+  view.smk.lvBusy = c.id; render();
+  try{
+    const j = await lvApi('create', {parcels:[p]}); const r = (j.results||{})[c.ref];
+    if(!r || !r.ok){ c.error = (r && r.message) || 'refusé par Yalidine'; view.smk.lvBusy = ''; saveState('Colis '+c.ref+' refusé par Yalidine'); alert('Yalidine a refusé le colis '+c.ref+' :\n'+c.error); return false; }
+    Object.assign(c, {tracking:r.tracking, label_url:r.label||'', status:'preparation', last_status:'En préparation', error:'', sent_at:psNow(), sentPar:view.personId||''});
+    if(r.fee!=null && isFinite(Number(r.fee))) c.delivery_fee = Number(r.fee);
+    lvEvent(c, 'Envoyé à Yalidine · '+r.tracking); lvStockOut(c);
+    if(c.blId){ const b = smBLs().find(x=>x.id===c.blId); if(b){ b.yalidine = r.tracking; b.suivi = (b.suivi||[]).concat([{id:smId('sv'), le:psNow(), txt:'Expédié par Yalidine · n° '+r.tracking, par:view.personId||''}]); } }
+    view.smk.lvBusy = ''; saveState('Colis '+c.ref+' envoyé à Yalidine : '+r.tracking); return true;
+  }catch(e){ view.smk.lvBusy = ''; c.error = lvErr(e); render(); alert(c.error); return false; }
+}
+async function lvSync(list){
+  list = (list||[]).filter(c=>c.tracking); if(!list.length){ showToast('Aucun colis à vérifier'); return; }
+  const st = view.smk; st.lvSyncBusy = true; render(); let ch = 0, err = '';
+  for(let i=0;i<list.length;i+=40){ const part = list.slice(i, i+40);
+    try{ const j = await lvApi('track', {trackings:part.map(c=>c.tracking)});
+      part.forEach(c=>{ const x = (j.results||{})[String(c.tracking).toLowerCase()]; if(!x) return; c.checkedLe = psNow();
+        if(x.label) c.label_url = x.label; if(x.fee!=null && isFinite(Number(x.fee))) c.delivery_fee = Number(x.fee);
+        const yh = (x.histo||[]).map(h=>Object.assign({}, h)); const appH = (c.histo||[]).filter(h=>h.app); c.histo = yh.concat(appH).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+        if(x.status && x.status!==c.last_status){ ch++; const old = c.status; c.last_status = x.status; c.last_date = x.date||''; const m = lvMap(x.status);
+          if(m && c.status!=='cancelled'){ c.status = m; if(m==='delivered' && !c.delivered_at) c.delivered_at = x.date || psNow(); if(m==='returned' && !c.returned_at) c.returned_at = x.date || psNow(); if(m==='cancelled' && old!=='cancelled') lvRestock(c, 'Annulation colis '+c.ref); }
+          if(c.blId){ const b = smBLs().find(z=>z.id===c.blId); if(b) b.suivi = (b.suivi||[]).concat([{id:smId('sv'), le:psNow(), txt:'Yalidine : '+x.status, par:''}]); } } });
+    }catch(e){ err = lvErr(e); break; } }
+  st.lvSyncBusy = false; st.lvLast = psNow();
+  if(err){ render(); alert(err); return; }
+  saveState(ch ? ch+' colis mis à jour (Yalidine)' : 'Statuts Yalidine vérifiés');
+}
+async function lvCancel(c){
+  if(view.role!=='admin'){ alert('Seul l’admin peut annuler ou supprimer un colis.'); return; }
+  if(c.status==='delivered'){ alert('Colis déjà livré : impossible d’annuler.'); return; }
+  if(c.tracking && c.status!=='cancelled'){
+    if(!confirm('Annuler le colis '+c.ref+' ('+c.tracking+') chez Yalidine ?'+(c.stockOut && !c.restocked?'\n\nLes articles reviennent dans le stock.':''))) return;
+    try{ await lvApi('delete', {tracking:c.tracking}); }catch(e){ alert('Yalidine n’a pas accepté l’annulation : '+lvErr(e)+'\n(Un colis déjà ramassé ne peut plus être annulé.)'); return; }
+    c.status = 'cancelled'; c.last_status = 'Annulé'; lvEvent(c, 'Annulé chez Yalidine'); const n = lvRestock(c, 'Annulation colis '+c.ref);
+    saveState('Colis '+c.ref+' annulé'+(n?' · '+n+' article(s) remis en stock':''));
+  }
+}
+function lvDelete(c){
+  if(view.role!=='admin'){ alert('Seul l’admin peut supprimer un colis.'); return; }
+  if(c.tracking && c.status!=='cancelled'){ alert('Ce colis est déjà chez Yalidine : annule-le d’abord.'); return; }
+  if(!confirm('Supprimer le colis '+c.ref+' ?')) return;
+  const n = lvRestock(c, 'Suppression colis '+c.ref);
+  LV().colis = lvColis().filter(x=>x.id!==c.id); saveState('Colis '+c.ref+' supprimé'+(n?' · '+n+' article(s) remis en stock':''));
+}
+function lvCall(c, label){
+  const def = LV_CALLS.find(x=>x[0]===label); if(!def) return;
+  const note = prompt('Appel : « '+label+' »\nNote (facultatif) :', ''); if(note===null) return;
+  c.calls = (c.calls||[]).concat([{le:psNow(), par:view.personId||'', label, note:String(note||'').trim()}]);
+  if(def[2]) c.attempts = (c.attempts||0) + 1;
+  c.status = def[1]; c.last_status = label; c.last_reason = String(note||'').trim(); c.last_call_at = psNow(); if(def[1]==='confirmed' && !c.confirmed_at) c.confirmed_at = psNow();
+  lvEvent(c, label, note);
+  saveState('Colis '+c.ref+' : '+label);
+}
+function lvBlank(){ return {id:smId('col'), ref:'', createdLe:psNow(), par:view.personId||'', status:'new', firstname:'', familyname:'', phone:'', phone2:'', wilaya_id:'', wilaya_name:'', commune_id:'', commune_name:'', address:'', is_stopdesk:false, stopdesk_id:'', stopdesk_name:'', items:[], product_list:'', price:'', declared_value:'', delivery_fee:null, freeshipping:false, do_insurance:false, has_exchange:false, product_to_collect:'', weight:1, length:30, width:20, height:10, note:'', calls:[], histo:[]}; }
+function lvFromBL(b){
+  const d = lvBlank(); const parts = String(b.clientNom||'').trim().split(/\s+/);
+  d.firstname = parts[0]||''; d.familyname = parts.slice(1).join(' '); d.phone = String(b.clientTel||'').split(/[\/,;]/)[0].replace(/\D/g,'');
+  const c = b.clientId ? SMD().clients.find(x=>x.id===b.clientId) : null; if(c){ if(!d.phone && c.tel) d.phone = String(c.tel).split(/[\/,;]/)[0].replace(/\D/g,''); if(c.adresse) d.address = c.adresse; }
+  d.items = (b.lignes||[]).map(l=>({varId:l.varId, prodId:l.prodId, nom:l.nom, label:l.label, qte:trNum(l.qte), prix:trNum(l.prix)})); d.noStock = true; d.blId = b.id; d.blNo = b.no;
+  d.product_list = d.items.map(l=>l.qte+'x '+l.nom+(l.label?' '+l.label:'')).join(', ').slice(0,150);
+  const rs = blReste(b); d.price = Math.min(150000, Math.round(rs>0 ? rs : 0)); d.declared_value = Math.min(150000, Math.round(trNum(b.total)));
+  view.smBlView = null; view.smk.open = 'yal'; view.smk.lvTab = 'colis'; view.lvModal = {data:d, mode:'create'}; render();
+}
+// ---- formulaire colis ----
+function renderLvModal(){
+  const M = view.lvModal, d = M.data, geo = lvGeo(), reg = LV().lvReg;
+  const overlay = el('<div class="modal-overlay"></div>'); const m = el('<div class="modal lv-modal" style="max-width:780px;"></div>'); overlay.appendChild(m);
+  m.appendChild(el('<h2>'+(M.mode==='edit' ? '✎ Modifier le colis '+esc(d.ref) : '🚚 Nouveau colis Yalidine')+(d.blNo?' <small>(depuis '+esc(d.blNo)+')</small>':'')+'</h2>'));
+  if(!geo){ m.appendChild(el('<div class="bk-off">'+(view.smk.lvGeoErr ? esc(view.smk.lvGeoErr) : (view.smk.lvGeoBusy ? 'Chargement des wilayas, communes et bureaux Yalidine…' : 'Chargement…'))+'</div>')); if(!view.smk.lvGeoBusy && !view.smk.lvGeoErr) setTimeout(()=>lvLoadGeo(), 0); }
+  const g = el('<div class="sm-bl-grid lv-grid"></div>'); m.appendChild(g);
+  const inp = (lab, k, o)=>{ o = o||{}; const w = el('<div'+(o.full?' style="grid-column:1/-1"':'')+'><label>'+lab+'</label></div>'); const i = document.createElement(o.area?'textarea':'input'); if(o.type) i.type = o.type; if(o.ph) i.placeholder = o.ph; if(o.area) i.rows = 2; i.value = d[k]==null?'':d[k]; i.setAttribute('data-k', k); i.oninput = ()=>{ d[k] = i.value; if(o.on) o.on(); }; w.appendChild(i); g.appendChild(w); return i; };
+  inp('Prénom *','firstname'); inp('Nom','familyname'); inp('Téléphone *','phone',{type:'tel', ph:'05… / 06… / 07…'}); inp('2e téléphone','phone2',{type:'tel'});
+  // wilaya / commune / bureau
+  { const w = el('<div><label>Wilaya *</label></div>'); const s = document.createElement('select'); s.setAttribute('data-k','wilaya'); s.appendChild(new Option('— Choisir —',''));
+    (geo ? geo.wilayas : []).slice().sort((a,b)=>a.id-b.id).forEach(x=>{ const o = new Option(String(x.id).padStart(2,'0')+' - '+x.name, x.id); if(String(x.id)===String(d.wilaya_id)) o.selected = true; s.appendChild(o); });
+    s.onchange = ()=>{ const x = geo.wilayas.find(y=>String(y.id)===s.value); d.wilaya_id = x ? x.id : ''; d.wilaya_name = x ? x.name : ''; d.commune_id = ''; d.commune_name = ''; d.stopdesk_id = ''; d.stopdesk_name = ''; d.delivery_fee = null; render(); };
+    w.appendChild(s); g.appendChild(w); }
+  { const w = el('<div><label>Commune *</label></div>'); const s = document.createElement('select'); s.setAttribute('data-k','commune'); s.appendChild(new Option(d.wilaya_id ? '— Choisir —' : '(choisis la wilaya)',''));
+    (geo && d.wilaya_id ? geo.communes.filter(c=>String(c.w)===String(d.wilaya_id)).sort((a,b)=>String(a.name).localeCompare(String(b.name))) : []).forEach(c=>{ const o = new Option(c.name+(c.ok?'':' (non livrable)')+(c.sd?' · bureau':''), c.id); o.disabled = !c.ok; if(String(c.id)===String(d.commune_id)) o.selected = true; s.appendChild(o); });
+    s.onchange = ()=>{ const c = geo.communes.find(y=>String(y.id)===s.value); d.commune_id = c ? c.id : ''; d.commune_name = c ? c.name : ''; d.delivery_fee = null; render(); };
+    w.appendChild(s); g.appendChild(w); }
+  { const w = el('<div style="grid-column:1/-1"><label>Livraison</label></div>'); const r = el('<div class="smk-tarifs"></div>');
+    [[false,'🏠 À domicile'],[true,'🏢 Bureau Yalidine (stop desk)']].forEach(([v,l])=>{ const b = el('<button type="button" class="'+(!!d.is_stopdesk===v?'on':'')+'">'+l+'</button>'); b.onclick = ()=>{ d.is_stopdesk = v; d.delivery_fee = null; render(); }; r.appendChild(b); });
+    w.appendChild(r); g.appendChild(w); }
+  if(d.is_stopdesk){ const w = el('<div style="grid-column:1/-1"><label>Bureau Yalidine *</label></div>'); const s = document.createElement('select'); s.setAttribute('data-k','stopdesk'); s.appendChild(new Option(d.wilaya_id ? '— Choisir le bureau —' : '(choisis la wilaya)',''));
+    (geo && d.wilaya_id ? geo.centers.filter(c=>String(c.w)===String(d.wilaya_id)) : []).forEach(c=>{ const o = new Option(c.name+' — '+c.c+(c.adr?' · '+c.adr:''), c.id); if(String(c.id)===String(d.stopdesk_id)) o.selected = true; s.appendChild(o); });
+    s.onchange = ()=>{ const c = geo.centers.find(y=>String(y.id)===s.value); d.stopdesk_id = c ? c.id : ''; d.stopdesk_name = c ? c.name : ''; if(c && c.c){ d.commune_name = c.c; const cm = geo.communes.find(y=>y.name===c.c && String(y.w)===String(d.wilaya_id)); if(cm) d.commune_id = cm.id; } d.delivery_fee = null; render(); };
+    w.appendChild(s); g.appendChild(w); }
+  else inp('Adresse','address',{full:true, ph:'Quartier, rue, n°…'});
+  // frais de livraison
+  { const fb = el('<div class="lv-fee" style="grid-column:1/-1"></div>'); g.appendChild(fb);
+    if(!reg.fromId) fb.innerHTML = '⚠ Wilaya de départ pas encore choisie (⚙ Réglages) : les frais ne peuvent pas être calculés.';
+    else if(d.wilaya_id && d.commune_id){ const k = reg.fromId+'>'+d.wilaya_id; const f = LV_FEES[k];
+      if(!f){ fb.innerHTML = 'Calcul des frais de livraison…'; lvFees(d.wilaya_id).then(()=>{ if(view.lvModal) render(); }); }
+      else if(f.err) fb.innerHTML = 'Frais : '+esc(f.err);
+      else { const fee = lvFeeFor(f, d.commune_id, d.is_stopdesk); d.delivery_fee = fee; fb.innerHTML = 'Frais de livraison Yalidine : <b>'+(fee!=null?fmtDA(fee):'—')+'</b>'+(f.retour_fee!=null?' · retour '+fmtDA(f.retour_fee):''); } }
+    else fb.innerHTML = 'Choisis la wilaya et la commune pour voir les frais de livraison.'; }
+  // articles
+  { const w = el('<div class="lv-items" style="grid-column:1/-1"><label>Articles'+(d.noStock?' (déjà sortis du stock par le BL)':' (sortent du stock à l’envoi)')+'</label></div>'); g.appendChild(w);
+    const map = smStockMap();
+    (d.items||[]).forEach((l,i)=>{ const r = el('<div class="lv-item"><span><b>'+esc(l.nom)+'</b> '+esc(l.label||'')+(d.noStock?'':' <small>('+Math.max(0,map[l.varId]||0)+' en stock)</small>')+'</span></div>');
+      const q = document.createElement('input'); q.type = 'number'; q.min = '1'; q.value = l.qte; q.oninput = ()=>{ l.qte = Math.max(1, Math.floor(trNum(q.value))||1); }; r.appendChild(q);
+      const x = el('<button type="button" class="smk-x" title="Retirer">✕</button>'); x.onclick = ()=>{ d.items.splice(i,1); render(); }; r.appendChild(x); w.appendChild(r); });
+    if(!d.noStock){ const s = document.createElement('select'); s.className = 'lv-add'; s.appendChild(new Option('+ Ajouter un article du stock…',''));
+      smAllVariants().filter(x=>x.p.actif!==false && (map[x.v.id]||0)>0).sort((a,b)=>String(a.p.nom).localeCompare(String(b.p.nom))).forEach(x=>s.appendChild(new Option(x.p.nom+' · '+smVarLabel(x.v)+' ('+(map[x.v.id]||0)+')', x.v.id)));
+      s.onchange = ()=>{ const r = smVar(s.value); if(!r) return; const ex = d.items.find(l=>l.varId===s.value); if(ex) ex.qte = trNum(ex.qte)+1; else d.items.push({varId:r.v.id, prodId:r.p.id, nom:r.p.nom, label:smVarLabel(r.v), qte:1, prix:smPrix(r.p, r.v, 'detail')});
+        d.product_list = d.items.map(l=>l.qte+'x '+l.nom+(l.label?' '+l.label:'')).join(', ').slice(0,150); if(!trNum(d.price)) d.price = d.items.reduce((a,l)=>a+trNum(l.qte)*trNum(l.prix),0); render(); };
+      w.appendChild(s); } }
+  inp('Contenu du colis (écrit sur le bordereau) *','product_list',{full:true, ph:'ex : 2x Jogging noir M'});
+  inp('Montant à encaisser du client (DA) *','price',{type:'number'}); inp('Valeur déclarée (DA)','declared_value',{type:'number', ph:'= montant si vide'});
+  { const w = el('<div class="lv-opts" style="grid-column:1/-1"></div>');
+    [['freeshipping','Livraison gratuite pour le client (frais payés par DJEBS)'],['do_insurance','Assurance'],['has_exchange','Échange (récupérer un article chez le client)']].forEach(([k,l])=>{ const c = el('<label><input type="checkbox"'+(d[k]?' checked':'')+'> '+l+'</label>'); c.querySelector('input').onchange = e=>{ d[k] = e.target.checked; render(); }; w.appendChild(c); });
+    g.appendChild(w); }
+  if(d.has_exchange) inp('Article à récupérer','product_to_collect',{full:true});
+  inp('Poids (kg)','weight',{type:'number'}); inp('Note interne','note');
+  if(d.error) m.appendChild(el('<div class="bk-off">Dernier refus de Yalidine : '+esc(d.error)+'</div>'));
+  const a = el('<div class="actions"></div>'); m.appendChild(a);
+  const close = ()=>{ view.lvModal = null; render(); };
+  const cl = el('<button class="btn">Annuler</button>'); cl.onclick = close; a.appendChild(cl);
+  const valid = ()=>{ if(!String(d.firstname||'').trim()){ alert('Le prénom du client est obligatoire.'); return false; }
+    const ph = String(d.phone||'').replace(/\D/g,''); if(!/^0[5-7]\d{8}$/.test(ph) && !/^0\d{8}$/.test(ph)){ alert('Numéro de téléphone invalide (10 chiffres, ex : 0555123456).'); return false; } d.phone = ph;
+    if(!d.wilaya_name || !d.commune_name){ alert('Choisis la wilaya et la commune.'); return false; }
+    if(d.is_stopdesk && !d.stopdesk_id){ alert('Choisis le bureau Yalidine.'); return false; }
+    if(!String(d.product_list||'').trim()){ alert('Écris le contenu du colis.'); return false; }
+    d.price = Math.round(trNum(d.price)); d.declared_value = Math.round(trNum(d.declared_value) || d.price); if(d.price>150000 || d.declared_value>150000){ alert('Montant maximum : 150 000 DA (limite Yalidine).'); return false; }
+    if(!d.noStock){ const map = smStockMap(); const bad = (d.items||[]).find(l=>trNum(l.qte) > (map[l.varId]||0)); if(bad){ alert('Stock insuffisant : '+bad.nom+' '+(bad.label||'')+' ('+Math.max(0,map[bad.varId]||0)+' en stock).'); return false; } }
+    return true; };
+  const store = ()=>{ if(!d.ref) d.ref = lvNextRef(); const L = lvColis(); const i = L.findIndex(x=>x.id===d.id); if(i>=0) L[i] = d; else { lvEvent(d, d.blNo ? 'Colis créé depuis '+d.blNo : 'Colis créé'); L.push(d); } return L.find(x=>x.id===d.id); };
+  const sv = el('<button class="btn">Enregistrer (à confirmer par appel)</button>'); sv.onclick = ()=>{ if(!valid()) return; store(); view.lvModal = null; saveState('Colis '+d.ref+' enregistré'); }; a.appendChild(sv);
+  const go = el('<button class="btn primary">🚚 Enregistrer et envoyer à Yalidine</button>'); go.onclick = async ()=>{ if(!valid()) return; const c = store(); if(LV_PRE.indexOf(c.status)>=0){ c.status = 'confirmed'; if(!c.confirmed_at) c.confirmed_at = psNow(); } view.lvModal = null; render(); await lvSend(c); }; a.appendChild(go);
+  return overlay;
+}
+// ---- panneau ----
+function lvRow(c, mode){
+  const adm = view.role==='admin', st = view.smk, busy = st.lvBusy===c.id;
+  const dest = esc([c.commune_name, c.wilaya_name].filter(Boolean).join(', ')||'—')+(c.is_stopdesk?'<br><small>🏢 '+esc(c.stopdesk_name||'bureau')+'</small>':'');
+  const cli = '<b>'+esc([c.firstname, c.familyname].filter(Boolean).join(' ')||'—')+'</b><br><small>'+esc(c.phone||'')+(c.phone2?' / '+esc(c.phone2):'')+'</small>';
+  const acts = [];
+  if(mode==='colis'){
+    const cs = document.createElement('select'); cs.className = 'cat-act-sel lv-call'; cs.appendChild(new Option('📞 Résultat de l’appel…','')); LV_CALLS.forEach(([l])=>cs.appendChild(new Option(l, l))); cs.onchange = ()=>{ if(cs.value) lvCall(c, cs.value); }; acts.push(cs);
+    acts.push(trBtn('✎ Modifier', ()=>{ view.lvModal = {mode:'edit', data:JSON.parse(JSON.stringify(c))}; render(); }));
+    if(c.status==='confirmed') acts.push(trBtn(busy ? '⏳ Envoi…' : '🚚 Envoyer à Yalidine', ()=>{ if(!busy) lvSend(c); }, true));
+    if(adm) acts.push(trBtn('🗑', ()=>lvDelete(c)));
+  } else {
+    const open = st.lvOpen===c.id; acts.push(trBtn(open?'Fermer':'Historique', ()=>{ st.lvOpen = open ? '' : c.id; render(); }));
+    if(c.label_url) acts.push(trBtn('🏷 Bordereau', ()=>window.open(c.label_url, '_blank')));
+    if(['preparation','transit','out_for_delivery','failed'].indexOf(c.status)>=0) acts.push(trBtn('↻', ()=>lvSync([c])));
+    if(mode==='suivi' && adm) acts.push(trBtn('Annuler', ()=>lvCancel(c)));
+    if(mode==='livres' && adm){ const b = trBtn(c.cod_settled ? '✓ Payé par Yalidine' : '💰 Marquer payé par Yalidine', ()=>{ c.cod_settled = !c.cod_settled; c.cod_settled_at = c.cod_settled ? psNow() : ''; saveState('Colis '+c.ref+(c.cod_settled?' : payé par Yalidine':' : paiement Yalidine retiré')); }, !c.cod_settled); acts.push(b); }
+    if(mode==='retours' && c.status==='returned' && c.stockOut && !c.restocked && adm) acts.push(trBtn('↩ Remettre en stock', ()=>{ if(!confirm('Le colis '+c.ref+' est revenu au magasin ? Les articles reviennent dans le stock.')) return; const n = lvRestock(c, 'Retour colis '+c.ref); lvEvent(c, 'Retour reçu au magasin'); saveState('Retour '+c.ref+' : '+n+' article(s) remis en stock'); }, true));
+    if(mode==='retours' && adm) acts.push(trBtn('🗑', ()=>lvDelete(c)));
+  }
+  const hist = st.lvOpen===c.id ? '<div class="yal-hist">'+((c.histo||[]).length ? c.histo.map(h=>'<div><b>'+esc(h.status||'')+'</b>'+(h.reason?' · '+esc(h.reason):'')+'<span>'+esc(h.app ? fmtDT(h.date) : (h.date||''))+(h.centre||h.wilaya?' · '+esc([h.centre, h.commune, h.wilaya].filter(Boolean).join(', ')):'')+'</span></div>').join('') : '<div>Pas encore d’historique : clique ↻.</div>')+'</div>' : '';
+  const calls = (c.calls||[]).length ? '<br><small>'+c.calls.length+' appel(s)'+(c.attempts?' · '+c.attempts+' sans réponse':'')+'</small>' : '';
+  return ['<b class="sm-bl-no">'+esc(c.ref)+'</b>'+(c.tracking?'<br><small>'+esc(c.tracking)+'</small>':'')+(c.blNo?'<br><small>'+esc(c.blNo)+'</small>':'')+(c.error && !c.tracking?'<br><small style="color:#E0392D">'+esc(c.error)+'</small>':''),
+    cli, dest, esc(c.product_list||'—'), '<b>'+fmtDA(c.price)+'</b>'+(c.delivery_fee!=null?'<br><small>frais '+fmtDA(c.delivery_fee)+(c.freeshipping?' (DJEBS)':'')+'</small>':''),
+    lvPill(c)+calls+(c.last_reason?'<br><small>'+esc(c.last_reason)+'</small>':'')+hist, trActions(acts)];
+}
 function smPanelYal(panel){
+  const st = view.smk, adm = view.role==='admin', reg = LV().lvReg; const tabs = lvTabsFor();
+  if(!tabs.some(t=>t[0]===st.lvTab)) st.lvTab = tabs[0] ? tabs[0][0] : 'numeros';
+  const L = lvColis();
+  const cnt = {colis:L.filter(c=>LV_PRE.indexOf(c.status)>=0).length, suivi:L.filter(c=>['preparation','transit','out_for_delivery','failed'].indexOf(c.status)>=0).length, livres:L.filter(c=>c.status==='delivered' && !c.cod_settled).length, retours:L.filter(c=>c.status==='returned' && c.stockOut && !c.restocked).length};
+  const tb = el('<div class="lv-tabs"></div>'); tabs.forEach(([k,l])=>{ const b = el('<button type="button" class="'+(st.lvTab===k?'on':'')+'" data-lv="'+k+'">'+l+(cnt[k]?' <i>'+cnt[k]+'</i>':'')+'</button>'); b.onclick = ()=>{ st.lvTab = k; render(); }; tb.appendChild(b); }); panel.appendChild(tb);
+  const t = st.lvTab;
+  if(t==='numeros'){ yalPanelNumeros(panel); return; }
+  if(t==='reglages'){ lvPanelReglages(panel); return; }
+  const body = trSection(panel, ({colis:'📞 Colis à confirmer puis envoyer', suivi:'🚚 Colis chez Yalidine', livres:'✅ Colis livrés · paiement Yalidine', retours:'↩ Retours et colis annulés'})[t]);
+  const bar = el('<div class="add-row lv-bar"></div>');
+  if(t==='colis') bar.appendChild(trBtn('+ Nouveau colis', ()=>{ view.lvModal = {mode:'create', data:lvBlank()}; render(); }, true));
+  if(t!=='colis') bar.appendChild(trBtn(st.lvSyncBusy ? '⏳ Vérification…' : '↻ Actualiser les statuts Yalidine', ()=>{ if(!st.lvSyncBusy) lvSync(L.filter(c=>['preparation','transit','out_for_delivery','failed'].indexOf(c.status)>=0)); }, true));
+  const qi = document.createElement('input'); qi.placeholder = 'Rechercher : nom, téléphone, COL-, yal-…'; qi.value = st.lvQ||''; qi.className = 'lv-q'; qi.onchange = ()=>{ st.lvQ = qi.value; render(); }; bar.appendChild(qi);
+  if(st.lvLast && t!=='colis') bar.appendChild(el('<small>Vérifié : '+esc(fmtDT(st.lvLast))+'</small>'));
+  body.appendChild(bar);
+  if(!reg.fromId && adm) body.appendChild(el('<div class="bk-off">⚙ Choisis d’abord la wilaya de départ des colis dans l’onglet Réglages.</div>'));
+  const qq = normName(st.lvQ||'');
+  let list = L.filter(c=>t==='colis' ? LV_PRE.indexOf(c.status)>=0 : t==='suivi' ? ['preparation','transit','out_for_delivery','failed'].indexOf(c.status)>=0 : t==='livres' ? c.status==='delivered' : ['returned','cancelled'].indexOf(c.status)>=0)
+    .filter(c=>!qq || normName([c.ref, c.tracking, c.firstname, c.familyname, c.phone, c.blNo, c.wilaya_name, c.commune_name].join(' ')).indexOf(qq)>=0);
+  if(t==='colis'){ st.lvSub = st.lvSub || ''; const sf = el('<div class="bl-etats"><span>Statut :</span></div>'); [['','Tous'],['new','Nouvelles'],['callback','À rappeler'],['confirmed','Confirmées']].forEach(([k,l])=>{ const n = k ? list.filter(c=>c.status===k).length : list.length; const b = el('<button type="button" class="bl-etat-b'+(st.lvSub===k?' on':'')+'">'+l+' <i>'+n+'</i></button>'); b.onclick = ()=>{ st.lvSub = k; render(); }; sf.appendChild(b); }); body.appendChild(sf); if(st.lvSub) list = list.filter(c=>c.status===st.lvSub); }
+  if(t==='livres'){ const liv = L.filter(c=>c.status==='delivered'); const tot = liv.reduce((a,c)=>a+trNum(c.price),0), pay = liv.filter(c=>c.cod_settled).reduce((a,c)=>a+trNum(c.price),0);
+    body.appendChild(el('<div class="sm-mini"><div><b>'+liv.length+'</b><span>Colis livrés</span></div><div><b>'+fmtDA(tot)+'</b><span>Encaissé par Yalidine</span></div><div><b>'+fmtDA(pay)+'</b><span>Déjà payé à DJEBS</span></div><div class="'+(tot-pay>0?'cx-alert':'')+'"><b>'+fmtDA(tot-pay)+'</b><span>Reste à recevoir de Yalidine</span></div></div>')); }
+  list = list.slice().sort((a,b)=>String(b.sent_at||b.createdLe).localeCompare(String(a.sent_at||a.createdLe)));
+  if(!list.length){ trEmpty(body, t==='colis' ? 'Aucun colis à confirmer. Clique « + Nouveau colis » (ou « 🚚 Colis Yalidine » dans un bon de livraison).' : 'Aucun colis ici.'); return; }
+  body.appendChild(trTable(['Colis','Client','Destination','Contenu','Montant','Statut',''], list.slice(0, 300).map(c=>lvRow(c, t))));
+}
+function lvPanelReglages(panel){
+  const reg = LV().lvReg, st = view.smk, geo = lvGeo();
+  const body = trSection(panel, '⚙ Réglages Yalidine (admin)');
+  body.appendChild(el('<div class="lv-note">Les identifiants Yalidine (API ID et token) restent cachés dans Supabase → Edge Functions → Secrets : <b>YALIDINE_API_ID</b> et <b>YALIDINE_API_TOKEN</b>. Ils ne sont jamais dans le site.</div>'));
+  const r = el('<div class="lv-reg"></div>'); body.appendChild(r);
+  r.appendChild(trBtn(st.lvTest || 'Tester la connexion Yalidine', async ()=>{ st.lvTest = '⏳ Test…'; render(); try{ const j = await lvApi('test'); st.lvTest = '✓ Connexion OK'+(j.total?' ('+j.total+' wilayas)':''); }catch(e){ st.lvTest = '✗ '+lvErr(e); } render(); }));
+  r.appendChild(trBtn(st.lvGeoBusy ? '⏳ Chargement…' : '↻ Recharger wilayas, communes et bureaux', ()=>lvLoadGeo(true)));
+  if(geo) r.appendChild(el('<small>'+geo.wilayas.length+' wilayas · '+geo.communes.length+' communes · '+geo.centers.length+' bureaux (chargés le '+esc(fmtDT(geo.at))+')</small>'));
+  if(st.lvGeoErr) body.appendChild(el('<div class="bk-off">'+esc(st.lvGeoErr)+'</div>'));
+  { const w = el('<div class="lv-reg"><label><b>Wilaya de départ des colis *</b></label></div>'); const s = document.createElement('select'); s.className = 'lv-from'; s.appendChild(new Option(geo ? '— Choisir —' : '(charge d’abord les wilayas)',''));
+    (geo ? geo.wilayas.slice().sort((a,b)=>a.id-b.id) : []).forEach(x=>{ const o = new Option(String(x.id).padStart(2,'0')+' - '+x.name, x.id); if(String(x.id)===String(reg.fromId)) o.selected = true; s.appendChild(o); });
+    if(!geo && reg.fromId) s.appendChild(new Option(reg.fromName, reg.fromId, true, true));
+    s.onchange = ()=>{ const x = geo && geo.wilayas.find(y=>String(y.id)===s.value); reg.fromId = x ? x.id : ''; reg.fromName = x ? x.name : ''; saveState('Livraison : wilaya de départ '+(reg.fromName||'—')); };
+    w.appendChild(s); body.appendChild(w); if(!geo && !st.lvGeoBusy && !st.lvGeoErr) setTimeout(()=>lvLoadGeo(), 0); }
+  // accès par personne
+  const b2 = trSection(panel, 'Qui voit quel onglet de la Livraison');
+  const ppl = (DATA.people||[]).filter(p=>p.active!==false && p.role!=='admin' && (allowedSm(p)||[]).indexOf('yal')>=0);
+  if(!ppl.length){ trEmpty(b2, 'Personne d’autre n’a accès à la case Livraison Yalidine (donne l’accès dans « Gérer les accès »).'); return; }
+  reg.acces = reg.acces || {};
+  const keys = LV_TABS.filter(x=>x[0]!=='reglages');
+  b2.appendChild(trTable(['Personne'].concat(keys.map(x=>x[1])), ppl.map(p=>{ const cur = Array.isArray(reg.acces[p.id]) ? reg.acces[p.id] : keys.map(x=>x[0]);
+    return ['<b>'+esc(p.name)+'</b>'].concat(keys.map(([k])=>{ const c = document.createElement('input'); c.type = 'checkbox'; c.checked = cur.indexOf(k)>=0; c.onchange = ()=>{ const n = keys.map(x=>x[0]).filter(x=>x===k ? c.checked : cur.indexOf(x)>=0); reg.acces[p.id] = n; saveState('Livraison : accès de '+p.name+' modifié'); }; return c; })); })));
+}
+
+function yalPanelNumeros(panel){
   const st = view.smk; st.yalF = st.yalF || 'encours';
-  const body = trSection(panel, '🚚 Tracking Yalidine : suivi des colis');
+  const body = trSection(panel, '🔎 Suivi par numéro (colis envoyés hors plateforme)');
   if(st.yalConfig) body.appendChild(el('<div class="bk-off">La connexion à Yalidine n’est pas encore activée. Dans Supabase → <b>Edge Functions</b> → <b>Secrets</b>, ajoutez <b>YALIDINE_API_ID</b> et <b>YALIDINE_API_TOKEN</b> (vos identifiants API Yalidine : Yalidine → Développement → API). Ensuite cliquez à nouveau sur « Actualiser ».</div>'));
   // ajout
   const add = el('<div class="yal-add"></div>');
@@ -8577,7 +8851,7 @@ const SM_CATS = ['Hommes','Femmes','Enfants','Accessoires'];
 function SMD(){
   DATA.stockMarket = DATA.stockMarket || {};
   const s = DATA.stockMarket;
-  ['produits','mouvements','ventes','clients','fournisseurs','achats','receptions','charges','bons','inventaires','bls','yal'].forEach(k=>{ if(!Array.isArray(s[k])) s[k]=[]; });
+  ['produits','mouvements','ventes','clients','fournisseurs','achats','receptions','charges','bons','inventaires','bls','yal','colis'].forEach(k=>{ if(!Array.isArray(s[k])) s[k]=[]; });
   if(!Array.isArray(s.typesCharges)) s.typesCharges = ['Loyer','Électricité / eau','Salaires','Transport','Emballages','Autre'];
   s.fidelite = s.fidelite || {};
   const fd = {parDA:100, valeurPt:1, silver:1000, gold:3000, multS:1.25, multG:1.5, remS:3, remG:5};
@@ -9224,7 +9498,7 @@ const SM_TILES = [
   {key:'bl', label:'Bons de livraison', sub:'BL des ventes', v:true},
   {key:'caisse', label:'La Caisse', sub:'Argent encaissé · tous les départements'},
   {key:'web', label:'Commandes B2B / B2C', sub:'Espace client · confirmer / annuler', v:true},
-  {key:'yal', label:'Tracking Yalidine', sub:'Suivi des colis'},
+  {key:'yal', label:'Livraison Yalidine', sub:'Colis · appels · envoi · suivi'},
   {key:'produits', label:'Produits & stock', sub:'Couleurs × tailles', v:true},
   {key:'inventaire', label:'Inventaire', sub:'Comptage du stock'},
   {key:'etiquettes', label:'Étiquettes', sub:'Codes-barres', v:true},
@@ -9277,7 +9551,7 @@ function renderStockMarket(w, wrap, opts){
   kpi.appendChild(el('<div class="kpi'+(nAl?' alert':'')+'"><div class="num">'+nAl+'</div><div class="label">Alertes stock (bas ou vide)</div></div>'));
   if(!opts.embedded || opts.main) wrap.appendChild(kpi);
 
-  const badge = {caisse: (view.role==='admin' ? (cxPending().length||null) : null), web: (cwAttente()||null), comptoir: (smPos().cart.length||null), arrivages: nArr||null, produits: nAl||null, ventes: null, clients: s.clients.length||null};
+  const badge = {yal: (()=>{ try{ return lvColis().filter(c=>LV_PRE.indexOf(c.status)>=0).length || null; }catch(e){ return null; } })(), caisse: (view.role==='admin' ? (cxPending().length||null) : null), web: (cwAttente()||null), comptoir: (smPos().cart.length||null), arrivages: nArr||null, produits: nAl||null, ventes: null, clients: s.clients.length||null};
   const grid = el('<div class="icon-grid"></div>');
   tiles.forEach(it=>{
     const isOpen = st.open===it.key;
