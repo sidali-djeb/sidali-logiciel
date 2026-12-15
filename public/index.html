@@ -2642,8 +2642,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.5.4';
-const APP_BUILD = 196;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.5.5';
+const APP_BUILD = 197;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -7912,13 +7912,28 @@ function cxDebut(){ return SMD().caisseDebut || todayISO(); }
 function cxBLEnc(b){ return (b && Array.isArray(b.encaissements) ? b.encaissements : []).reduce((a,x)=>a+trNum(x.montant),0); }
 function cxBLAEnc(b){ if(!b || b.annule) return 0; return Math.max(0, (b.retourTotal ? 0 : trNum(b.paye)) - cxBLEnc(b)); }
 function cxVenteAEnc(v){ return (!v || v.annulee || v.encaisse || !(trNum(v.total)>0) || String(v.date||'').slice(0,10) < cxDebut()) ? 0 : trNum(v.total); }
+function cxEncSum(d){ return (d && Array.isArray(d.caisseEnc) ? d.caisseEnc : []).reduce((a,x)=>a+trNum(x.montant),0); }
+// argent déclaré payé dans les autres départements (depuis le début de la caisse)
+function cxDeptDocs(){ const deb = cxDebut(), out = [], d10 = x=>String(x||'').slice(0,10);
+  (DATA.commandes||[]).forEach(c=>{ const vers = (c.paiement && Array.isArray(c.paiement.versements)) ? c.paiement.versements : []; let paid = 0, last = '';
+    vers.forEach(v=>{ const dt = d10(v.date) || d10(c.dateCommande); if(dt>=deb){ paid += trNum(v.montant); if(dt>last) last = dt; } });
+    if(paid>0 || (c.caisseEnc||[]).length) out.push({k:'conf', dep:'Confection', doc:c, ref:c.reference, date:last||c.dateCommande, client:c.client||'', par:c.commercialId||'', paid}); });
+  try{ PS().jobs.forEach(j=>{ const dt = d10(j.creeLe) || d10(j.date); const paid = (dt>=deb || d10(j.date)>=deb) ? trNum(j.paye) : 0;
+    if(paid>0 || (j.caisseEnc||[]).length) out.push({k:'ps', dep:'Personnalisation', doc:j, ref:j.ref, date:j.creeLe||j.date, client:j.client||'', par:j.commercialId||j.creePar||'', paid}); }); }catch(e){}
+  try{ TR().ventes.forEach(v=>{ let paid = 0, last = ''; const P = Array.isArray(v.paiements) ? v.paiements : [];
+    if(P.length){ P.forEach(x=>{ const dt = d10(x.le) || d10(v.date); if(dt>=deb){ paid += trNum(x.montant); if(dt>last) last = dt; } }); const sp = P.reduce((a,x)=>a+trNum(x.montant),0); if(trNum(v.paye)>sp+0.5 && d10(v.date)>=deb) paid += trNum(v.paye)-sp; }
+    else if(d10(v.date)>=deb) paid = trNum(v.paye);
+    if(paid>0 || (v.caisseEnc||[]).length) out.push({k:'tr', dep:'Tricotage', doc:v, ref:v.ref, date:last||v.date, client:v.client||v.clientNom||'', par:v.par||'', paid}); }); }catch(e){}
+  return out; }
 function cxPending(){ const out = [], deb = cxDebut();
+  cxDeptDocs().forEach(x=>{ const m = Math.max(0, x.paid - cxEncSum(x.doc)); if(m>0.5) out.push({k:x.k, doc:x.doc, ref:x.ref, date:x.date, client:x.client, par:x.par, mode:x.dep, montant:m}); });
   (SMD().ventes||[]).forEach(v=>{ const m = cxVenteAEnc(v); if(m>0) out.push({k:'v', doc:v, ref:v.ref, date:v.date, client:v.clientNom||'', par:v.vendeurId||'', mode:v.paiement==='tpe'?'TPE':'Espèces', montant:m}); });
   smBLs().forEach(b=>{ if(String(b.date||'').slice(0,10) < deb && String(b.creeLe||'').slice(0,10) < deb) return; const m = cxBLAEnc(b); if(m>0.5) out.push({k:'b', doc:b, ref:b.no, date:b.creeLe||b.date, client:b.clientNom||'', par:b.par||'', mode:'BL', montant:m}); });
   return out.sort((a,b)=>String(b.date).localeCompare(String(a.date))); }
 function cxHistory(){ const out = [];
   (SMD().ventes||[]).forEach(v=>{ if(v.encaisse) out.push({k:'v', doc:v, ref:v.ref, le:v.encaisse.le, par:v.encaisse.par, vend:v.vendeurId||'', client:v.clientNom||'', mode:v.paiement==='tpe'?'TPE':'Espèces', montant:trNum(v.encaisse.montant)}); });
   smBLs().forEach(b=>(b.encaissements||[]).forEach((x,i)=>out.push({k:'b', doc:b, i, ref:b.no, le:x.le, par:x.par, vend:b.par||'', client:b.clientNom||'', mode:'BL', montant:trNum(x.montant)})));
+  cxDeptDocs().forEach(d=>(d.doc.caisseEnc||[]).forEach((x,i)=>out.push({k:d.k, doc:d.doc, i, ref:d.ref, le:x.le, par:x.par, vend:d.par, client:d.client, mode:d.dep, montant:trNum(x.montant)})));
   return out.sort((a,b)=>String(b.le).localeCompare(String(a.le))); }
 function cxVenteEncaisser(v, silent){
   if(view.role!=='admin'){ alert('Seul l’admin peut encaisser.'); return false; }
@@ -7943,10 +7958,19 @@ function cxBLEncaisser(b){
   b.encaissements = (b.encaissements||[]).concat([{le:psNow(), montant:m, par:view.personId||''}]);
   saveState('Encaissé : '+b.no+' · '+fmtDA(m));
 }
+function cxDocEncaisser(x){
+  if(view.role!=='admin'){ alert('Seul l’admin peut encaisser.'); return; }
+  const r = prompt('Montant encaissé dans la caisse pour '+x.ref+' ('+x.mode+') :\n(payé déclaré pas encore encaissé : '+fmtDA(x.montant)+')', String(Math.round(x.montant))); if(r===null) return;
+  const m = trNum(r); if(!(m>0)) return;
+  if(m > x.montant + 0.5){ alert('Le montant dépasse ce qui a été payé ('+fmtDA(x.montant)+'). Enregistre d’abord le paiement dans le département '+x.mode+'.'); return; }
+  x.doc.caisseEnc = (x.doc.caisseEnc||[]).concat([{le:psNow(), montant:m, par:view.personId||''}]);
+  saveState('Encaissé : '+x.ref+' ('+x.mode+') · '+fmtDA(m));
+}
 function cxAnnuler(h){
   if(view.role!=='admin') return;
   if(!confirm('Annuler l’encaissement de '+h.ref+' ('+fmtDA(h.montant)+') ? Il repassera dans « À encaisser ».')) return;
   if(h.k==='v'){ h.doc.encaisseAnnules = (h.doc.encaisseAnnules||[]).concat([Object.assign({annuleLe:psNow(), annulePar:view.personId||''}, h.doc.encaisse)]); delete h.doc.encaisse; }
+  else if(h.k!=='b'){ const x = h.doc.caisseEnc.splice(h.i,1)[0]; h.doc.caisseEncAnnules = (h.doc.caisseEncAnnules||[]).concat([Object.assign({annuleLe:psNow(), annulePar:view.personId||''}, x)]); }
   else { const x = h.doc.encaissements.splice(h.i,1)[0]; h.doc.encaissementsAnnules = (h.doc.encaissementsAnnules||[]).concat([Object.assign({annuleLe:psNow(), annulePar:view.personId||''}, x)]); }
   saveState('Encaissement annulé : '+h.ref);
 }
@@ -7962,18 +7986,21 @@ function smPanelCaisse(panel){
   const pend0 = cxPending(), hist0 = cxHistory();
   const vids = Array.from(new Set(pend0.map(x=>x.par).concat(hist0.map(x=>x.vend)).filter(Boolean)));
   const vs = document.createElement('select'); [['','Tous les vendeurs']].concat(vids.map(id=>[id, crPersonName(id)||'?'])).forEach(([k,l])=>{ const o = new Option(l, k); if(k===f.vend) o.selected = true; vs.appendChild(o); }); vs.onchange = ()=>{ f.vend = vs.value; render(); }; bar.appendChild(vs);
+  const dps = document.createElement('select'); [['','Tous les départements'],['sm','Stock Market (comptoir + BL)'],['Tricotage','Tricotage'],['Confection','Confection'],['Personnalisation','Personnalisation']].forEach(([k2,l])=>{ const o = new Option(l, k2); if(k2===(f.dep||'')) o.selected = true; dps.appendChild(o); }); dps.onchange = ()=>{ f.dep = dps.value; render(); }; bar.appendChild(dps);
   panel.appendChild(bar);
-  const pend = pend0.filter(x=>!f.vend || x.par===f.vend);
-  const hist = hist0.filter(x=>smInPeriod(x.le, f.per) && (!f.vend || x.vend===f.vend));
+  const depOk = x=>!f.dep || (f.dep==='sm' ? ['Espèces','TPE','BL'].indexOf(x.mode)>=0 : x.mode===f.dep);
+  const pend = pend0.filter(x=>(!f.vend || x.par===f.vend) && depOk(x));
+  const hist = hist0.filter(x=>smInPeriod(x.le, f.per) && (!f.vend || x.vend===f.vend) && depOk(x));
   const sum = (L, fn)=>L.filter(fn||(()=>true)).reduce((a,x)=>a+x.montant,0);
   const k = el('<div class="sm-mini"></div>');
   k.appendChild(el('<div class="cx-big"><b>'+fmtDA(sum(hist))+'</b><span>Encaissé · '+esc((SM_PERIODES.find(p=>p[0]===f.per)||[,''])[1])+'</span></div>'));
   k.appendChild(el('<div><b>'+fmtDA(sum(hist, x=>x.mode==='Espèces'))+'</b><span>dont comptoir espèces</span></div>'));
   k.appendChild(el('<div><b>'+fmtDA(sum(hist, x=>x.mode==='TPE'))+'</b><span>dont comptoir TPE</span></div>'));
   k.appendChild(el('<div><b>'+fmtDA(sum(hist, x=>x.mode==='BL'))+'</b><span>dont bons de livraison</span></div>'));
+  [['Tricotage','dont Tricotage'],['Confection','dont Confection'],['Personnalisation','dont Personnalisation']].forEach(([m,l])=>k.appendChild(el('<div><b>'+fmtDA(sum(hist, x=>x.mode===m))+'</b><span>'+l+'</span></div>')));
   k.appendChild(el('<div class="'+(pend.length?'cx-alert':'')+'"><b>'+fmtDA(sum(pend))+'</b><span>À encaisser ('+pend.length+')</span></div>'));
   panel.appendChild(k);
-  const deb = el('<div class="cx-deb">La Caisse compte les ventes et BL à partir du <b>'+esc(fmtDate(cxDebut()))+'</b>.</div>');
+  const deb = el('<div class="cx-deb">La Caisse compte l’argent de tous les départements (Stock Market, Tricotage, Confection, Personnalisation) à partir du <b>'+esc(fmtDate(cxDebut()))+'</b>.</div>');
   if(adm){ const di = document.createElement('input'); di.type = 'date'; di.value = cxDebut(); di.title = 'Changer la date de début'; di.onchange = ()=>{ if(!di.value) return; s.caisseDebut = di.value; saveState('La Caisse : début le '+fmtDate(di.value)); }; deb.appendChild(el('<span> Changer : </span>')); deb.appendChild(di); }
   panel.appendChild(deb);
   // à encaisser
@@ -7983,9 +8010,9 @@ function smPanelCaisse(panel){
     if(adm){ const nv = pend.filter(x=>x.k==='v'); if(nv.length){ const all = el('<button class="btn primary cx-all">💰 Encaisser toutes les ventes comptoir'+(f.vend?' de '+esc(crPersonName(f.vend)||'?'):'')+' ('+nv.length+' · '+fmtDA(sum(nv))+')</button>');
       all.onclick = ()=>{ if(!confirm('Encaisser '+nv.length+' vente(s) comptoir pour '+fmtDA(sum(nv))+' ?\n\nL’argent est bien arrivé dans la caisse ?')) return; let n = 0; nv.forEach(x=>{ if(cxVenteEncaisser(x.doc, true)) n++; }); saveState('Encaissé : '+n+' vente(s) · '+fmtDA(sum(nv))); };
       b1.appendChild(all); } }
-    b1.appendChild(trTable(['Réf.','Date','Client','Vendeur','Type','Montant',''], pend.slice(0,400).map(x=>[
+    b1.appendChild(trTable(['Réf.','Date','Client','Vendeur','Type / département','Montant',''], pend.slice(0,400).map(x=>[
       '<b>'+esc(x.ref)+'</b>', esc(fmtDT(x.date)), esc(x.client||'—'), esc(crPersonName(x.par)||'—'), esc(x.mode), '<b>'+fmtDA(x.montant)+'</b>',
-      adm ? trActions([trBtn('💰 Encaisser', ()=>x.k==='v' ? cxVenteEncaisser(x.doc) : cxBLEncaisser(x.doc), true)]) : '<small>admin</small>'])));
+      adm ? trActions([trBtn('💰 Encaisser', ()=>x.k==='v' ? cxVenteEncaisser(x.doc) : (x.k==='b' ? cxBLEncaisser(x.doc) : cxDocEncaisser(x)), true)]) : '<small>admin</small>'])));
   }
   // historique
   const b2 = trSection(panel, '✓ Encaissements · '+esc((SM_PERIODES.find(p=>p[0]===f.per)||[,''])[1]));
@@ -9192,7 +9219,7 @@ const SM_TILES = [
   {key:'comptoir', label:'Comptoir', sub:'Vente en magasin', v:true},
   {key:'ventes', label:'Ventes', sub:'Journal · retours · échanges', v:true},
   {key:'bl', label:'Bons de livraison', sub:'BL des ventes', v:true},
-  {key:'caisse', label:'La Caisse', sub:'Argent encaissé'},
+  {key:'caisse', label:'La Caisse', sub:'Argent encaissé · tous les départements'},
   {key:'web', label:'Commandes B2B / B2C', sub:'Espace client · confirmer / annuler', v:true},
   {key:'yal', label:'Tracking Yalidine', sub:'Suivi des colis'},
   {key:'produits', label:'Produits & stock', sub:'Couleurs × tailles', v:true},
@@ -10744,6 +10771,12 @@ function renderAdminScreen(extra){
         t12.appendChild(el('<div><div class="dept-name">Tableau de bord global</div><div class="dept-sub">Chiffre d’affaires de tous les départements<br>'+(crT>0?'<b>'+fmtDA(crT)+' à encaisser</b>':'Aucune créance')+'</div></div>'));
         t12.onclick = ()=>{ view.adminDept = 'glob'; view.adminOpen = {}; view.gl = null; try{ localStorage.setItem('dj_dept','glob'); }catch(e){} render(); };
         grid.appendChild(t12);
+        { const nCx = (()=>{ try{ return cxPending().length; }catch(e){ return 0; } })();
+          const t13 = el('<button class="dept-tile" style="background:#37D6A5;"></button>');
+          t13.appendChild(el('<div class="dept-ic">'+SM_IC.caisse+'</div>'));
+          t13.appendChild(el('<div><div class="dept-name">La Caisse</div><div class="dept-sub">L’argent vraiment encaissé · tous les départements<br>'+(nCx?'<b>'+nCx+' à encaisser</b>':'Tout est encaissé')+'</div></div>'));
+          t13.onclick = ()=>{ view.adminDept = 'sm'; view.adminOpen = {}; view.smk = {open:'caisse'}; try{ localStorage.setItem('dj_dept','sm'); }catch(e){} render(); };
+          grid.appendChild(t13); }
         const t13 = el('<button class="dept-tile" style="background:#D9C8FF;"></button>');
         t13.appendChild(el('<div class="dept-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3Z"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></div>'));
         t13.appendChild(el('<div><div class="dept-name">Sauvegardes & journal</div><div class="dept-sub">Retrouver ce qui a été supprimé<br>Qui a modifié quoi, et quand</div></div>'));
