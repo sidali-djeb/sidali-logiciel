@@ -808,6 +808,7 @@ em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
 .smk-rendu{background:#FFC933;border:3px solid #001D51;border-radius:12px;padding:10px;font-size:16px;margin-bottom:10px;text-align:center}
 .sm-modal{max-width:880px}
 .sm-modal.narrow{max-width:460px}
+.cr-pour{margin:4px 0 10px}.cr-pour-b{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cr-pour-b button{text-align:left;border:2px solid #001D51;border-radius:12px;padding:8px 10px;background:#fff;color:#001D51;cursor:pointer;font:inherit}.cr-pour-b button b{display:block;font-size:13.5px}.cr-pour-b button span{font-size:11.5px;opacity:.75}.cr-pour-b button.on{background:#FFC933}.cr-cmd-box{border:2px dashed #C9B98F;border-radius:12px;padding:8px 10px;margin:0 0 10px}.cr-cmd-h{font-weight:800;margin-bottom:4px}.cr-cmd-hint{font-size:11.5px;opacity:.75;margin-top:4px}@media(max-width:560px){.cr-pour-b{grid-template-columns:1fr}}
 .cx-ok{color:#1E7A34;font-weight:800}.cx-wait{color:#C2410C;font-weight:800}.cx-deb{font-size:12.5px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cx-deb input{width:auto;padding:4px 6px}.cx-all{margin:0 0 10px}.sm-mini>div.cx-alert b{color:#C2410C}
 .sm-mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 4px}
 .sm-mini>div{background:#fff;border:3px solid #001D51;border-radius:14px;padding:10px 12px;box-shadow:3px 3px 0 #001D51}
@@ -2642,8 +2643,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.5.5';
-const APP_BUILD = 197;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.5.6';
+const APP_BUILD = 198;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -7924,6 +7925,8 @@ function cxDeptDocs(){ const deb = cxDebut(), out = [], d10 = x=>String(x||'').s
     if(P.length){ P.forEach(x=>{ const dt = d10(x.le) || d10(v.date); if(dt>=deb){ paid += trNum(x.montant); if(dt>last) last = dt; } }); const sp = P.reduce((a,x)=>a+trNum(x.montant),0); if(trNum(v.paye)>sp+0.5 && d10(v.date)>=deb) paid += trNum(v.paye)-sp; }
     else if(d10(v.date)>=deb) paid = trNum(v.paye);
     if(paid>0 || (v.caisseEnc||[]).length) out.push({k:'tr', dep:'Tricotage', doc:v, ref:v.ref, date:last||v.date, client:v.client||v.clientNom||'', par:v.par||'', paid}); }); }catch(e){}
+  try{ CR().produits.forEach(x=>{ if(!crIsClient(x) && !(x.caisseEnc||[]).length) return; let paid = 0, last = ''; (x.paiements||[]).forEach(p=>{ const dt = d10(p.le); if(dt>=deb){ paid += trNum(p.montant); if(dt>last) last = dt; } });
+    if(paid>0 || (x.caisseEnc||[]).length) out.push({k:'cr', dep:'Création', doc:x, ref:(x.cmdRef||x.ref)+' · '+(x.nom||''), date:last||x.cmdLe||x.creeLe, client:x.client||'', par:x.cmdPar||x.creePar||'', paid}); }); }catch(e){}
   return out; }
 function cxPending(){ const out = [], deb = cxDebut();
   cxDeptDocs().forEach(x=>{ const m = Math.max(0, x.paid - cxEncSum(x.doc)); if(m>0.5) out.push({k:x.k, doc:x.doc, ref:x.ref, date:x.date, client:x.client, par:x.par, mode:x.dep, montant:m}); });
@@ -7986,7 +7989,7 @@ function smPanelCaisse(panel){
   const pend0 = cxPending(), hist0 = cxHistory();
   const vids = Array.from(new Set(pend0.map(x=>x.par).concat(hist0.map(x=>x.vend)).filter(Boolean)));
   const vs = document.createElement('select'); [['','Tous les vendeurs']].concat(vids.map(id=>[id, crPersonName(id)||'?'])).forEach(([k,l])=>{ const o = new Option(l, k); if(k===f.vend) o.selected = true; vs.appendChild(o); }); vs.onchange = ()=>{ f.vend = vs.value; render(); }; bar.appendChild(vs);
-  const dps = document.createElement('select'); [['','Tous les départements'],['sm','Stock Market (comptoir + BL)'],['Tricotage','Tricotage'],['Confection','Confection'],['Personnalisation','Personnalisation']].forEach(([k2,l])=>{ const o = new Option(l, k2); if(k2===(f.dep||'')) o.selected = true; dps.appendChild(o); }); dps.onchange = ()=>{ f.dep = dps.value; render(); }; bar.appendChild(dps);
+  const dps = document.createElement('select'); [['','Tous les départements'],['sm','Stock Market (comptoir + BL)'],['Tricotage','Tricotage'],['Confection','Confection'],['Personnalisation','Personnalisation'],['Création','Création']].forEach(([k2,l])=>{ const o = new Option(l, k2); if(k2===(f.dep||'')) o.selected = true; dps.appendChild(o); }); dps.onchange = ()=>{ f.dep = dps.value; render(); }; bar.appendChild(dps);
   panel.appendChild(bar);
   const depOk = x=>!f.dep || (f.dep==='sm' ? ['Espèces','TPE','BL'].indexOf(x.mode)>=0 : x.mode===f.dep);
   const pend = pend0.filter(x=>(!f.vend || x.par===f.vend) && depOk(x));
@@ -7997,10 +8000,10 @@ function smPanelCaisse(panel){
   k.appendChild(el('<div><b>'+fmtDA(sum(hist, x=>x.mode==='Espèces'))+'</b><span>dont comptoir espèces</span></div>'));
   k.appendChild(el('<div><b>'+fmtDA(sum(hist, x=>x.mode==='TPE'))+'</b><span>dont comptoir TPE</span></div>'));
   k.appendChild(el('<div><b>'+fmtDA(sum(hist, x=>x.mode==='BL'))+'</b><span>dont bons de livraison</span></div>'));
-  [['Tricotage','dont Tricotage'],['Confection','dont Confection'],['Personnalisation','dont Personnalisation']].forEach(([m,l])=>k.appendChild(el('<div><b>'+fmtDA(sum(hist, x=>x.mode===m))+'</b><span>'+l+'</span></div>')));
+  [['Tricotage','dont Tricotage'],['Confection','dont Confection'],['Personnalisation','dont Personnalisation'],['Création','dont Création (clients)']].forEach(([m,l])=>k.appendChild(el('<div><b>'+fmtDA(sum(hist, x=>x.mode===m))+'</b><span>'+l+'</span></div>')));
   k.appendChild(el('<div class="'+(pend.length?'cx-alert':'')+'"><b>'+fmtDA(sum(pend))+'</b><span>À encaisser ('+pend.length+')</span></div>'));
   panel.appendChild(k);
-  const deb = el('<div class="cx-deb">La Caisse compte l’argent de tous les départements (Stock Market, Tricotage, Confection, Personnalisation) à partir du <b>'+esc(fmtDate(cxDebut()))+'</b>.</div>');
+  const deb = el('<div class="cx-deb">La Caisse compte l’argent de tous les départements (Stock Market, Tricotage, Confection, Personnalisation, Création) à partir du <b>'+esc(fmtDate(cxDebut()))+'</b>.</div>');
   if(adm){ const di = document.createElement('input'); di.type = 'date'; di.value = cxDebut(); di.title = 'Changer la date de début'; di.onchange = ()=>{ if(!di.value) return; s.caisseDebut = di.value; saveState('La Caisse : début le '+fmtDate(di.value)); }; deb.appendChild(el('<span> Changer : </span>')); deb.appendChild(di); }
   panel.appendChild(deb);
   // à encaisser
@@ -15886,6 +15889,25 @@ function crCout(x){
   const total = mat+fou+fac+perso; const pv = trNum(x.prixVente);
   return {mat:mat, fou:fou, fac:fac, perso:perso, total:total, pv:pv, marge: pv ? pv-total : 0, margePct: pv ? 100*(pv-total)/pv : 0};
 }
+// ---- Création : modèle DJEBS (maison, rien à encaisser) ou modèle d'un client (commande + encaissement) ----
+function crIsClient(x){ return !!x && x.pour==='client'; }
+function crPaye(x){ return (x && Array.isArray(x.paiements) ? x.paiements : []).reduce((a,p)=>a+trNum(p.montant),0); }
+function crReste(x){ return crIsClient(x) ? Math.max(0, trNum(x.cmdMontant) - crPaye(x)) : 0; }
+function crNextCmdRef(){ let mx = 0; CR().produits.forEach(x=>{ const n = parseInt(String(x.cmdRef||'').replace(/\D/g,''),10); if(n>mx) mx = n; }); return 'CRC'+String(mx+1).padStart(4,'0'); }
+function crPayer(x){
+  if(!crIsClient(x)) return;
+  const reste = crReste(x);
+  const r = prompt('Paiement reçu du client pour la commande '+(x.cmdRef||x.ref)+(trNum(x.cmdMontant)?' (reste '+fmtDA(reste)+')':'')+' :', reste>0 ? String(Math.round(reste)) : ''); if(r===null) return;
+  const m = trNum(r); if(!(m>0)){ alert('Montant invalide.'); return; }
+  if(trNum(x.cmdMontant) && m > reste + 0.5 && !confirm('Le montant dépasse le reste à payer ('+fmtDA(reste)+'). Continuer ?')) return;
+  x.paiements = (x.paiements||[]).concat([{le:psNow(), montant:m, par:view.personId||''}]);
+  saveState('Création '+(x.cmdRef||x.ref)+' : paiement de '+fmtDA(m)+' (à encaisser dans La Caisse)');
+}
+function crCmdHtml(x){
+  if(!crIsClient(x)) return '<br><b>Modèle :</b> DJEBS (maison) · rien à encaisser';
+  const t = trNum(x.cmdMontant), py = crPaye(x), rs = crReste(x);
+  return '<br><b>👤 Commande client '+esc(x.cmdRef||'')+' :</b> '+esc(x.client||'—')+(t?' · total '+fmtDA(t):'')+' · payé '+fmtDA(py)+(t?(rs>0.5?' · <b style="color:#E0392D">reste '+fmtDA(rs)+'</b>':' · <b style="color:#1E7A34">soldé</b>'):'')
+    +((x.paiements||[]).length?'<br><small>'+x.paiements.map(p=>fmtDate(p.le)+' : '+fmtDA(p.montant)+(p.par?' ('+esc(crPersonName(p.par))+')':'')).join(' · ')+'</small>':''); }
 function crBlank(){
   const c = CR();
   return {id:'cr_'+Date.now(), ref:trNextRef('CR', c.produits, 3), nom:'', collection:'', saison:'', categorie:'T-shirt', cible:'Unisexe', responsable:view.personId||'', dateObjectif:'',
@@ -16589,7 +16611,8 @@ function renderCrView(){
       +(x.refPatron?'<br><b>Réf. patron :</b> '+esc(x.refPatron):'')
       +(crMoney()?'<br><b>Coût de revient :</b> '+fmtDA(k.total)+' / pièce (matières '+fmtDA(k.mat)+', fournitures '+fmtDA(k.fou)+', façon '+fmtDA(k.fac)+', perso '+fmtDA(k.perso)+')'+(k.pv?' · <b>Prix de vente :</b> '+fmtDA(k.pv)+' · <b style="color:'+(k.marge>=0?'#1E7A34':'#E0392D')+'">marge '+fmtDA(k.marge)+' ('+k.margePct.toFixed(1)+' %)</b>':''):'')
       +(x.catalogueId?'<br><b style="color:#1E7A34;">✓ Ajouté au catalogue produits de la Confection'+(x.refProduit?' — référence '+esc(x.refProduit):'')+'</b>':'')
-      +(x.notes?'<br><b>Notes :</b> '+esc(x.notes):'');
+      +(x.notes?'<br><b>Notes :</b> '+esc(x.notes):'')
+      +crCmdHtml(x);
     m.appendChild(info);
     if(x.proto || (x.protoHist||[]).length){
       const st = x.proto ? x.proto.statut : '';
@@ -16604,6 +16627,7 @@ function renderCrView(){
   const actions = el('<div class="actions" style="flex-wrap:wrap;"></div>');
   const cl = el('<button class="btn">Fermer</button>'); cl.onclick = close; actions.appendChild(cl);
   if(x){
+    if(crIsClient(x) && crCanEdit()){ const pb = el('<button class="btn primary">💰 Paiement reçu</button>'); pb.onclick = ()=>crPayer(x); actions.appendChild(pb); }
     const pr = el('<button class="btn">Imprimer la fiche</button>'); pr.onclick = ()=>crPrint(x); actions.appendChild(pr);
     const lb = el('<button class="btn">Étiquette QR</button>'); lb.onclick = ()=>crPrintLabel(x); actions.appendChild(lb);
     const cp = el('<button class="btn">Copier le lien de suivi</button>'); cp.onclick = ()=>{ const u = crUrl(x); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(()=>showToast('✓ Lien copié : '+u)).catch(()=>prompt('Lien de suivi à copier :', u)); }; actions.appendChild(cp);
@@ -16653,6 +16677,18 @@ function renderCrModal(){
   dl('dl-cr-tissus', Object.keys((DATA.lists||{}).tissus||{}));
 
   sec('1. Identité du produit');
+  if(!data.pour) data.pour = 'djebs';
+  { const w = el('<div class="cr-pour"><label>Ce modèle est pour *</label></div>'); const g = el('<div class="cr-pour-b"></div>');
+    [['djebs','🏷 Modèle DJEBS (maison)','Pas d’encaissement'],['client','👤 Modèle d’un client','Commande + encaissement → La Caisse']].forEach(([k,l,sub])=>{ const b = el('<button type="button" data-pour="'+k+'" class="'+(data.pour===k?'on':'')+'"><b>'+l+'</b><span>'+sub+'</span></button>'); b.onclick = ()=>{ data.pour = k; render(); }; g.appendChild(b); });
+    w.appendChild(g); m.appendChild(w); }
+  if(data.pour==='client'){
+    const cb = el('<div class="cr-cmd-box"><div class="cr-cmd-h">👤 Commande client'+(data.cmdRef?' '+esc(data.cmdRef):' (numéro donné à l’enregistrement)')+'</div></div>'); m.appendChild(cb);
+    const r = el('<div class="frow"></div>'); r.appendChild(field('Montant de la commande (DA) *','cmdMontant',{type:'number', ph:'ex : 25000'}));
+    if(mode==='create' || !(data.paiements||[]).length) r.appendChild(field('Acompte payé maintenant (DA)','acompte',{type:'number', ph:'facultatif'}));
+    else r.appendChild(el('<div><label>Déjà payé</label><div style="font-weight:800;padding:8px 0">'+fmtDA(crPaye(data))+' · reste '+fmtDA(crReste(data))+'</div></div>'));
+    cb.appendChild(r);
+    cb.appendChild(el('<div class="cr-cmd-hint">Le client doit être indiqué ci-dessous. Les paiements vont dans « La Caisse » (à encaisser par l’admin).</div>'));
+  }
   frow([field('Nom du produit *','nom',{ph:'ex : Hoodie Oversize Signature'}), field('Collection','collection',{list:'dl-cr-col', ph:'ex : Été 2027'})]);
   frow([select('Catégorie','categorie', CR_CATS.map(v=>[v,v])), select('Cible','cible', CR_CIBLES.map(v=>[v,v]))]);
   cliCreaBlock(m, data, frow, field);
@@ -16743,6 +16779,14 @@ function renderCrModal(){
   save.onclick = ()=>{
     if(!String(data.nom||'').trim()){ alert('Le nom du produit est obligatoire.'); return; }
     data.nom = String(data.nom).trim();
+    if(data.pour==='client'){
+      if(!String(data.client||'').trim()){ alert('Modèle d’un client : indique le nom du client.'); return; }
+      if(!(trNum(data.cmdMontant)>0)){ alert('Modèle d’un client : indique le montant de la commande.'); return; }
+      data.cmdMontant = trNum(data.cmdMontant);
+      if(!data.cmdRef){ data.cmdRef = crNextCmdRef(); data.cmdLe = psNow(); data.cmdPar = view.personId||''; }
+      const ac = trNum(data.acompte); if(ac>0){ data.paiements = (data.paiements||[]).concat([{le:psNow(), montant:ac, par:view.personId||'', note:'acompte'}]); }
+    } else data.pour = 'djebs';
+    delete data.acompte;
     if(String(data.client||'').trim()){ data.client = String(data.client).trim(); try{ cliStoreConf(data.client, cliTelOk(data.clientTel) ? data.clientTel : '', cliMailOk(data.clientEmail) ? data.clientEmail : ''); }catch(e){} }
     { const usedCat = (DATA.catalogue||[]).some(p=>p.id!==data.catalogueId && catNormRef(p.refPatron)===catNormRef(data.refProduit)); const usedCr = c.produits.some(x=>x.id!==data.id && catNormRef(x.refProduit)===catNormRef(data.refProduit)); if(!data.refProduit || usedCat || usedCr){ const keep = data.refProduit; data.refProduit = ''; data.refProduit = nextCatRef(); if(keep) showToast('Référence '+keep+' déjà prise : nouvelle référence '+data.refProduit); } }
     data.tissus = (data.tissus||[]).filter(t=>String(t.tissu||'').trim());
