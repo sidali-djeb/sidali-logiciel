@@ -2641,8 +2641,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.4.9';
-const APP_BUILD = 191;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.5.1';
+const APP_BUILD = 193;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2736,6 +2736,8 @@ function fmtDate(d){
 }
 function todayISO(){ return new Date().toISOString().slice(0,10); }
 
+function embEnvoye(c){ const r = (c.emballage && Array.isArray(c.emballage.envois)) ? c.emballage.envois : []; return r.reduce((a,x)=>a+(Number(x.qte)||0),0); }
+function embVersStock(c){ return !!c.emballage && (c.emballage.statut==='Prête' || (embEnvoye(c)>0 && c.emballage.statut!=='Annulée')); }
 function stockPartiel(c){ const r = (c.stock && Array.isArray(c.stock.receptions)) ? c.stock.receptions : []; return r.reduce((a,x)=>a+(Number(x.qte)||0),0); }
 function ecartStock(c){
   if(c.stock.quantiteRecue===''||c.stock.quantiteRecue===null||c.stock.quantiteRecue===undefined) return null;
@@ -4218,6 +4220,7 @@ const PREV_DEPT = {confection:'decoupe', emballage:'confection'};
 function readyForDept(c, dept){
   const pv = PREV_DEPT[dept];
   if(!pv) return true;
+  if(dept==='stock' && embEnvoye(c)>0) return true;
   return c[pv].statut==='Prête' || c[pv].statut==='Annulée';
 }
 function isNewForDept(c, dept){
@@ -4232,7 +4235,7 @@ function renderDeptScreen(){
   const w = el('<div></div>');
   const dept = view.role;
   const active = DATA.commandes.filter(c=>{
-    if(dept==='stock') return c.emballage.statut==='Prête' && (c.stock.quantiteRecue===''||c.stock.quantiteRecue===null);
+    if(dept==='stock') return embVersStock(c) && (c.stock.quantiteRecue===''||c.stock.quantiteRecue===null);
     const st = c[dept].statut;
     return st!=='Prête' && st!=='Annulée';
   });
@@ -4766,6 +4769,7 @@ function renderDeptCard(c, dept){
     const prog = el('<div class="stk-prog"><div class="stk-top"><b>Reçu : '+R+' / '+(Q||'?')+' pièces</b>'+(Q&&R<Q?'<span>reste '+(Q-R)+'</span>':'')+'</div><div class="ps-qbar" style="height:10px"><i style="width:'+pc+'%;background:'+(R>=Q&&Q?'#37D6A5':'#FFC933')+'"></i></div></div>');
     if(c.stock.receptions.length) prog.appendChild(el('<div class="stk-list">'+c.stock.receptions.map((x,i)=>'<div>'+(i+1)+'. <b>'+esc(x.qte)+' pièces</b> le '+fmtDate(x.date)+(x.par?' · '+esc(crPersonName(x.par)):'')+'</div>').join('')+'</div>'));
     card.appendChild(prog);
+    if(embEnvoye(c)>0 && c.emballage.statut!=='Prête') card.appendChild(el('<div class="emb-info" style="margin:6px 0;padding:7px 10px;border-radius:8px;background:#FFF4D6;color:#6B4E00;font-size:12.5px;font-weight:600;">📦 Envoyé par l\u2019emballage : '+embEnvoye(c)+' / '+(Q||'?')+' pièces (emballage pas encore terminé)</div>'));
     const row = el('<div class="field-row"></div>');
     const f1 = el('<div><label>Quantité reçue maintenant (pièces)</label></div>');
     const inp1 = document.createElement('input'); inp1.type='number'; inp1.min='1'; inp1.placeholder = Q&&R<Q ? 'ex : '+(Q-R) : '';
@@ -4834,6 +4838,42 @@ function renderDeptCard(c, dept){
     const upd = ()=>{ pb.style.display = sel.value==='Problème' ? '' : 'none'; };
     sel.addEventListener('change', upd); upd(); }
   card.appendChild(pb);
+
+  if(dept==='emballage'){
+    // envoi au stock en plusieurs fois
+    d.envois = Array.isArray(d.envois) ? d.envois : [];
+    const Q = Number(c.quantite)||0, E = embEnvoye(c);
+    const pc = Q ? Math.min(100, Math.round(100*E/Q)) : 0;
+    const eb = el('<div class="emb-envoi" style="margin:8px 0 10px;padding:10px;border:1px dashed #C9B98F;border-radius:10px;"></div>');
+    eb.appendChild(el('<div class="stk-top"><b>Envoyé au stock : '+E+' / '+(Q||'?')+' pièces</b>'+(Q&&E<Q?'<span> · reste '+(Q-E)+'</span>':'')+'</div>'));
+    eb.appendChild(el('<div class="ps-qbar" style="height:8px;margin:5px 0"><i style="width:'+pc+'%;background:'+(E>=Q&&Q?'#37D6A5':'#FFC933')+'"></i></div>'));
+    if(d.envois.length) eb.appendChild(el('<div class="stk-list">'+d.envois.map((x,i)=>'<div>'+(i+1)+'. <b>'+esc(x.qte)+' pièces</b> le '+fmtDate(x.date)+(x.par?' · '+esc(crPersonName(x.par)):'')+'</div>').join('')+'</div>'));
+    if(d.statut!=='Prête' && d.statut!=='Annulée'){
+      const er = el('<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:6px;"></div>');
+      const ef = el('<div style="flex:1;min-width:150px;"><label>Quantité envoyée maintenant (pièces)</label></div>');
+      const ei = document.createElement('input'); ei.type='number'; ei.min='1'; ei.placeholder = Q&&E<Q ? 'ex : '+(Q-E) : ''; ef.appendChild(ei); er.appendChild(ef);
+      const eBtn = el('<button class="btn primary">📦 Envoyer une partie au stock</button>');
+      eBtn.onclick = ()=>{
+        const q = parseInt(ei.value,10);
+        if(!(q>0)){ alert('Indique la quantité envoyée au stock.'); ei.focus(); return; }
+        if(Q && E+q>Q && !confirm('Avec cet envoi, le total envoyé ('+(E+q)+') dépasse la commande ('+Q+'). Continuer ?')) return;
+        d.envois.push({qte:q, date:todayISO(), par:view.personId||'', le:psNow()});
+        if(!d.debut) d.debut = todayISO();
+        const tot = embEnvoye(c);
+        if(Q && tot>=Q){
+          const old = d.statut; d.histo = Array.isArray(d.histo) ? d.histo : [];
+          d.histo.push({le:psNow(), par:view.personId||'', statut:'Prête', de:old});
+          d.statut = 'Prête'; d.parPrete = view.personId||''; d.preteLe = psNow(); if(!d.fin) d.fin = todayISO();
+          saveState('Emballage terminé : '+c.reference+' ('+tot+' / '+Q+' pièces envoyées au stock)');
+        } else {
+          if(d.statut==='En attente'){ d.histo = Array.isArray(d.histo) ? d.histo : []; d.histo.push({le:psNow(), par:view.personId||'', statut:'En cours', de:d.statut}); d.statut = 'En cours'; }
+          saveState('Envoi partiel au stock : '+c.reference+' — '+tot+' / '+(Q||'?')+' pièces');
+        }
+      };
+      er.appendChild(eBtn); eb.appendChild(er);
+    }
+    card.appendChild(eb);
+  }
 
   const row2 = el('<div class="field-row"></div>');
   let dateInputs = [];
@@ -8204,7 +8244,7 @@ let HUB_MAIN = false;
 function staffMainSpace(p){
   const r = p.role;
   if(DEPT_LABEL[r]){
-    const act = (DATA.commandes||[]).filter(c=>{ if(r==='stock') return c.emballage && c.emballage.statut==='Prête' && (c.stock.quantiteRecue===''||c.stock.quantiteRecue==null); const st = (c[r]||{}).statut; return st && st!=='Prête' && st!=='Annulée'; }).length;
+    const act = (DATA.commandes||[]).filter(c=>{ if(r==='stock') return embVersStock(c) && (c.stock.quantiteRecue===''||c.stock.quantiteRecue==null); const st = (c[r]||{}).statut; return st && st!=='Prête' && st!=='Annulée'; }).length;
     return {name:'Département '+DEPT_LABEL[r], sub:'Mes commandes à traiter<br><b>'+act+' en cours</b>', bg:'#FFC933', ic:JOURNEY_ICONS[r]||JOURNEY_ICONS.confection, badge:act||null};
   }
   if(r==='commercial'){ const mine = (DATA.commandes||[]).filter(c=>c.commercialId===view.personId); const ec = mine.filter(c=>{ const e = orderEtat(c); return e.key!=='recue' && e.key!=='annulee'; }).length; const ev = esAValiderPour().length + psAValiderPour().length; return {name:'Espace Commercial', sub:'Mes commandes, clients et paiements<br><b>'+ec+' en cours</b>'+(ev?'<br><b>'+ev+' échantillon(s) : commande à valider</b>':''), bg:'#FFC933', ic:JOURNEY_ICONS.confection, badge:ev||null}; }
@@ -11918,6 +11958,7 @@ function journeySteps(c){
   else if(e!==null) st = {state:'prob', text:'Écart '+(e>0?'+':'')+e};
   else if(stockPartiel(c)>0) st = {state:'cours', text:'Reçu '+stockPartiel(c)+' / '+(c.quantite||'?')};
   else if(c.emballage.statut==='Prête') st = {state:'cours', text:'À réceptionner'};
+  else if(embEnvoye(c)>0) st = {state:'cours', text:'Envoyé '+embEnvoye(c)+' / '+(c.quantite||'?')};
   else st = {state:'wait', text:'En attente'};
   steps.push(Object.assign({key:'stock', label:'Stock'}, st));
   return steps;
@@ -13834,6 +13875,16 @@ function trClientStats(c){
   TR().ventes.forEach(v=>{ if(normName(v.client)===k){ n++; ca += trNum(v.qte)*trNum(v.prixKg); paye += trNum(v.paye); kg += trNum(v.qte); } });
   return {n:n, ca:ca, paye:paye, reste:ca-paye, kg:kg};
 }
+// adresse obligatoire des clients Tricotage : on la reprend de la fiche du client si elle existe
+function trAddrPrefill(d, force){
+  const nm = normName(d.client); if(!nm) return;
+  const c = TR().clients.find(x=>normName(x.nom)===nm);
+  let g = null; try{ g = cliAll().find(x=>normName(x.nom)===nm); }catch(e){}
+  const gi = g ? cliGroupInfo(g) : {};
+  const pick = (k, v1, v2)=>{ if(force || !String(d[k]||'').trim()) d[k] = String(v1||v2||d[k]||'').trim(); };
+  pick('clientAdresse', c && c.adresse, gi.adresse); pick('clientWilaya', c && c.wilaya, gi.wilaya); pick('clientCommune', c && c.commune, gi.commune);
+}
+function trWilayaOpts(cur){ const L = (typeof WILAYA_LABELS!=='undefined' ? WILAYA_LABELS : []).slice(); if(cur && L.indexOf(cur)<0) L.unshift(cur); return [['','— Choisir —']].concat(L.map(l=>[l,l])); }
 function trEnsureClient(nom){
   nom = String(nom||'').trim(); if(!nom) return;
   const t = TR();
@@ -14232,8 +14283,8 @@ function renderTricoModal(){
     }
     frow([field('Nom du client *','nom',{ph:'ex : Atelier Amine'}), field('Téléphone','tel',{type:'tel', ph:'ex : 0555 12 34 56'})]);
     if(mode==='create'){ const pickT = (i)=>{ const ex = t.clients.find(c=>normName(c.nom)===normName(i.nom) || (i.tel && cliTelKey(c.tel)===cliTelKey(i.tel))); if(ex){ if(confirm('« '+ex.nom+' » existe déjà dans les clients Tricotage. Ouvrir sa fiche ?')){ view.tricoModal = {type:'client', mode:'edit', data:JSON.parse(JSON.stringify(ex)), oldName:ex.nom}; render(); } return; } ['nom','tel','email','adresse','wilaya','commune','cref'].forEach(k=>{ if(i[k]) data[k] = i[k]; }); render(); }; cliFinder(m.querySelector('input[data-k=nom]'), pickT); cliFinder(m.querySelector('input[data-k=tel]'), pickT); }
-    frow([field('Adresse','adresse')]);
-    frow([select('Wilaya','wilaya',[['','— Choisir —']].concat((typeof WILAYA_LABELS!=='undefined'?WILAYA_LABELS:[]).map(l=>[l,l]))), field('Commune','commune')]);
+    frow([field('Adresse *','adresse')]);
+    frow([select('Wilaya *','wilaya',trWilayaOpts(data.wilaya)), field('Commune *','commune')]);
     frow([field('Note','note')]);
     if(mode==='edit'){
       const vs = TR().ventes.filter(v=>normName(v.client)===normName(view.tricoModal.oldName||data.nom)).slice().reverse();
@@ -14337,7 +14388,11 @@ function renderTricoModal(){
     const fC = field('Client *','client',{list:'dl-tr-clients', ph:'Nom du client'}); fC.querySelector('input').addEventListener('change', ()=>{ cliPrefill(data); const a = m.querySelector('input[data-k=clientTel]'), b = m.querySelector('input[data-k=clientEmail]'); if(a && !a.value) a.value = data.clientTel||''; if(b && !b.value) b.value = data.clientEmail||''; });
     frow([fD, fC]);
     cliPrefill(data); frow([field('Téléphone du client *','clientTel',{type:'tel', ph:'0555 12 34 56'}), field('Email du client *','clientEmail',{type:'email', ph:'nom@gmail.com'})]);
-    cliFinderModal(m, 'input[data-k=client]', 'input[data-k=clientTel]', (ci)=>{ data.client = ci.nom; if(ci.tel) data.clientTel = ci.tel; if(ci.email) data.clientEmail = ci.email; render(); }, m.querySelector('input[data-k=clientTel]').closest('.frow'), data.client, data.clientTel);
+    trAddrPrefill(data, false);
+    frow([field('Adresse du client *','clientAdresse',{ph:'ex : Cité 200 logts, bloc B'})]);
+    { const fw = select('Wilaya *','clientWilaya',trWilayaOpts(data.clientWilaya)); fw.querySelector('select').setAttribute('data-k','clientWilaya'); frow([fw, field('Commune *','clientCommune')]); }
+    fC.querySelector('input').addEventListener('change', ()=>{ trAddrPrefill(data, true); const a = m.querySelector('input[data-k=clientAdresse]'), cm = m.querySelector('input[data-k=clientCommune]'), ws = m.querySelector('select[data-k=clientWilaya]'); if(a) a.value = data.clientAdresse||''; if(cm) cm.value = data.clientCommune||''; if(ws){ if(data.clientWilaya && ![...ws.options].some(o=>o.value===data.clientWilaya)) ws.appendChild(new Option(data.clientWilaya, data.clientWilaya)); ws.value = data.clientWilaya||''; } });
+    cliFinderModal(m, 'input[data-k=client]', 'input[data-k=clientTel]', (ci)=>{ data.client = ci.nom; if(ci.tel) data.clientTel = ci.tel; if(ci.email) data.clientEmail = ci.email; if(ci.adresse) data.clientAdresse = ci.adresse; if(ci.wilaya) data.clientWilaya = ci.wilaya; if(ci.commune) data.clientCommune = ci.commune; trAddrPrefill(data, false); render(); }, m.querySelector('input[data-k=clientTel]').closest('.frow'), data.client, data.clientTel);
     // stock disponible : cliquer pour ajouter
     const dispo = trFiniStock(mode==='edit'?data.id:null).filter(x=>x.stock>0.01);
     const lotsDispo = t.prods.filter(p=>p.dateStock && trLotVendu(p, mode==='edit'?data.id:null).reste>0.01);
@@ -14406,6 +14461,7 @@ function renderTricoModal(){
     if(type==='client'){
       const nom = String(data.nom||'').trim();
       if(!nom){ alert('Le nom du client est obligatoire.'); return; }
+      if(!String(data.adresse||'').trim() || !String(data.wilaya||'').trim() || !String(data.commune||'').trim()){ alert('L’adresse, la wilaya et la commune du client sont obligatoires.'); return; }
       if(t.clients.some(c=>c.id!==data.id && normName(c.nom)===normName(nom))){ alert('Un client avec ce nom existe déjà.'); return; }
       if(mode==='create'){ const dm = cliDupMsg(nom, data.tel); if(dm && !confirm(dm)) return; }
       data.nom = nom; data.tel = String(data.tel||'').trim();
@@ -14448,6 +14504,8 @@ function renderTricoModal(){
     if(type==='ajust'){ if(!String(data.tissu||'').trim() || !trNum(data.qte)){ alert('Indique le tissu et la quantité.'); return; } data.tissu=String(data.tissu).trim().toUpperCase(); data.couleur=String(data.couleur||'').trim().toUpperCase(); }
     if(type==='vente'){
       if(!String(data.client||'').trim()){ alert('Indique le client.'); return; }
+      ['clientAdresse','clientWilaya','clientCommune'].forEach(k=>{ data[k] = String(data[k]||'').trim(); });
+      if(!data.clientAdresse || !data.clientWilaya || !data.clientCommune){ alert('L’adresse, la wilaya et la commune du client sont obligatoires.'); return; }
       data.lignes = (data.lignes||[]).filter(l=>trNum(l.qte)>0);
       if(!data.lignes.length){ alert('Ajoute au moins un tissu avec une quantité.'); return; }
       const fs = trFiniStock(data.id); const besoin = {}; data.lignes.forEach(l=>{ const k = trFiniKey(l.tissu,l.couleur); besoin[k] = (besoin[k]||0) + trNum(l.qte); });
@@ -14460,6 +14518,7 @@ function renderTricoModal(){
       if(lotsOver.length && !confirm('Attention : la quantité dépasse ce qui reste dans le lot '+lotsOver.join(', ')+'. Continuer ?')) return;
       if(mode==='create' || String(data.clientTel||'').trim() || String(data.clientEmail||'').trim()){ const er = cliCheck(data); if(er){ alert(er); return; } }
       data.client = String(data.client).trim(); trEnsureClient(data.client);
+      { const tc = t.clients.find(x=>normName(x.nom)===normName(data.client)); if(tc){ tc.adresse = data.clientAdresse; tc.wilaya = data.clientWilaya; tc.commune = data.clientCommune; } }
       cliStoreTr(data.client, cliTelOk(data.clientTel) ? data.clientTel : '', cliMailOk(data.clientEmail) ? data.clientEmail : '');
       data.lignes.forEach(l=>{ l.tissu = String(l.tissu||'').trim().toUpperCase(); l.couleur = String(l.couleur||'').trim().toUpperCase(); l.qte = Math.round(trNum(l.qte)*100)/100; l.prixKg = trNum(l.prixKg); l.coutKg = l.coutKg===''||l.coutKg==null ? '' : trNum(l.coutKg); if(!trNum(l.rouleaux)) l.rouleaux = ''; });
       const c = trVenteCalc(data);
