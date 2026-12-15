@@ -2642,8 +2642,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.5.3';
-const APP_BUILD = 195;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.5.4';
+const APP_BUILD = 196;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2777,6 +2777,43 @@ function el(html){
 
 // filet de sécurité : si un écran plante, on affiche un message au lieu d'une page vide (noire)
 let RENDER_ERR_N = 0;
+// ---- Touche Échap : on sort de là où on est (fenêtre ouverte → case ouverte → retour) ----
+function escVisible(x){ return !!x && x.getClientRects().length>0 && getComputedStyle(x).visibility!=='hidden'; }
+function escBtnTxt(b){ return String(b.textContent||'').replace(/\s+/g,' ').trim(); }
+function escCloseIn(root){
+  const bs = [...root.querySelectorAll('button')].filter(escVisible).filter(b=>!b.disabled);
+  const t = b=>escBtnTxt(b), ttl = b=>String(b.title||b.getAttribute('aria-label')||'');
+  const pick = bs.find(b=>/^(Fermer|Close)$/i.test(t(b)))
+    || bs.find(b=>/^← /.test(t(b)))
+    || bs.find(b=>/^Annuler$/i.test(t(b)) && !b.closest('tr,li,table'))
+    || bs.find(b=>b.classList.contains('td-close') || b.classList.contains('modal-x') || b.classList.contains('pop-back'))
+    || bs.find(b=>/^[✕×]$/.test(t(b)) && !/retirer|supprimer|enlever/i.test(ttl(b)) && !b.closest('tr,li,.smk-line,.sm-bl-line,.sm-type,.cat-gal'));
+  if(pick){ pick.click(); return true; }
+  return false;
+}
+function escHandle(){
+  // 1) fenêtre (modal) ouverte : la plus haute
+  const ovs = [...document.querySelectorAll('.modal-overlay')].filter(escVisible);
+  if(ovs.length){ const ov = ovs[ovs.length-1];
+    if(escCloseIn(ov)) return true;
+    ov.dispatchEvent(new MouseEvent('click', {bubbles:true})); return true; }
+  // 2) panneau flottant (tâches, popups…)
+  const pop = [...document.querySelectorAll('.td-close, .pop-back, .modal-x')].filter(escVisible).pop();
+  if(pop){ pop.click(); return true; }
+  // 3) case ouverte (Stock Market, admin, découpe…) : on la referme
+  const act = [...document.querySelectorAll('.icon-tile.active')].filter(escVisible).pop();
+  if(act){ act.click(); return true; }
+  // 4) bouton retour (← Départements, ← Mes départements…)
+  const back = [...document.querySelectorAll('button')].filter(b=>escVisible(b) && !b.disabled && /^← /.test(escBtnTxt(b)))[0];
+  if(back){ back.click(); return true; }
+  return false;
+}
+if(!window.__escBound){ window.__escBound = true;
+  document.addEventListener('keydown', e=>{
+    if(e.key!=='Escape' || e.defaultPrevented || e.isComposing) return;
+    try{ if(escHandle()){ e.preventDefault(); try{ document.activeElement && document.activeElement.blur && document.activeElement.blur(); }catch(_){} } }catch(err){ console.log('esc', err); }
+  });
+}
 function render(){
   try{ const r = renderApp(); RENDER_ERR_N = 0; return r; }
   catch(e){
@@ -6762,7 +6799,7 @@ function cliFinder(input, onPick){
   input.addEventListener('keydown', e=>{ if(dd.style.display==='none' || !items.length) return;
     if(e.key==='ArrowDown' || e.key==='ArrowUp'){ e.preventDefault(); hi = (hi + (e.key==='ArrowDown'?1:-1) + items.length) % items.length; mark(); }
     else if(e.key==='Enter'){ e.preventDefault(); e.stopImmediatePropagation(); pick(hi); }
-    else if(e.key==='Escape'){ close(); } }, true);
+    else if(e.key==='Escape'){ e.preventDefault(); close(); } }, true);
 }
 // liste déroulante longue : on ajoute une case pour taper le nom complet (au lieu de chercher lettre par lettre)
 function selFinder(sel, ph){
@@ -6782,7 +6819,7 @@ function selFinder(sel, ph){
   inp.addEventListener('input', draw); inp.addEventListener('focus', ()=>{ if(inp.value.trim()) draw(); }); inp.addEventListener('blur', ()=>setTimeout(close, 180));
   inp.addEventListener('keydown', e=>{ if(dd.style.display==='none' || !items.length) return;
     if(e.key==='ArrowDown' || e.key==='ArrowUp'){ e.preventDefault(); hi = (hi + (e.key==='ArrowDown'?1:-1) + items.length) % items.length; mark(); }
-    else if(e.key==='Enter'){ e.preventDefault(); pick(hi); } else if(e.key==='Escape') close(); });
+    else if(e.key==='Enter'){ e.preventDefault(); pick(hi); } else if(e.key==='Escape'){ e.preventDefault(); close(); } });
 }
 function cliFindGroup(nom, tel){ const tk = cliTelKey(tel), nk = normName(nom); if(!tk && !nk) return null; const gs = cliGroupsCached();
   return (tk && gs.find(g=>Array.from(g.tels).some(x=>cliTelKey(x)===tk))) || (nk && gs.find(g=>Array.from(g.noms).some(n=>normName(n)===nk))) || null; }
@@ -13305,7 +13342,7 @@ function renderModal(){
     inp.addEventListener('change', ()=>onchange(inp.value));
     inp.addEventListener('keydown', e=>{ if(dd.style.display==='none' || !items.length) return;
       if(e.key==='ArrowDown' || e.key==='ArrowUp'){ e.preventDefault(); hi = (hi + (e.key==='ArrowDown'?1:-1) + items.length) % items.length; mark(); }
-      else if(e.key==='Enter'){ e.preventDefault(); pick(hi); } else if(e.key==='Escape') close(); });
+      else if(e.key==='Enter'){ e.preventDefault(); pick(hi); } else if(e.key==='Escape'){ e.preventDefault(); close(); } });
     wrap.appendChild(inp); wrap.appendChild(dd);
     return wrap;
   }
