@@ -811,7 +811,7 @@ em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
 .cr-pour{margin:4px 0 10px}.cr-pour-b{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cr-pour-b button{text-align:left;border:2px solid #001D51;border-radius:12px;padding:8px 10px;background:#fff;color:#001D51;cursor:pointer;font:inherit}.cr-pour-b button b{display:block;font-size:13.5px}.cr-pour-b button span{font-size:11.5px;opacity:.75}.cr-pour-b button.on{background:#FFC933}.cr-cmd-box{border:2px dashed #C9B98F;border-radius:12px;padding:8px 10px;margin:0 0 10px}.cr-cmd-h{font-weight:800;margin-bottom:4px}.cr-cmd-hint{font-size:11.5px;opacity:.75;margin-top:4px}@media(max-width:560px){.cr-pour-b{grid-template-columns:1fr}}
 .lv-wrap table.main td{white-space:normal;vertical-align:top}.lv-wrap table.main td:first-child,.lv-wrap table.main td:nth-child(5){white-space:nowrap}.lv-wrap table.main td:nth-child(4){max-width:180px;min-width:110px}.lv-wrap table.main td:nth-child(6){min-width:130px;max-width:290px}.lv-wrap table.main td:last-child{min-width:240px}.lv-wrap table.main td:last-child .btn{white-space:nowrap}.lv-wrap .yal-hist{max-width:290px}.lv-wrap .lv-call{max-width:170px;width:100%}
 .lv-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.lv-tabs button{border:2px solid #001D51;border-radius:999px;padding:6px 12px;background:#fff;color:#001D51;font:inherit;font-weight:700;font-size:13px;cursor:pointer}.lv-tabs button.on{background:#FFC933}.lv-tabs button i{font-style:normal;background:#E0392D;color:#fff;border-radius:999px;padding:0 6px;margin-left:4px;font-size:11px}.lv-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.lv-q{flex:1 1 220px;min-width:0}.lv-call{max-width:190px}.lv-fee{font-size:13px;padding:6px 10px;border:2px dashed #C9B98F;border-radius:10px}.lv-items{display:flex;flex-direction:column;gap:6px}.lv-item{display:flex;gap:6px;align-items:center}.lv-item span{flex:1;min-width:0}.lv-item input{width:70px}.lv-opts{display:flex;flex-direction:column;gap:4px;font-size:13px}.lv-note{font-size:12.5px;margin-bottom:8px}.lv-reg{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.lv-reg select{width:auto;min-width:220px}
-.mat-prix{display:flex;align-items:center;gap:6px;margin:6px 0 2px;font-size:13px;font-weight:700;flex-wrap:wrap}.mat-prix input{width:110px}.mat-prix small{font-weight:500;opacity:.7}
+.mat-prix{display:flex;align-items:center;gap:6px;margin:6px 0 2px;font-size:13px;font-weight:700;flex-wrap:wrap}.mat-prix input{width:110px}.mat-prix select{width:auto;padding:4px 6px}.mat-prix small{font-weight:500;opacity:.7}
 .cx-ok{color:#1E7A34;font-weight:800}.cx-wait{color:#C2410C;font-weight:800}.cx-deb{font-size:12.5px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cx-deb input{width:auto;padding:4px 6px}.cx-all{margin:0 0 10px}.cx-all2{margin-right:8px}.cx-pper{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px;font-size:13px;font-weight:700}.cx-pper select{width:auto}.sm-mini>div.cx-alert b{color:#C2410C}
 .sm-mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 4px}
 .sm-mini>div{background:#fff;border:3px solid #001D51;border-radius:14px;padding:10px 12px;box-shadow:3px 3px 0 #001D51}
@@ -2646,8 +2646,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.6.0';
-const APP_BUILD = 202;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.6.1';
+const APP_BUILD = 203;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -5239,11 +5239,12 @@ function renderConsoPanel(){
     anyProd = true;
     const mine = comps.filter(x=>x.c.catalogueId===p.id);
     if((p.consoUnite||'kg')!=='kg'){
-      row(tp.tb, ['<b>'+esc(p.article)+'</b>', esc(p.consoMoyenne)+' '+esc(p.consoUnite)+' / pièce','—','—', String((DATA.commandes||[]).filter(c=>c.catalogueId===p.id).length), '<span style="color:var(--text-soft);font-size:12px;">unité « m » : comparaison impossible</span>'].concat(money?['—','—']:[]));
+      const pxm = tissuUnite(p.tissu)==='m' ? tissuPrix(p.tissu) : 0;
+      row(tp.tb, ['<b>'+esc(p.article)+'</b>', esc(p.consoMoyenne)+' '+esc(p.consoUnite)+' / pièce','—','—', String((DATA.commandes||[]).filter(c=>c.catalogueId===p.id).length), '<span style="color:var(--text-soft);font-size:12px;">unité « m » : comparaison impossible</span>'].concat(money?[pxm ? fmtDA(trNum(p.consoMoyenne)*pxm)+' prévu<br><small>'+esc(p.tissu)+' · '+fmtDA(pxm)+' / mètre</small>' : '<small>'+(tissuUnite(p.tissu)==='m'?'prix au mètre manquant':'tissu au kg')+'</small>','—']:[]));
       return;
     }
     if(!mine.length){
-      { const px = tissuPrix(p.tissu); row(tp.tb, ['<b>'+esc(p.article)+'</b>', fmtKg(p.consoMoyenne)+' kg / pièce','—','—','0','<span style="color:var(--text-soft);font-size:12px;">pas encore de données</span>'].concat(money?[px?fmtDA(trNum(p.consoMoyenne)*px)+' prévu':'<small>prix du tissu manquant</small>','—']:[])); }
+      { const px = tissuUnite(p.tissu)==='kg' ? tissuPrix(p.tissu) : 0; row(tp.tb, ['<b>'+esc(p.article)+'</b>', fmtKg(p.consoMoyenne)+' kg / pièce','—','—','0','<span style="color:var(--text-soft);font-size:12px;">pas encore de données</span>'].concat(money?[px?fmtDA(trNum(p.consoMoyenne)*px)+' prévu':'<small>'+(tissuUnite(p.tissu)==='m'?'tissu au mètre (conso en kg)':'prix du tissu manquant')+'</small>','—']:[])); }
       return;
     }
     const sumTot = mine.reduce((a,x)=>a+x.r.total,0), sumNb = mine.reduce((a,x)=>a+x.r.nb,0), sumAtt = mine.reduce((a,x)=>a+x.r.attendu,0);
@@ -5251,7 +5252,7 @@ function renderConsoPanel(){
     const pct = sumAtt>0 ? (sumTot-sumAtt)/sumAtt*100 : 0;
     const st = Math.abs(pct)<=seuil ? 'ok' : (pct>0?'sur':'sous');
     let mc = []; if(money){ const priced = mine.filter(x=>consoPrix(x.c)>0); if(priced.length){ const cAtt = priced.reduce((a,x)=>a+x.r.attendu*consoPrix(x.c),0), cReel = priced.reduce((a,x)=>a+x.r.total*consoPrix(x.c),0), nbP = priced.reduce((a,x)=>a+x.r.nb,0); const dif = cReel-cAtt;
-      mc = [(nbP?fmtDA(cAtt/nbP)+' → <b>'+fmtDA(cReel/nbP)+'</b>':'—')+(priced.length<mine.length?'<br><small>'+(mine.length-priced.length)+' commande(s) sans prix</small>':''), '<b style="color:'+(dif>0.5?'#A42834':'#1E7A34')+';">'+(dif>0?'+':'')+fmtDA(dif)+'</b>']; } else mc = ['<small>prix du tissu manquant</small>','—']; }
+      mc = [(nbP?fmtDA(cAtt/nbP)+' → <b>'+fmtDA(cReel/nbP)+'</b>':'—')+(priced.length<mine.length?'<br><small>'+(mine.length-priced.length)+' commande(s) sans prix</small>':''), '<b style="color:'+(dif>0.5?'#A42834':'#1E7A34')+';">'+(dif>0?'+':'')+fmtDA(dif)+'</b>']; } else mc = ['<small>'+(tissuUnite(p.tissu)==='m'?'tissu au mètre : conso mesurée en kg, coût non calculé':'prix du tissu manquant')+'</small>','—']; }
     row(tp.tb, ['<b>'+esc(p.article)+'</b>', fmtKg(p.consoMoyenne)+' kg / pièce', fmtKg(reel)+' kg / pièce', '<b style="color:'+(st==='ok'?'#1E7A34':'#A42834')+';">'+fmtSigned(pct,1)+' %</b>', String(mine.length), consoPill(st)].concat(mc));
   });
   if(!anyProd) root.appendChild(el('<div class="empty-msg" style="text-align:left;">Aucun produit du catalogue n\'a de consommation moyenne. Renseigne-la dans « Catalogue produits ».</div>'));
@@ -5269,12 +5270,12 @@ function renderConsoPanel(){
       box.appendChild(el('<div class="'+(dif>0.5?'cx-alert':'')+'"><b>'+(dif>0?'+':'')+fmtDA(dif)+'</b><span>Écart total en DA</span></div>'));
       box.appendChild(el('<div class="'+(sur>0.5?'cx-alert':'')+'"><b>'+fmtDA(sur)+'</b><span>Argent perdu en surconsommation</span></div>'));
       root.appendChild(box);
-      if(pr.length<comps.length) root.appendChild(el('<div class="empty-msg" style="text-align:left;padding:4px 0 8px;">'+(comps.length-pr.length)+' commande(s) sans prix de tissu : ajoute le prix dans « Matières premières → Tissus & couleurs ».</div>')); }
+      if(pr.length<comps.length){ const nM = comps.filter(x=>tissuUnite(x.c.tissu)==='m').length, nS = comps.length-pr.length-nM; root.appendChild(el('<div class="empty-msg" style="text-align:left;padding:4px 0 8px;">'+(nS>0?nS+' commande(s) sans prix de tissu : ajoute le prix dans « Matières premières → Tissus & couleurs ». ':'')+(nM>0?nM+' commande(s) en tissu vendu au mètre (KAWI, NAPOLI…) : la consommation est mesurée en kg, leur coût n’est pas compté ici.':'')+'</div>')); } }
     const tc = table(['Référence','Produit','Attendu','Réel','Écart','Écart %','Statut'].concat(money?['Tissu · prix / kg','Coût réel','Écart en DA']:[]));
     comps.sort((a,b)=>Math.abs(b.r.pct)-Math.abs(a.r.pct)).forEach(x=>{
       const col = x.r.status==='ok' ? '#1E7A34' : '#A42834';
       const px = consoPrix(x.c), dDA = x.r.ecart*px;
-      row(tc.tb, ['<b>'+esc(x.c.reference)+'</b>', esc(x.c.article), fmtKg(x.r.attendu)+' kg', fmtKg(x.r.total)+' kg', '<span style="color:'+col+';">'+fmtSigned(x.r.ecart,2)+' kg</span>', '<b style="color:'+col+';">'+fmtSigned(x.r.pct,1)+' %</b>', consoPill(x.r.status)].concat(money?[esc(x.c.tissu||'—')+'<br><small>'+(px?fmtDA(px)+' / kg':'prix manquant')+'</small>', px?fmtDA(x.r.total*px):'—', px?'<b style="color:'+(dDA>0.5?'#A42834':'#1E7A34')+';">'+(dDA>0?'+':'')+fmtDA(dDA)+'</b>':'—']:[]));
+      row(tc.tb, ['<b>'+esc(x.c.reference)+'</b>', esc(x.c.article), fmtKg(x.r.attendu)+' kg', fmtKg(x.r.total)+' kg', '<span style="color:'+col+';">'+fmtSigned(x.r.ecart,2)+' kg</span>', '<b style="color:'+col+';">'+fmtSigned(x.r.pct,1)+' %</b>', consoPill(x.r.status)].concat(money?[esc(x.c.tissu||'—')+'<br><small>'+(px?fmtDA(px)+' / kg':(tissuUnite(x.c.tissu)==='m'?'au mètre (pas de calcul en kg)':'prix manquant'))+'</small>', px?fmtDA(x.r.total*px):'—', px?'<b style="color:'+(dDA>0.5?'#A42834':'#1E7A34')+';">'+(dDA>0?'+':'')+fmtDA(dDA)+'</b>':'—']:[]));
     });
     root.appendChild(tc.wrap);
   }
@@ -17524,7 +17525,11 @@ function renderMatieres(){
 }
 // ---- prix des tissus (DA par kg) : servent au coût dans « Consommation tissu » ----
 function tissuPrix(name){ const m = (DATA.lists||{}).tissuPrix || {}; return trNum(m[String(name||'').trim().toUpperCase()]); }
-function consoPrix(c){ return tissuPrix(c && c.tissu); }
+// unité du prix : 'kg' (par défaut) ou 'm' (au mètre). KAWI et NAPOLI sont vendus au mètre.
+function tissuUnite(name){ const k = String(name||'').trim().toUpperCase(); const m = (DATA.lists||{}).tissuUnite || {}; if(m[k]) return m[k]; return /KAWI|NAPOLI/.test(k) ? 'm' : 'kg'; }
+function tissuUniteLbl(u){ return u==='m' ? 'mètre' : 'kg'; }
+// la consommation est mesurée en kg : le coût n'est calculé que pour les tissus vendus au kg
+function consoPrix(c){ return tissuUnite(c && c.tissu)==='kg' ? tissuPrix(c && c.tissu) : 0; }
 function fmtQ(n){ return (Number(n)||0).toLocaleString('fr-FR',{maximumFractionDigits:2}); }
 function matTissus(wrap){
   const bar = el('<div class="mat-bar"></div>');
@@ -17557,8 +17562,10 @@ function matTissus(wrap){
       if(!cols.length) sw.appendChild(el('<span style="font-size:12px;opacity:.6;">Aucune couleur</span>'));
       card.appendChild(sw);
       if(view.role==='admin'){ const pr = el('<div class="mat-prix"><span>Prix :</span></div>'); const pi = document.createElement('input'); pi.type = 'number'; pi.min = '0'; pi.step = 'any'; pi.className = 'mat-in sm'; pi.placeholder = '0'; pi.value = tissuPrix(t) || ''; pi.setAttribute('data-prix', t);
-        pi.onchange = ()=>{ DATA.lists.tissuPrix = DATA.lists.tissuPrix || {}; DATA.lists.tissuPrixLe = DATA.lists.tissuPrixLe || {}; const v = trNum(pi.value); if(v>0){ DATA.lists.tissuPrix[t] = v; DATA.lists.tissuPrixLe[t] = psNow(); } else { delete DATA.lists.tissuPrix[t]; } saveState('Prix du tissu '+t+' : '+(v>0?fmtDA(v)+' / kg':'retiré')); };
-        pr.appendChild(pi); pr.appendChild(el('<span>DA / kg</span>')); const le = (DATA.lists.tissuPrixLe||{})[t]; if(le) pr.appendChild(el('<small>depuis le '+esc(fmtDate(String(le).slice(0,10)))+'</small>')); card.appendChild(pr); }
+        pi.onchange = ()=>{ DATA.lists.tissuPrix = DATA.lists.tissuPrix || {}; DATA.lists.tissuPrixLe = DATA.lists.tissuPrixLe || {}; const v = trNum(pi.value); if(v>0){ DATA.lists.tissuPrix[t] = v; DATA.lists.tissuPrixLe[t] = psNow(); } else { delete DATA.lists.tissuPrix[t]; } saveState('Prix du tissu '+t+' : '+(v>0?fmtDA(v)+' / '+tissuUniteLbl(tissuUnite(t)):'retiré')); };
+        pr.appendChild(pi); pr.appendChild(el('<span>DA /</span>'));
+        const us = document.createElement('select'); us.className = 'mat-unit'; us.setAttribute('data-unite', t); [['kg','kg'],['m','mètre']].forEach(([k,l])=>{ const o = new Option(l, k); if(tissuUnite(t)===k) o.selected = true; us.appendChild(o); });
+        us.onchange = ()=>{ DATA.lists.tissuUnite = DATA.lists.tissuUnite || {}; DATA.lists.tissuUnite[t] = us.value; saveState('Tissu '+t+' : prix au '+tissuUniteLbl(us.value)); }; pr.appendChild(us); const le = (DATA.lists.tissuPrixLe||{})[t]; if(le) pr.appendChild(el('<small>depuis le '+esc(fmtDate(String(le).slice(0,10)))+'</small>')); card.appendChild(pr); }
       const row = el('<div class="mat-addrow"></div>');
       const ci = document.createElement('input'); ci.placeholder='+ couleur'; ci.className='mat-in sm';
       const cb = el('<button class="btn small">Ajouter</button>');
@@ -17661,7 +17668,7 @@ function renderMatEdit(){
     if(e.kind!=='taille') v = v.toUpperCase();
     if(v===e.old){ close(); return; }
     if(e.kind==='couleur'){ const l = DATA.lists.tissus[e.tissu]||[]; if(l.indexOf(v)>=0){ alert('Cette couleur existe déjà pour ce tissu.'); return; } DATA.lists.tissus[e.tissu] = l.map(z=>z===e.old?v:z); view.matEdit=null; saveState('Couleur modifiée : '+e.old+' → '+v); }
-    if(e.kind==='tissu'){ if(DATA.lists.tissus[v]){ alert('Ce tissu existe déjà.'); return; } const nt = {}; Object.keys(DATA.lists.tissus).forEach(k=>{ nt[k===e.old?v:k] = DATA.lists.tissus[k]; }); DATA.lists.tissus = nt; if(DATA.lists.tissuPrix && DATA.lists.tissuPrix[e.old]!=null){ DATA.lists.tissuPrix[v] = DATA.lists.tissuPrix[e.old]; delete DATA.lists.tissuPrix[e.old]; } (DATA.catalogue||[]).forEach(p=>{ if(String(p.tissu||'').toUpperCase()===String(e.old).toUpperCase()){ p.tissu = v; p.modifieLe = new Date().toISOString(); } }); view.matEdit=null; saveState('Tissu renommé : '+e.old+' → '+v); }
+    if(e.kind==='tissu'){ if(DATA.lists.tissus[v]){ alert('Ce tissu existe déjà.'); return; } const nt = {}; Object.keys(DATA.lists.tissus).forEach(k=>{ nt[k===e.old?v:k] = DATA.lists.tissus[k]; }); DATA.lists.tissus = nt; if(DATA.lists.tissuPrix && DATA.lists.tissuPrix[e.old]!=null){ DATA.lists.tissuPrix[v] = DATA.lists.tissuPrix[e.old]; delete DATA.lists.tissuPrix[e.old]; } if(DATA.lists.tissuUnite && DATA.lists.tissuUnite[e.old]){ DATA.lists.tissuUnite[v] = DATA.lists.tissuUnite[e.old]; delete DATA.lists.tissuUnite[e.old]; } (DATA.catalogue||[]).forEach(p=>{ if(String(p.tissu||'').toUpperCase()===String(e.old).toUpperCase()){ p.tissu = v; p.modifieLe = new Date().toISOString(); } }); view.matEdit=null; saveState('Tissu renommé : '+e.old+' → '+v); }
     if(e.kind==='taille'){ if(DATA.lists.tailles.indexOf(v)>=0){ alert('Cette taille existe déjà.'); return; } DATA.lists.tailles = DATA.lists.tailles.map(z=>z===e.old?v:z); (DATA.catalogue||[]).forEach(p=>{ if(Array.isArray(p.tailles)) p.tailles = p.tailles.map(z=>z===e.old?v:z); }); view.matEdit=null; saveState('Taille modifiée : '+e.old+' → '+v); }
   };
   inp.onkeydown = ev=>{ if(ev.key==='Enter') save.onclick(); };
