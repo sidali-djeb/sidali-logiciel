@@ -812,6 +812,7 @@ em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
 .lv-wrap table.main td{white-space:normal;vertical-align:top}.lv-wrap table.main td:first-child,.lv-wrap table.main td:nth-child(5){white-space:nowrap}.lv-wrap table.main td:nth-child(4){max-width:180px;min-width:110px}.lv-wrap table.main td:nth-child(6){min-width:130px;max-width:290px}.lv-wrap table.main td:last-child{min-width:240px}.lv-wrap table.main td:last-child .btn{white-space:nowrap}.lv-wrap .yal-hist{max-width:290px}.lv-wrap .lv-call{max-width:170px;width:100%}
 .lv-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.lv-tabs button{border:2px solid #001D51;border-radius:999px;padding:6px 12px;background:#fff;color:#001D51;font:inherit;font-weight:700;font-size:13px;cursor:pointer}.lv-tabs button.on{background:#FFC933}.lv-tabs button i{font-style:normal;background:#E0392D;color:#fff;border-radius:999px;padding:0 6px;margin-left:4px;font-size:11px}.lv-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.lv-q{flex:1 1 220px;min-width:0}.lv-call{max-width:190px}.lv-fee{font-size:13px;padding:6px 10px;border:2px dashed #C9B98F;border-radius:10px}.lv-items{display:flex;flex-direction:column;gap:6px}.lv-item{display:flex;gap:6px;align-items:center}.lv-item span{flex:1;min-width:0}.lv-item input{width:70px}.lv-opts{display:flex;flex-direction:column;gap:4px;font-size:13px}.lv-note{font-size:12.5px;margin-bottom:8px}.lv-reg{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.lv-reg select{width:auto;min-width:220px}
 .mat-prix{display:flex;align-items:center;gap:6px;margin:6px 0 2px;font-size:13px;font-weight:700;flex-wrap:wrap}.mat-prix input{width:110px}.mat-prix select{width:auto;padding:4px 6px}.mat-prix small{font-weight:500;opacity:.7}
+.ps-orig-tag{display:inline-block;font-size:10.5px;font-weight:800;border:1.5px solid #001D51;border-radius:999px;padding:0 7px;margin-top:2px}.ps-q-f{flex:1 1 200px;min-width:0}
 .cx-ok{color:#1E7A34;font-weight:800}.cx-wait{color:#C2410C;font-weight:800}.cx-deb{font-size:12.5px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cx-deb input{width:auto;padding:4px 6px}.cx-all{margin:0 0 10px}.cx-all2{margin-right:8px}.cx-pper{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px;font-size:13px;font-weight:700}.cx-pper select{width:auto}.sm-mini>div.cx-alert b{color:#C2410C}
 .sm-mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 4px}
 .sm-mini>div{background:#fff;border:3px solid #001D51;border-radius:14px;padding:10px 12px;box-shadow:3px 3px 0 #001D51}
@@ -2646,8 +2647,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.6.1';
-const APP_BUILD = 203;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.6.2';
+const APP_BUILD = 204;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -15594,6 +15595,9 @@ function psRepStats(body, period){
   const h = el('<div></div>'); body.appendChild(h);
   all.slice(0, 40).forEach(x=>h.appendChild(psRepRow(x.j, x.r)));
 }
+// d'où vient la commande de personnalisation
+const PS_ORIG = [['bl','Bon de livraison (BL)'],['vente','Vente comptoir'],['web','Commande B2B / B2C'],['cmd','Commande Confection'],['crea','Créa (prototype / échantillon)'],['direct','Saisie directe']];
+function psOrigine(j){ if(j.blId) return 'bl'; if(j.venteId) return 'vente'; if(j.cwId) return 'web'; if(j.cmdId) return 'cmd'; if(j.crId || j.esId) return 'crea'; return 'direct'; }
 function psPanelJobs(panel, tech){
   psSuiteBlock(panel);
   psRepBlock(panel, tech);
@@ -15608,12 +15612,21 @@ function psPanelJobs(panel, tech){
   { const tf = document.createElement('select'); tf.className='cat-act-sel'; view.perso.typeF = view.perso.typeF || '';
     [['','Commandes + échantillons'],['commande','Commandes seulement'],['echantillon','Échantillons seulement']].forEach(([v,l])=>{ const op=document.createElement('option'); op.value=v; op.textContent=l; if(v===view.perso.typeF) op.selected=true; tf.appendChild(op); });
     tf.onchange = ()=>{ view.perso.typeF = tf.value; render(); }; row.appendChild(tf); }
+  if(!tech){ const xf = document.createElement('select'); xf.className='cat-act-sel ps-tech-f'; view.perso.techF = view.perso.techF || '';
+    [['','Toutes les techniques']].concat(Object.keys(PS_TECH).map(k=>[k, PS_TECH[k].label])).forEach(([v,l])=>{ const n = v ? p.jobs.filter(j=>psHas(j,v)).length : p.jobs.length; const op=document.createElement('option'); op.value=v; op.textContent=l+' ('+n+')'; if(v===view.perso.techF) op.selected=true; xf.appendChild(op); });
+    xf.onchange = ()=>{ view.perso.techF = xf.value; render(); }; row.appendChild(xf); }
+  { const of = document.createElement('select'); of.className='cat-act-sel ps-orig-f'; view.perso.origF = view.perso.origF || '';
+    [['','Toutes les provenances']].concat(PS_ORIG).forEach(([v,l])=>{ const n = v ? p.jobs.filter(j=>psOrigine(j)===v).length : p.jobs.length; const op=document.createElement('option'); op.value=v; op.textContent=l+' ('+n+')'; if(v===view.perso.origF) op.selected=true; of.appendChild(op); });
+    of.onchange = ()=>{ view.perso.origF = of.value; render(); }; row.appendChild(of); }
+  { const qi = document.createElement('input'); qi.className = 'ps-q-f'; qi.placeholder = 'Rechercher : PS0…, client, BL-…, article'; qi.value = view.perso.qF || ''; qi.onchange = ()=>{ view.perso.qF = qi.value; render(); }; row.appendChild(qi); }
   { const bx = el('<div style="display:flex;gap:6px;flex-wrap:wrap;"></div>');
     bx.appendChild(trBtn('+ Nouvelle commande'+(tech?' '+PS_TECH[tech].label:''), ()=>{ view.psModal = {type:'job', mode:'create', data:psBlankJob(tech||'dtf')}; render(); }, true));
     bx.appendChild(trBtn('+ Nouvel échantillon', ()=>{ const d = psBlankJob(tech||'dtf'); d.type = 'echantillon'; d.quantite = 1; view.psModal = {type:'job', mode:'create', data:d}; render(); }));
     row.appendChild(bx); }
   body.appendChild(row);
-  let jobs = p.jobs.filter(j=>(!tech || psHas(j,tech)) && (!view.perso.typeF || (view.perso.typeF==='echantillon' ? psIsEch(j) : !psIsEch(j))));
+  const techF = tech || view.perso.techF || '', origF = view.perso.origF || '', qF = normName(view.perso.qF||'');
+  let jobs = p.jobs.filter(j=>(!techF || psHas(j,techF)) && (!origF || psOrigine(j)===origF) && (!view.perso.typeF || (view.perso.typeF==='echantillon' ? psIsEch(j) : !psIsEch(j)))
+    && (!qF || normName([j.ref, j.client, j.article, j.blNo, j.venteRef, j.cwRef, j.cmdRef, j.notes].join(' ')).indexOf(qF)>=0));
   const fl = view.perso.filtre;
   jobs = jobs.filter(j=> fl==='tout' ? true : fl==='encours' ? !psLivre(j) : fl==='retard' ? psRetard(j) : fl==='alivrer' ? (psDone(j) && !psLivre(j)) : psLivre(j));
   jobs.sort(psNewestFirst);
@@ -15634,7 +15647,8 @@ function psPanelJobs(panel, tech){
     if(j.termineLe) selBox.appendChild(el('<div style="font-size:10px;margin-top:3px;">Terminée le '+fmtDT(j.termineLe)+'</div>'));
     if(j.envoiLe) selBox.appendChild(el('<div style="font-size:10px;">Envoyée '+PS_DEST[j.destination]+' le '+fmtDT(j.envoiLe)+(j.recuLe?' · <b>reçue</b> le '+fmtDT(j.recuLe):' · <b style="color:#E0392D">pas encore reçue</b>')+'</div>'));
     const total = psTotal(j), rest = total - trNum(j.paye);
-    return ['<b>'+esc(j.ref)+'</b>'+psEchTag(j,true)+(psRepQteOpen(j)?'<br><span class="ps-rep-tag">⚠ '+psRepQteOpen(j)+' à refaire</span>':'')+(psSuite(j)?'<br><span class="es-suite-tag'+(j.suite.jobId?' ok':(psAValider(j)?' wait':''))+'">'+(j.suite.jobId?'✓ Commande '+esc(j.suite.jobRef||''):(j.suite.refuse?'Commande non lancée':(psAValider(j)?'⏳ Commande à valider ('+esc(trNum(j.suite.quantite))+' pcs)':'→ puis commande de '+esc(trNum(j.suite.quantite))+' pcs')))+'</span>':'')+(j.urgent?' <span class="pill" style="background:#FF5A4D;color:#fff;padding:1px 6px;border-radius:8px;font-size:10px;">URGENT</span>':'')+(j.cmdRef?'<br><span style="font-size:11px">cmd '+esc(j.cmdRef)+'</span>':''),
+    const og = psOrigine(j), ogTxt = og==='vente' ? '🛒 '+(j.venteRef||'Vente comptoir') : og==='web' ? '🌐 '+(j.cwRef||'B2B/B2C') : og==='crea' ? 'Créa' : '';   // BL et Confection sont déjà affichés
+    return ['<b>'+esc(j.ref)+'</b>'+(ogTxt?'<br><span class="ps-orig-tag">'+esc(ogTxt)+'</span>':'')+psEchTag(j,true)+(psRepQteOpen(j)?'<br><span class="ps-rep-tag">⚠ '+psRepQteOpen(j)+' à refaire</span>':'')+(psSuite(j)?'<br><span class="es-suite-tag'+(j.suite.jobId?' ok':(psAValider(j)?' wait':''))+'">'+(j.suite.jobId?'✓ Commande '+esc(j.suite.jobRef||''):(j.suite.refuse?'Commande non lancée':(psAValider(j)?'⏳ Commande à valider ('+esc(trNum(j.suite.quantite))+' pcs)':'→ puis commande de '+esc(trNum(j.suite.quantite))+' pcs')))+'</span>':'')+(j.urgent?' <span class="pill" style="background:#FF5A4D;color:#fff;padding:1px 6px;border-radius:8px;font-size:10px;">URGENT</span>':'')+(j.cmdRef?'<br><span style="font-size:11px">cmd '+esc(j.cmdRef)+'</span>':''),
       esc(j.client||'—')+(psCommercialName(j)?'<br>'+psComTag(j,true):''), '<span class="pill" style="background:'+psTechColor(j)+';color:#001D51;">'+psTechLabel(j)+'</span>',
       esc(j.article||'—')+((j.tissu||j.couleurSupport)?'<br><span style="font-size:11px">'+esc([j.tissu, j.couleurSupport].filter(Boolean).join(' '))+((j.tissusSup||[]).length?' + '+(j.tissusSup||[]).map(t=>esc(t.tissu)).join(', '):'')+'</span>':''), esc(j.quantite||'—'), psZonesText(j),
       (()=>{ const dl = psDelai(j); if(!dl) return '—'; return fmtDate(j.finPrevue)+'<br><span style="font-size:11px;font-weight:700;color:'+(dl.late?'#E0392D':(dl.done?'#1E7A34':'#001D51'))+'">'+dl.txt+'</span>'; })(),
