@@ -2521,6 +2521,7 @@ function logoEl(height, onDark){
 const STATUS_OPTIONS = ["En attente","En cours","Prête","Problème","Tissu non disponible","Annulée"];
 // liste des problèmes proposés à chaque département (+ « Autre » à écrire)
 const PROB_LISTE = {
+  trace: ['Patron pas encore numérisé','Patron ou gabarit manquant','Largeur du tissu différente','Information manquante sur la commande (tailles, couleurs)','Tissu pas encore arrivé','Logiciel / table de tracé en panne'],
   decoupe: ['Manque de tissu','Défaut dans le tissu (trou, tache, défaut de tricot)','Couleur du tissu différente','Erreur de patron / gabarit','Mesures ou tailles incorrectes','Machine de coupe en panne','Fournitures manquantes'],
   confection: ['Pièces coupées manquantes','Erreur de découpe','Machine en panne','Manque de fil ou de fournitures','Défaut de couture','Manque de personnel'],
   emballage: ['Manque d’emballage / étiquettes','Pièces défectueuses','Quantité manquante','Erreur de taille ou de couleur']
@@ -2536,7 +2537,7 @@ function dateLock(inp, saved){
   return inp;
 }
 function dateLockWrap(wrap, saved){ if(wrap) dateLock(wrap.querySelector('input[type=date]'), saved); return wrap; }
-function probActifs(c){ return ['decoupe','confection','emballage'].filter(k=>c[k] && c[k].statut==='Problème').map(k=>({dept:DEPT_LABEL[k], p:c[k].probleme||{type:'Non précisé'}})); }
+function probActifs(c){ return ['trace','decoupe','confection','emballage'].filter(k=>c[k] && c[k].statut==='Problème').map(k=>({dept:DEPT_LABEL[k], p:c[k].probleme||{type:'Non précisé'}})); }
 function probTexte(p){ if(!p) return ''; return (p.type && p.type!=='Autre' ? p.type : 'Autre')+(p.detail ? ' — '+p.detail : ''); }
 // Thin-line, single-color icon set (in the spirit of the outline icon pack
 // the user shared) — hand-drawn here as inline SVG so the page stays fully
@@ -2649,8 +2650,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.6.5';
-const APP_BUILD = 207;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.6.6';
+const APP_BUILD = 208;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -4783,7 +4784,7 @@ function renderDeptDetails(c, dept){
 }
 
 // ===================== TRACÉ (placement avant la découpe) =====================
-const TRACE_STATUTS = ['En attente','En cours','Prête'];
+const TRACE_STATUTS = ['En attente','En cours','Prête','Problème'];
 function tissuLargeur(name){ const m = (DATA.lists||{}).tissuLargeur || {}; return trNum(m[String(name||'').trim().toUpperCase()]); }
 // calculs du placement : métrage = (longueur réelle + marge) × nombre de plis ; poids = métrage × laize × GSM
 function traceCalc(c, t){
@@ -13348,11 +13349,11 @@ function renderOrderView(){
   const tl = el('<div class="ov-steps"></div>');
   rows.forEach(r=>{ tl.appendChild(el('<div class="ov-step"><span class="pill '+r[2]+'">'+r[0]+'</span><div>'+r[1]+'</div></div>')); });
   m.appendChild(tl);
-  { const H = []; [['Découpe',d],['Confection',f],['Emballage',e]].forEach(([lb,o])=>(o.histo||[]).forEach(x=>H.push({lb, x})));
+  { const H = []; (c.trace?[['Tracé',c.trace]]:[]).concat([['Découpe',d],['Confection',f],['Emballage',e]]).forEach(([lb,o])=>(o.histo||[]).forEach(x=>H.push({lb, x})));
     if(H.length){ H.sort((a,b)=>String(b.x.le).localeCompare(String(a.x.le)));
       m.appendChild(el('<div class="grp-head" style="background:#4A6C6F;margin-top:14px">Qui a fait quoi (historique)</div>'));
       m.appendChild(el('<div class="ov-histo">'+H.slice(0,40).map(h=>'<div><b>'+esc(fmtDT(h.x.le))+'</b> · '+esc(h.lb)+' : '+(h.x.de?esc(h.x.de)+' → ':'')+'<b>'+esc(h.x.statut||'')+'</b> · par <b>'+esc(who(h.x.par)||'—')+'</b></div>').join('')+'</div>')); } }
-  { const hist = []; [['decoupe',d],['confection',f],['emballage',e]].forEach(([k,o])=>(o.problemes||[]).forEach(p=>hist.push({k:k, p:p}))); if(hist.length){ m.appendChild(el('<div class="grp-head" style="background:#E0392D;margin-top:14px">Problèmes signalés ('+hist.length+')</div>')); const hb = el('<div class="prob-hist"></div>'); hist.sort((a,b)=>String(b.p.le||'').localeCompare(String(a.p.le||''))).forEach(x=>hb.appendChild(el('<div class="'+(x.p.resoluLe?'ok':'')+'"><b>'+esc(DEPT_LABEL[x.k])+'</b> · '+fmtDT(x.p.le)+(x.p.par?' · '+esc(who(x.p.par)):'')+' : '+esc(probTexte(x.p))+(x.p.resoluLe?' <span>✓ réglé le '+fmtDT(x.p.resoluLe)+'</span>':' <span class="en">en cours</span>')+'</div>'))); m.appendChild(hb); } }
+  { const hist = []; (c.trace?[['trace',c.trace]]:[]).concat([['decoupe',d],['confection',f],['emballage',e]]).forEach(([k,o])=>(o.problemes||[]).forEach(p=>hist.push({k:k, p:p}))); if(hist.length){ m.appendChild(el('<div class="grp-head" style="background:#E0392D;margin-top:14px">Problèmes signalés ('+hist.length+')</div>')); const hb = el('<div class="prob-hist"></div>'); hist.sort((a,b)=>String(b.p.le||'').localeCompare(String(a.p.le||''))).forEach(x=>hb.appendChild(el('<div class="'+(x.p.resoluLe?'ok':'')+'"><b>'+esc(DEPT_LABEL[x.k])+'</b> · '+fmtDT(x.p.le)+(x.p.par?' · '+esc(who(x.p.par)):'')+' : '+esc(probTexte(x.p))+(x.p.resoluLe?' <span>✓ réglé le '+fmtDT(x.p.resoluLe)+'</span>':' <span class="en">en cours</span>')+'</div>'))); m.appendChild(hb); } }
 
   // ---- produit : tissu, couleurs × tailles ----
   m.appendChild(el('<div class="grp-head" style="background:#B8860B;margin-top:14px">Produit</div>'));
@@ -13395,7 +13396,7 @@ function orderEtat(c){
   const d=c.decoupe||{}, f=c.confection||{}, e=c.emballage||{}, st=c.stock||{};
   if([d,f,e].some(x=>x.statut==='Annulée')) return {key:'annulee',label:'Annulée',cls:'annulee'};
   if(st.quantiteRecue!=='' && st.quantiteRecue!=null) return {key:'recue',label:'Reçue en stock',cls:'prete'};
-  const prob = [['Découpe',d],['Confection',f],['Emballage',e]].find(x=>x[1].statut==='Problème' || x[1].statut==='Tissu non disponible');
+  const prob = (c.trace?[['Tracé',c.trace]]:[]).concat([['Découpe',d],['Confection',f],['Emballage',e]]).find(x=>x[1].statut==='Problème' || x[1].statut==='Tissu non disponible');
   if(prob) return {key:'probleme',label:(prob[1].statut==='Problème'?'Problème':'Tissu manquant')+' · '+prob[0],cls:'probleme'};
   if(e.statut==='Prête') return {key:'emballee',label:'Emballée · attente stock',cls:'cours'};
   if(e.statut==='En cours') return {key:'emballage',label:'En emballage',cls:'cours'};
