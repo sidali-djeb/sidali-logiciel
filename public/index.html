@@ -2657,8 +2657,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.7.5';
-const APP_BUILD = 217;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.7.6';
+const APP_BUILD = 218;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -8653,6 +8653,9 @@ async function lvSync(list){
     try{ const j = await lvApi('track', {trackings:part.map(c=>c.tracking)});
       part.forEach(c=>{ const x = (j.results||{})[String(c.tracking).toLowerCase()]; if(!x) return; c.checkedLe = psNow();
         if(x.label) c.label_url = x.label; if(x.fee!=null && isFinite(Number(x.fee))) c.delivery_fee = Number(x.fee);
+        if(x.price!=null && isFinite(Number(x.price)) && Math.round(Number(x.price))!==Math.round(trNum(c.price))){ const op = trNum(c.price); c.price = Math.round(Number(x.price)); ch++; lvEvent(c, 'Prix mis à jour depuis Yalidine : '+fmtDA(op)+' → '+fmtDA(c.price)); }
+        if(x.freeshipping!=null && !!x.freeshipping!==!!c.freeshipping){ c.freeshipping = !!x.freeshipping; ch++; lvEvent(c, 'Livraison gratuite '+(c.freeshipping?'activée':'désactivée')+' sur Yalidine'); }
+        if(x.declared_value!=null && isFinite(Number(x.declared_value))) c.declared_value = Math.round(Number(x.declared_value));
         const yh = (x.histo||[]).map(h=>Object.assign({}, h)); const appH = (c.histo||[]).filter(h=>h.app); c.histo = yh.concat(appH).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
         if(x.status && x.status!==c.last_status){ ch++; const old = c.status; c.last_status = x.status; c.last_date = x.date||''; const m = lvMap(x.status);
           if(m && c.status!=='cancelled'){ c.status = m; if(m==='delivered' && !c.delivered_at) c.delivered_at = x.date || psNow(); if(m==='returned' && !c.returned_at) c.returned_at = x.date || psNow(); if(m==='cancelled' && old!=='cancelled') lvRestock(c, 'Annulation colis '+c.ref); }
@@ -8769,7 +8772,7 @@ function renderLvModal(){
     if(!d.wilaya_name || !d.commune_name){ alert('Choisis la wilaya et la commune.'); return false; }
     if(d.is_stopdesk && !d.stopdesk_id){ alert('Choisis le bureau Yalidine.'); return false; }
     if(!String(d.product_list||'').trim()){ alert('Écris le contenu du colis.'); return false; }
-    d.price = Math.round(trNum(d.price)); d.declared_value = Math.round(trNum(d.declared_value) || d.price); if(d.price>150000 || d.declared_value>150000){ alert('Montant maximum : 150 000 DA (limite Yalidine).'); return false; }
+    d.price = Math.round(trNum(d.price)); d.declared_value = Math.round(trNum(d.declared_value) || d.price); if(!(d.price>0) && !confirm('Prix de la commande = 0 DA : Yalidine n’encaissera rien chez le client. Continuer quand même ?')) return false; if(d.price>150000 || d.declared_value>150000){ alert('Montant maximum : 150 000 DA (limite Yalidine).'); return false; }
     if(!d.noStock){ const map = smStockMap(); const bad = (d.items||[]).find(l=>trNum(l.qte) > (map[l.varId]||0)); if(bad){ alert('Stock insuffisant : '+bad.nom+' '+(bad.label||'')+' ('+Math.max(0,map[bad.varId]||0)+' en stock).'); return false; } }
     return true; };
   const store = ()=>{ if(!d.ref) d.ref = lvNextRef(); const L = lvColis(); const i = L.findIndex(x=>x.id===d.id); if(i>=0) L[i] = d; else { lvEvent(d, d.blNo ? 'Colis créé depuis '+d.blNo : 'Colis créé'); L.push(d); } return L.find(x=>x.id===d.id); };
