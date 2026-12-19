@@ -2657,8 +2657,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.7.3';
-const APP_BUILD = 215;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.7.4';
+const APP_BUILD = 216;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -7979,6 +7979,7 @@ function smBLPrix(d, varId){ const r = smVar(varId); return r ? smPrix(r.p, r.v,
 function smBLDispo(d, varId){ const b = d.editId ? smBLs().find(x=>x.id===d.editId) : null; const o = b ? smBLOldQty(b) : {}; return (smStockMap()[varId]||0) + (o[varId]||0); }
 function smBLAdd(d, varId, n, force){
   const r = smVar(varId); if(!r) return false;
+  if(view.role!=='admin') d.stock = true;
   const l = d.lignes.find(x=>x.varId===varId);
   if(d.stock!==false && !force){ const dispo = smBLDispo(d, varId), cur = l ? trNum(l.qte) : 0; if(cur + (n||1) > dispo){ showToast('⚠ Stock insuffisant : '+r.p.nom+' '+smVarLabel(r.v)+' ('+Math.max(0,dispo)+' en stock)'); return false; } }
   if(l) l.qte = trNum(l.qte) + 1; else d.lignes.push({prodId:r.p.id, varId, nom:r.p.nom, label:smVarLabel(r.v), sku:r.v.sku||'', qte:1, prix:smBLPrix(d, varId), cout:smCout(r.p, r.v)});
@@ -7986,6 +7987,7 @@ function smBLAdd(d, varId, n, force){
 }
 function renderSmBlNew(){
   const d = view.smBlNew; const s = SMD(); const map = smStockMap();
+  if(view.role!=='admin') d.stock = true;   // 2.7.4 : seul l'admin peut faire un BL sans sortie de stock — les autres ne voient jamais les articles à 0
   const overlay = el('<div class="modal-overlay"></div>'); const m = el('<div class="modal sm-bl-modal"></div>'); overlay.appendChild(m);
   const editB = d.editId ? smBLs().find(x=>x.id===d.editId) : null;
   const close = ()=>{ if(d.lignes.length && !confirm(editB ? 'Fermer sans enregistrer les modifications ?' : 'Fermer sans enregistrer ce bon de livraison ?')) return; view.smBlNew = null; if(editB) view.smBlView = editB.id; render(); };
@@ -8063,7 +8065,7 @@ function renderSmBlNew(){
   { const w = el('<div class="ps-prob-note"><label>Note</label></div>'); const t = document.createElement('textarea'); t.rows = 2; t.value = d.note; t.oninput = ()=>{ d.note = t.value; }; w.appendChild(t); m.appendChild(w); }
   blPersoEditor(m, d, editB);
   { const w = el('<div class="sm-bl-opts"></div>');
-    const c1 = el('<label><input type="checkbox"'+(d.stock?' checked':'')+'> Retirer ces articles du stock</label>'); c1.querySelector('input').onchange = e=>{ d.stock = e.target.checked; render(); }; w.appendChild(c1);
+    if(view.role==='admin'){ const c1 = el('<label><input type="checkbox"'+(d.stock?' checked':'')+'> Retirer ces articles du stock <small>(admin)</small></label>'); c1.querySelector('input').onchange = e=>{ if(!e.target.checked && !confirm('BL sans sortie de stock : les articles à 0 deviennent visibles et le stock ne bouge pas. Continuer ?')){ e.target.checked = true; return; } d.stock = e.target.checked; render(); }; w.appendChild(c1); }
     const c2 = el('<label><input type="checkbox"'+(d.sansPrix?' checked':'')+'> Imprimer sans les prix</label>'); c2.querySelector('input').onchange = e=>{ d.sansPrix = e.target.checked; }; w.appendChild(c2);
     m.appendChild(w); }
   m.appendChild(el('<div class="sm-bl-tot">'+totHtml()+'</div>'));
@@ -8734,7 +8736,7 @@ function renderLvModal(){
   { const w = el('<div class="lv-items" style="grid-column:1/-1"><label>Articles'+(d.noStock?' (déjà sortis du stock par le BL)':' (sortent du stock à l’envoi)')+'</label></div>'); g.appendChild(w);
     const map = smStockMap();
     (d.items||[]).forEach((l,i)=>{ const r = el('<div class="lv-item"><span><b>'+esc(l.nom)+'</b> '+esc(l.label||'')+(d.noStock?'':' <small>('+Math.max(0,map[l.varId]||0)+' en stock)</small>')+'</span></div>');
-      const q = document.createElement('input'); q.type = 'number'; q.min = '1'; q.value = l.qte; q.oninput = ()=>{ l.qte = Math.max(1, Math.floor(trNum(q.value))||1); }; r.appendChild(q);
+      const q = document.createElement('input'); q.type = 'number'; q.min = '1'; q.value = l.qte; q.oninput = ()=>{ l.qte = Math.max(1, Math.floor(trNum(q.value))||1); if(!d.noStock){ const st = Math.max(0, map[l.varId]||0); if(l.qte>st){ l.qte = Math.max(1, st); q.value = l.qte; showToast('⚠ Stock disponible : '+st+' seulement'); } } }; r.appendChild(q);
       const x = el('<button type="button" class="smk-x" title="Retirer">✕</button>'); x.onclick = ()=>{ d.items.splice(i,1); render(); }; r.appendChild(x); w.appendChild(r); });
     if(!d.noStock){ const s = document.createElement('select'); s.className = 'lv-add'; s.appendChild(new Option('+ Ajouter un article du stock…',''));
       smAllVariants().filter(x=>x.p.actif!==false && (map[x.v.id]||0)>0).sort((a,b)=>String(a.p.nom).localeCompare(String(b.p.nom))).forEach(x=>s.appendChild(new Option(x.p.nom+' · '+smVarLabel(x.v)+' ('+(map[x.v.id]||0)+')', x.v.id)));
