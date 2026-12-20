@@ -2657,8 +2657,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.8.5';
-const APP_BUILD = 227;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.8.6';
+const APP_BUILD = 228;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -4423,6 +4423,18 @@ function traceDetailRows(c){
   if(t.notes) R.push(['Notes du tracé', esc(t.notes)]);
   return R;
 }
+function decoupeDetailRows(c){
+  const d = c.decoupe||{}, ti = c.tissuInfo||{}, who = id=>{ const p = id ? (DATA.people||[]).find(x=>x.id===id) : null; return p ? p.name : ''; };
+  const pars = (Array.isArray(d.pars) && d.pars.length ? d.pars : [d.parPrete||d.par]).map(who).filter(Boolean);
+  const R = [['Statut de la découpe', esc(d.statut||'En attente')+(d.preteLe?' · prête le '+fmtDT(d.preteLe):(d.faiteLe?' · faite le '+fmtDate(d.faiteLe):''))], ['Coupé par', pars.length?esc(pars.join(', ')):'—']];
+  MAT_FIELDS.forEach(([k,l])=>{ if(matHas(ti[k])) R.push([l, fmtN(trNum(ti[k]),3)]); });
+  const g = consoGlobale(ti, c.quantite); if(g.total>0) R.push(['Consommation globale réelle', fmtKg(g.total)+' kg ('+fmtKg(g.parPiece)+' kg × '+fmtKg(g.nb)+' pièces)']);
+  try{ const pc = matParCouleurTexte(c); if(pc) R.push(['Par couleur', esc(pc)]); }catch(e){}
+  try{ const cmp = consoCompare(c); if(cmp) R.push(['Prévu (produit) / réel', fmtKg(cmp.attendu)+' kg → '+fmtKg(cmp.total)+' kg ('+fmtSigned(cmp.pct,1)+' %) · '+consoLabel(cmp.status)]); }catch(e){}
+  const dfs = DEFL().filter(x=>x.cmdId===c.id); if(dfs.length) R.push(['Défauts découpe', dfs.map(x=>esc((x.ref||'')+' '+(x.raison||''))+(trNum(x.perteKg)?' · '+fmtN(x.perteKg)+' kg':'')+(trNum(x.pieces)?' · '+trNum(x.pieces)+' pcs':'')).join('<br>')]);
+  if(d.probleme) R.push(['Problème découpe', esc((d.probleme.type||'')+(d.probleme.detail?' — '+d.probleme.detail:''))]);
+  return R;
+}
 function tpaKey(A){ return A.map(a=>a.t).join('|'); }
 function tracePoidsListe(){ return (DATA.commandes||[]).map(c=>{ const A = tracePoidsAlertes(c); return A.length ? {c, A, key:tpaKey(A), vu: c.trace.poidsVu===tpaKey(A)} : null; }).filter(Boolean)
   .sort((a,b)=>(a.vu?1:0)-(b.vu?1:0) || String(b.c.decoupe&&b.c.decoupe.preteLe||b.c.modifieLe||'').localeCompare(String(a.c.decoupe&&a.c.decoupe.preteLe||a.c.modifieLe||''))); }
@@ -4433,7 +4445,7 @@ function tracePoidsNotify(c){
   const key = tpaKey(A); if(c.trace.poidsAlerteKey===key) return false; c.trace.poidsAlerteKey = key;
   const me = currentPerson(); DATA.messages = DATA.messages || [];
   (DATA.people||[]).filter(p=>p.active!==false && hasRole(p,'trace') && p.id!==view.personId).forEach(p=>DATA.messages.push({id:'msg_'+Date.now()+'_tp'+Math.random().toString(36).slice(2,7), author:'Alerte poids', role:view.role, personId:view.personId||'system', to:p.id, orderId:c.id,
-    text:'⚖ Alerte poids '+c.reference+' ('+(c.article||'')+' · '+(c.tissu||'')+') : '+A.map(a=>a.t).join(' · ')+(me?' — pesé par '+me.name:'')+(()=>{ const r = traceCalc(c); return '\n📐 Tracé : '+[r.larg?'laize '+fmtN(r.larg,1)+' cm':'', r.largU?'utilisable '+fmtN(r.largU,1)+' cm':'', r.L?'longueur '+fmtN(r.L,3)+' m + marge '+fmtN(r.M,3)+' m':'', r.P?r.P+' plis':'', r.metrage?'métrage '+fmtN(r.metrage)+' m':'', r.gsm?'GSM '+fmtN(r.gsm,0):'', r.kg?'poids prévu '+fmtN(r.kg)+' kg':'', r.eff?'efficience '+fmtN(r.eff,4)+' %':''].filter(Boolean).join(' · '); })(), ts:new Date().toISOString()}));
+    text:'⚖ Alerte poids '+c.reference+' ('+(c.article||'')+' · '+(c.tissu||'')+') : '+A.map(a=>a.t).join(' · ')+(me?' — pesé par '+me.name:'')+(()=>{ const r = traceCalc(c); return '\n📐 Tracé : '+[r.larg?'laize '+fmtN(r.larg,1)+' cm':'', r.largU?'utilisable '+fmtN(r.largU,1)+' cm':'', r.L?'longueur '+fmtN(r.L,3)+' m + marge '+fmtN(r.M,3)+' m':'', r.P?r.P+' plis':'', r.metrage?'métrage '+fmtN(r.metrage)+' m':'', r.gsm?'GSM '+fmtN(r.gsm,0):'', r.kg?'poids prévu '+fmtN(r.kg)+' kg':'', r.eff?'efficience '+fmtN(r.eff,4)+' %':''].filter(Boolean).join(' · '); })()+(()=>{ const ti = c.tissuInfo||{}, g = consoGlobale(ti, c.quantite); const L = MAT_FIELDS.filter(([k])=>matHas(ti[k])).map(([k,l])=>l.replace(/ \(kg\)/,'')+' '+fmtN(trNum(ti[k]),3)+(/kg/.test(l)?' kg':'')); if(g.total>0) L.push('conso réelle '+fmtKg(g.total)+' kg'); return L.length ? '\n✂ Découpe : '+L.join(' · ') : ''; })(), ts:new Date().toISOString()}));
   if(DATA.messages.length>200) DATA.messages = DATA.messages.slice(-200);
   return true;
 }
@@ -4451,6 +4463,7 @@ function tracePoidsBlock(wrap){
     card.appendChild(el('<div class="tpa-h"><b>'+esc(c.reference)+'</b> · '+esc(c.article||'—')+' · '+esc(c.tissu||'—')+' · '+esc(c.quantite||'—')+' pcs'+(c.decoupe&&c.decoupe.preteLe?' <small>· pesé le '+fmtDT(c.decoupe.preteLe)+'</small>':'')+(x.vu?' <span class="pill" style="background:#37D6A5;color:#003B2A">✓ vu</span>':'')+'</div>'));
     card.appendChild(el('<div class="tpa-l">'+x.A.map(a=>'<div>⚠ '+esc(a.t)+'</div>').join('')+'</div>'));
     card.appendChild(el('<div class="tpa-det"><div class="tpa-dt">📐 Détails du tracé</div><div class="tpa-g">'+traceDetailRows(c).map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div></div>'));
+    card.appendChild(el('<div class="tpa-det"><div class="tpa-dt">✂ Détails de la découpe</div><div class="tpa-g">'+decoupeDetailRows(c).map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div></div>'));
     if(!x.vu){ const b = el('<button class="btn small primary">✓ Vu</button>'); b.onclick = ()=>{ c.trace.poidsVu = x.key; c.trace.poidsVuLe = psNow(); c.trace.poidsVuPar = view.personId||''; saveState(c.reference+' : alerte poids vue'); }; card.appendChild(b); }
     body.appendChild(card); });
   const vuN = L.length - nv.length;
