@@ -2657,8 +2657,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.9.0';
-const APP_BUILD = 232;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.9.1';
+const APP_BUILD = 233;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -6109,7 +6109,7 @@ function autoEval(p){
     const ecs = mine.filter(c=>{ const e = ecartStock(c); return e!==null && e!==0; });
     n = mine.length;
     crits.push(critL('Délais','Reçue en stock avant la livraison prévue', wd, c=>c.stock.dateReception<=c.dateLivraisonPrevue, c=>'reçue '+dFr(c.stock.dateReception)+' · livraison prévue '+dFr(c.dateLivraisonPrevue)+lateTxt(anDays(c.dateLivraisonPrevue,c.stock.dateReception))));
-    crits.push(critL('Qualité','Commandes reçues et entièrement payées', rec, c=>payInfo(c).statut==='Payé', c=>'paiement : '+payInfo(c).statut));
+    crits.push(critL('Qualité','Commandes reçues et entièrement payées', rec, c=>payInfoGroupe(c).statut==='Payé', c=>'paiement : '+payInfoGroupe(c).statut));
     crits.push(critL('Fiabilité','Écarts de stock gérés', ecs, c=>!!c.ecartGere, c=>c.ecartGere ? 'écart géré' : 'écart pas encore géré ('+statutReception(c)+')'));
   }
   else {
@@ -8022,7 +8022,7 @@ function renderGlobal(w, wrap){
 // ---- WhatsApp : prévenir le client ----
 function cmdTel(c){ if(c.clientTel) return c.clientTel; const l = cliLookup(c.client); return l ? l.tel : ''; }
 function cmdWaMsg(c){
-  const et = orderEtat(c); const p = payInfo(c);
+  const et = orderEtat(c); const p = payInfoGroupe(c);
   const pret = et.key==='recue' || et.key==='emballee';
   return 'Bonjour '+(c.client||'')+',\n'+(pret ? 'Bonne nouvelle : votre commande '+c.reference+' ('+(c.article||'')+', '+(c.quantite||'')+' pièces) est prête.' : 'Suivi de votre commande '+c.reference+' ('+(c.article||'')+') : '+et.label+'.')
     +(p.reste>0 ? '\nReste à régler : '+fmtDA(p.reste)+'.' : '')+'\nSuivre la commande : '+orderUrl(c)+'\nMerci de votre confiance.\n'+companyName();
@@ -13049,6 +13049,13 @@ function payInfo(c){
   const dernier = vers.map(v=>v.date||'').filter(Boolean).sort().pop() || '';
   return {total, paye, reste, statut, dernier, vers};
 }
+// 2.9.1 : commande divisée (JB001-M1, M2…) → UN SEUL paiement pour toute la commande (gardé sur la 1re partie)
+function cmdPayHolder(c){ if(!c) return c; if(c.paiementSurId){ const h = (DATA.commandes||[]).find(x=>x.id===c.paiementSurId); if(h) return h; } if(c.paiementSur){ const h = (DATA.commandes||[]).find(x=>x.reference===c.paiementSur && x.id!==c.id); if(h) return h; } return c; }
+function cmdPayParts(h){ return (DATA.commandes||[]).filter(x=>x===h || (x.id!==h.id && cmdPayHolder(x)===h)); }
+function payInfoGroupe(c){ const h = cmdPayHolder(c); const P = cmdPayParts(h); const pi = payInfo(h);
+  pi.holder = h; pi.groupe = P.length>1; pi.refs = P.map(x=>x.reference).sort((a,b)=>String(a).localeCompare(String(b),'fr',{numeric:true})); pi.base = cmdBaseRef(h.reference);
+  pi.label = pi.groupe ? 'commande entière '+pi.base+' ('+pi.refs.join(' + ')+')' : h.reference; return pi; }
+function cmdPayOpen(c){ const h = cmdPayHolder(c); view.payModal = {id:h.id, data:JSON.parse(JSON.stringify(h.paiement||{total:'',versements:[]}))}; render(); }
 const PAY_CLASS = {'Payé':'prete','Partiel':'cours','Non payé':'probleme','À définir':'attente'};
 function payPill(st){ return '<span class="pill '+(PAY_CLASS[st]||'attente')+'">'+st+'</span>'; }
 function nbNonSoldes(){
@@ -13057,7 +13064,7 @@ function nbNonSoldes(){
 
 function renderPaymentsPanel(){
   const wrap = document.createElement('div');
-  const all = (DATA.commandes||[]).map(c=>({c, pi:payInfo(c)}));
+  const all = (DATA.commandes||[]).filter(c=>cmdPayHolder(c)===c).map(c=>({c, pi:payInfoGroupe(c)}));
   const sum = (f)=>all.reduce((a,x)=>a+f(x.pi), 0);
   const kpi = el('<div class="kpi-row"></div>');
   kpi.appendChild(el('<div class="kpi"><div class="num" style="font-size:18px;">'+fmtDA(sum(p=>p.total))+'</div><div class="label">Total des commandes</div></div>'));
@@ -13075,7 +13082,7 @@ function renderPaymentsPanel(){
     const q = (view.paySearch||'').trim().toLowerCase();
     const order = {'Non payé':0,'Partiel':1,'À définir':2,'Payé':3};
     const rows = all.filter(x=>(view.payFilter==='tous' || x.pi.statut===view.payFilter) &&
-      (!q || (x.c.reference||'').toLowerCase().includes(q) || (x.c.client||'').toLowerCase().includes(q)))
+      (!q || (x.pi.refs||[x.c.reference]).join(' ').toLowerCase().includes(q) || (x.c.client||'').toLowerCase().includes(q)))
       .slice().reverse().sort((a,b)=>order[a.pi.statut]-order[b.pi.statut]);
     if(rows.length===0){ box.appendChild(el('<div class="empty-msg">Aucune commande dans cette liste.</div>')); return; }
     const tw = document.createElement('div'); tw.className = 'table-wrap';
@@ -13087,7 +13094,7 @@ function renderPaymentsPanel(){
     rows.forEach(({c,pi})=>{
       const tr = document.createElement('tr');
       const td = (html)=>{ const cell=document.createElement('td'); cell.innerHTML=html; tr.appendChild(cell); };
-      td('<b>'+esc(c.reference)+'</b>');
+      td('<b>'+esc(pi.groupe ? pi.base : c.reference)+'</b>'+(pi.groupe?'<br><small>'+pi.refs.map(esc).join(' + ')+'</small>':''));
       td(esc(c.client));
       td(pi.total>0 ? fmtDA(pi.total) : '—');
       td(fmtDA(pi.paye));
@@ -13096,7 +13103,7 @@ function renderPaymentsPanel(){
       td(pi.dernier ? fmtDate(pi.dernier) : '—');
       const act = document.createElement('td');
       const b = document.createElement('button'); b.className='btn small'; b.textContent='Gérer';
-      b.onclick = ()=>{ view.payModal = {id:c.id, data:JSON.parse(JSON.stringify(c.paiement||{total:'',versements:[]}))}; render(); };
+      b.onclick = ()=>cmdPayOpen(c);
       if(!RO_MODE) act.appendChild(b);
       tr.appendChild(act);
       tb.appendChild(tr);
@@ -13127,14 +13134,15 @@ function renderPayModal(){
   data.versements = data.versements || [];
   const overlay = el('<div class="modal-overlay"></div>');
   const m = el('<div class="modal"></div>');
-  m.appendChild(el('<h2>Paiement — '+esc(c.reference)+' · '+esc(c.client)+'</h2>'));
+  { const pg = payInfoGroupe(c); m.appendChild(el('<h2>Paiement — '+esc(pg.groupe ? pg.base : c.reference)+' · '+esc(c.client)+'</h2>'));
+    if(pg.groupe) m.appendChild(el('<div class="gl-note" style="margin:-4px 0 10px">Commande divisée : ce paiement est pour <b>toute la commande '+esc(pg.base)+'</b> ('+pg.refs.map(esc).join(' + ')+').</div>')); }
 
   const summary = el('<div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:13px;"></div>');
   function updateSummary(){
     const pi = payInfo({paiement:data});
     summary.innerHTML = 'Payé : <b>'+fmtDA(pi.paye)+'</b> · Reste : <b>'+(pi.total>0?fmtDA(pi.reste):'—')+'</b> · '+payPill(pi.statut);
   }
-  const totWrap = el('<div style="margin-bottom:10px;"><label>Montant total de la commande (DA)</label></div>');
+  const totWrap = el('<div style="margin-bottom:10px;"><label>Montant total de la commande'+(payInfoGroupe(c).groupe?' entière':'')+' (DA)</label></div>');
   const totInp = document.createElement('input'); totInp.type='number'; totInp.min='0';
   totInp.value = data.total===undefined||data.total===null ? '' : data.total;
   totInp.oninput = ()=>{ data.total = totInp.value===''?'':Number(totInp.value); updateSummary(); };
@@ -13945,9 +13953,9 @@ function renderFiche(c){
       } }
     info.appendChild(el('<div class="fb-lbl" style="margin-top:12px;">Commercial responsable</div>'));
     info.appendChild(el('<div class="fb-val" style="font-size:14px;">'+(com?esc(com.name):'<span style="color:var(--red);">Non assigné</span>')+'</div>'));
-    const pi = payInfo(c);
-    info.appendChild(el('<div class="fb-lbl" style="margin-top:12px;">Paiement</div>'));
-    info.appendChild(el('<div style="margin-top:4px;">'+payPill(pi.statut)+(pi.total>0 && pi.reste>0 ? ' <span style="font-size:12px;color:var(--text-soft);">reste '+fmtDA(pi.reste)+'</span>' : '')+'</div>'));
+    const pi = payInfoGroupe(c);
+    info.appendChild(el('<div class="fb-lbl" style="margin-top:12px;">Paiement'+(pi.groupe?' — '+esc(pi.label):'')+'</div>'));
+    info.appendChild(el('<div style="margin-top:4px;">'+payPill(pi.statut)+(pi.total>0 ? ' <span style="font-size:12px;color:var(--text-soft);">total '+fmtDA(pi.total)+' · payé '+fmtDA(pi.paye)+(pi.reste>0?' · reste '+fmtDA(pi.reste):'')+'</span>' : '')+'</div>'));
   }
   row.appendChild(info);
 
@@ -13969,7 +13977,7 @@ function renderFiche(c){
     btnRow.appendChild(editBtn);
     if(cmdCanSplit(c)){ const spB = el('<button class="btn split-btn">✂ Diviser</button>'); spB.onclick = ()=>{ view.orderView = null; cmdSplitOpen(c); }; btnRow.appendChild(spB); }
     const payBtn = el('<button class="btn">Gérer le paiement</button>');
-    payBtn.onclick = ()=>{ view.payModal = {id:c.id, data:JSON.parse(JSON.stringify(c.paiement||{total:'',versements:[]}))}; render(); };
+    payBtn.onclick = ()=>cmdPayOpen(c);
     btnRow.appendChild(payBtn);
     f.appendChild(btnRow);
   }
@@ -14307,7 +14315,7 @@ function renderSplitModal(){
     const tda = document.createElement('td'); const sh = el('<button type="button" class="btn small" title="Partager cette couleur entre deux commandes">✂ Partager</button>'); sh.onclick = ()=>{ M.lines.splice(i+1, 0, {couleur:l.couleur, tailles:{}, part: l.part<M.n ? l.part+1 : 1}); render(); }; tda.appendChild(sh);
     if(M.lines.filter(x=>x.couleur===l.couleur).length>1){ const rm = el('<button type="button" class="btn small" style="color:#E0392D">✕</button>'); rm.onclick = ()=>{ const other = M.lines.find((x,j)=>j!==i && x.couleur===l.couleur); Object.keys(l.tailles).forEach(k=>{ other.tailles[k] = (Number(other.tailles[k])||0) + (Number(l.tailles[k])||0); }); M.lines.splice(i,1); render(); }; tda.appendChild(rm); }
     tr.appendChild(tda); body.appendChild(tr); });
-  m.appendChild(el('<div class="gl-note" style="margin-top:8px">Le paiement de la commande reste sur <b>'+esc(partRef(1))+'</b>. Le tracé, la date de livraison, la priorité et le client sont copiés dans chaque commande.</div>'));
+  m.appendChild(el('<div class="gl-note" style="margin-top:8px">Le paiement n’est pas divisé : il reste celui de <b>toute la commande '+esc(base)+'</b> (visible et modifiable depuis chaque partie). Le tracé, la date de livraison, la priorité et le client sont copiés dans chaque commande.</div>'));
   const a = el('<div class="actions"></div>'); m.appendChild(a);
   const cb = el('<button class="btn">Annuler</button>'); cb.onclick = close; a.appendChild(cb);
   const ok = el('<button class="btn primary split-ok">✂ Diviser la commande</button>'); a.appendChild(ok);
@@ -14348,9 +14356,9 @@ function cmdSplitApply(c, parts){
       return; }
     const x = JSON.parse(JSON.stringify(snapshot));
     x.id = 'cmd_'+Date.now()+'_'+i+Math.random().toString(36).slice(2,6); x.reference = p.ref; x.creeLe = now; x.creePar = who;
-    x.paiement = {total:'', versements:[]}; x.paiementSur = parts[0].ref;
+    { const hd = cmdPayHolder(c); x.paiement = {total:'', versements:[]}; x.paiementSur = hd===c ? parts[0].ref : hd.reference; x.paiementSurId = hd.id; }
     delete x.persoDemande; delete x.caisseEnc; delete x.consoAlerteKey; if(x.trace){ delete x.trace.poidsAlerteKey; delete x.trace.poidsVu; }
-    x.notes = ('Divisée de '+ancien+' — paiement suivi sur '+parts[0].ref+'. '+(x.notes||'')).trim();
+    x.notes = ('Divisée de '+ancien+' — paiement : commande entière '+cmdBaseRef(ancien)+'. '+(x.notes||'')).trim();
     fill(x, p); DATA.commandes.push(x);
   });
   view.splitModal = null;
@@ -14995,7 +15003,9 @@ function renderModal(){
   if(canManagePay()){
     data.paiement = data.paiement || {total:'', versements:[]};
     m.appendChild(el('<div class="grp-head" style="background:#1E7A34">Paiement</div>'));
-    frow([ field('Montant total de la commande (DA)', data.paiement.total, v=>data.paiement.total=v===''?'':Number(v), 'number') ]);
+    const hP = cmdPayHolder((DATA.commandes||[]).find(x=>x.id===data.id) || data);
+    if(hP && hP.id!==data.id){ const pg = payInfoGroupe(hP); m.appendChild(el('<div class="gl-note" style="margin:0 0 10px">Commande divisée : le paiement est géré pour <b>toute la commande '+esc(pg.base)+'</b> ('+pg.refs.map(esc).join(' + ')+') — total '+fmtDA(pg.total)+', payé '+fmtDA(pg.paye)+'. Utilise « Gérer le paiement ».</div>')); }
+    else frow([ field('Montant total de la commande'+(data.splitBase && cmdPayParts(hP||data).length>1?' entière '+cmdBaseRef(data.reference)+' (toutes les parties)':'')+' (DA)', data.paiement.total, v=>data.paiement.total=v===''?'':Number(v), 'number') ]);
   }
   m.appendChild(el('<div class="grp-head" style="background:#3E5C76">Stock</div>'));
   frow([
