@@ -28,6 +28,8 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica
 .topbar button.link{background:none;border:1px solid rgba(255,255,255,.35);color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;cursor:pointer;}
 .topbar button.link:hover{background:rgba(255,255,255,.12);}
 .wrap{max-width:1100px;margin:0 auto;padding:24px 18px 60px;width:100%;}
+/* 2.9.5 : sur PC (grand écran) la page prend toute la largeur — le téléphone ne change pas */
+@media (min-width:1100px){.wrap{max-width:none;padding-left:clamp(18px,2.5vw,48px);padding-right:clamp(18px,2.5vw,48px);}}
 .center-wrap{max-width:420px;margin:60px auto;padding:0 18px;text-align:center;}
 .center-wrap img{width:200px;height:auto;margin-bottom:18px;}
 .center-wrap h1{font-size:19px;margin:0 0 6px;}
@@ -2657,8 +2659,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.9.4';
-const APP_BUILD = 236;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.9.5';
+const APP_BUILD = 237;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
