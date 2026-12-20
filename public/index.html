@@ -2657,8 +2657,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.8.0';
-const APP_BUILD = 222;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.8.1';
+const APP_BUILD = 223;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -4834,13 +4834,16 @@ function renderDeptDetails(c, dept){
     }
     if(c.trace){ const t = c.trace, r = traceCalc(c);
       if(r.larg) item('Largeur du tissu (tracé)', fmtN(r.larg,1)+' cm');
+      if(r.largU) item('Largeur utilisable (tracé)', fmtN(r.largU,1)+' cm'+(r.lisiere!=null?' · lisières '+fmtN(r.lisiere,1)+' cm':''));
       if(r.L) item('Longueur du placement réel (tracé)', fmtN(r.L,3)+' m');
       if(trNum(t.marge) || r.L) item('Marge (tracé)', fmtN(r.M,3)+' m');
       if(r.L) item('Longueur avec marge', fmtN(r.longTot,3)+' m');
       if(r.parCouleur.length) item('Plis par couleur (tracé)', r.parCouleur.map(x=>x.couleur+' : '+x.plis+' plis').join(' · '), true);
       else if(r.P && r.L) item('Nombre de plis (tracé)', String(r.P));
       if(r.metrage) item('Métrage total (tracé)', fmtN(r.metrage)+' m · '+fmtN(r.mPiece,3)+' m / pièce');
-      if(r.eff) item('Efficience du placement', fmtN(r.eff,1)+' %'); }
+      if(r.eff) item('Efficience du placement', fmtN(r.eff,1)+' %');
+      if(r.gsmReel) item('GSM réel (poids matelas ÷ métrage × laize)', fmtN(r.gsmReel,0)+' g/m²'+(r.gsmEcart!=null?' · prévu '+fmtN(r.gsm,0)+' ('+fmtSigned(r.gsmEcart,1)+' %)':''), true);
+      else if(r.metrage && r.larg) item('GSM réel', 'saisis le « Poids matelas (kg) » : le GSM se calcule tout seul', true); }
     if(V('tailles')) tailles();
   } else if(dept==='trace'){
     item('Référence produit', prod && prod.refPatron);
@@ -4897,7 +4900,11 @@ function traceCalc(c, t){
   const fini = trNum(c.poidsFini); const reelKg = trNum((c.tissuInfo||{}).consoGlobale) || 0; const nbReel = trNum((c.tissuInfo||{}).nombreReel) || q;
   const gReel = (reelKg>0 && nbReel>0) ? reelKg*1000/nbReel : 0;
   const parCouleur = Object.keys(pc).filter(k=>trNum(pc[k])>0).map(k=>({couleur:k, plis:trNum(pc[k]), metrage:longTot*trNum(pc[k])}));
-  return {q, L, M, P, larg, gsm, longTot, metrage, kg, mPiece, gPiece, fini, gReel, reelKg, parCouleur,
+  const largU = trNum(t.largeurUtile); const lisiere = (larg>0 && largU>0) ? larg - largU : null; const pctUtil = (larg>0 && largU>0) ? 100*largU/larg : null;
+  // GSM réel : calculé quand la découpe a pesé le matelas → poids matelas ÷ (métrage × laize)
+  const matKg = trNum((c.tissuInfo||{}).poidsMatelas); const gsmReel = (matKg>0 && metrage>0 && larg>0) ? matKg*1000/(metrage*larg/100) : null;
+  const gsmEcart = (gsmReel && gsm>0) ? 100*(gsmReel-gsm)/gsm : null;
+  return {q, L, M, P, larg, largU, lisiere, pctUtil, gsm, gsmReel, gsmEcart, matKg, longTot, metrage, kg, mPiece, gPiece, fini, gReel, reelKg, parCouleur,
     rendTrace: (fini>0 && gPiece>0) ? 100*fini/gPiece : null, rendReel: (fini>0 && gReel>0) ? 100*fini/gReel : null, eff: trNum(t.efficience) || null};
 }
 function fmtN(n, d){ return (Number(n)||0).toLocaleString('fr-FR',{maximumFractionDigits:d==null?2:d}); }
@@ -4908,11 +4915,12 @@ function traceBlock(c){
   box.appendChild(el('<div class="tr-head">📐 Tracé / placement — métrage</div>'));
   box.appendChild(el('<div class="tr-info"><span>Tissu : <b>'+esc(c.tissu||'—')+'</b></span><span>Quantité : <b>'+esc(c.quantite||'—')+' pièces</b></span><span>Poids produit fini : <b>'+(trNum(c.poidsFini)?fmtN(c.poidsFini,0)+' g / pièce':'—')+'</b></span></div>'));
   const g = el('<div class="tr-grid"></div>'); box.appendChild(g);
-  const vals = {largeur: t.largeur!==undefined && t.largeur!=='' ? t.largeur : (tissuLargeur(c.tissu)||''), gsm: t.gsm || c.gsm || '', longueur:t.longueur||'', marge:t.marge||'', plis:t.plis||'', efficience:t.efficience||''};
+  const vals = {largeur: t.largeur!==undefined && t.largeur!=='' ? t.largeur : (tissuLargeur(c.tissu)||''), largeurUtile: t.largeurUtile||'', gsm: t.gsm || c.gsm || '', longueur:t.longueur||'', marge:t.marge||'', plis:t.plis||'', efficience:t.efficience||''};
   const cols = traceCouleurs(c); const pcv = Object.assign({}, t.plisCouleur||{});
   const inp = (k, lab, ph, suf)=>{ const w = el('<div><label>'+lab+'</label></div>'); const i = document.createElement('input'); i.type = 'number'; i.min = '0'; i.step = 'any'; i.placeholder = ph||''; i.value = vals[k]; i.setAttribute('data-tr', k); i.oninput = ()=>{ vals[k] = i.value; draw(); };
     if(suf){ const r = el('<div class="tr-suf"></div>'); r.appendChild(i); r.appendChild(el('<span>'+suf+'</span>')); w.appendChild(r); } else w.appendChild(i); g.appendChild(w); return i; };
   inp('largeur','Largeur du tissu / laize', tissuLargeur(c.tissu) ? 'matière : '+tissuLargeur(c.tissu) : 'ex : 180', 'cm');
+  inp('largeurUtile','Largeur tissu utilisable (sans lisières)','ex : 172','cm');
   inp('gsm','GSM du tissu','ex : 280','g/m²');
   inp('longueur','Longueur du placement — métrage réel','ex : 4,20','m');
   inp('marge','Marge','ex : 0,05','m');
@@ -4926,16 +4934,19 @@ function traceBlock(c){
   const res = el('<div class="tr-res"></div>'); box.appendChild(res);
   const curPlis = ()=>{ const o = {}; cols.forEach(co=>{ if(pcv[co]!=='' && pcv[co]!=null) o[co] = trNum(pcv[co]); }); return o; };
   function draw(){ const r = traceCalc(c, Object.assign({}, t, vals, {plisCouleur: cols.length ? curPlis() : {}}));
-    res.innerHTML = '<div><span>Longueur avec marge</span><b>'+(r.longTot?fmtN(r.longTot)+' m':'—')+'</b></div>'
+    res.innerHTML = (r.largU ? '<div><span>Largeur utilisable</span><b>'+fmtN(r.largU,1)+' cm'+(r.lisiere!=null?' <small>(lisières '+fmtN(r.lisiere,1)+' cm · '+fmtN(r.pctUtil,1)+' % utilisable)</small>':'')+'</b></div>' : '')
+      + (r.largU && r.larg && r.largU>r.larg ? '<div style="grid-column:1/-1;color:#C0392B"><b>⚠ La largeur utilisable est plus grande que la laize : vérifie les deux largeurs.</b></div>' : '')
+      + '<div><span>Longueur avec marge</span><b>'+(r.longTot?fmtN(r.longTot)+' m':'—')+'</b></div>'
       + '<div><span>Métrage total ('+(r.P||0)+' plis)</span><b>'+(r.metrage?fmtN(r.metrage)+' m':'—')+'</b></div>'
       + '<div><span>Métrage / pièce</span><b>'+(r.mPiece?fmtN(r.mPiece,3)+' m':'—')+'</b></div>'
       + '<div><span>Poids tissu (GSM × laize)</span><b>'+(r.kg?fmtN(r.kg)+' kg':'—')+'</b></div>'
       + '<div><span>Poids tissu / pièce</span><b>'+(r.gPiece?fmtN(r.gPiece,0)+' g':'—')+'</b></div>'
       + '<div><span>Efficience du placement</span><b>'+(r.eff?fmtN(r.eff,1)+' %':'—')+'</b></div>'
       + '<div><span>Rendement matière (fini / tissu)</span><b>'+(r.rendTrace!=null?fmtN(r.rendTrace,1)+' %':'—')+'</b></div>'
+      + '<div><span>GSM réel (après découpe)</span><b>'+(r.gsmReel?fmtN(r.gsmReel,0)+' g/m²'+(r.gsmEcart!=null?' <small>('+fmtSigned(r.gsmEcart,1)+' % vs '+fmtN(r.gsm,0)+')</small>':''):'<small>calculé quand la découpe pèse le matelas</small>')+'</b></div>'
       + (r.parCouleur.length ? '<div style="grid-column:1/-1"><span>Par couleur</span><b style="font-size:13px">'+r.parCouleur.map(x=>esc(x.couleur)+' : '+x.plis+' plis → '+fmtN(x.metrage)+' m').join(' · ')+'</b></div>' : ''); }
   draw();
-  return {node:box, read:()=>{ const o = {}; ['largeur','gsm','longueur','marge','plis','efficience'].forEach(k=>{ o[k] = vals[k]==='' ? '' : trNum(vals[k]); }); o.notes = nt.value.trim(); if(cols.length) o.plisCouleur = curPlis();
+  return {node:box, read:()=>{ const o = {}; ['largeur','largeurUtile','gsm','longueur','marge','plis','efficience'].forEach(k=>{ o[k] = vals[k]==='' ? '' : trNum(vals[k]); }); o.notes = nt.value.trim(); if(cols.length) o.plisCouleur = curPlis();
     if(o.gsm && !trNum(c.gsm)) c.gsm = o.gsm;
     if(keepW.querySelector('input').checked && trNum(o.largeur)>0 && c.tissu){ DATA.lists.tissuLargeur = DATA.lists.tissuLargeur || {}; DATA.lists.tissuLargeur[String(c.tissu).trim().toUpperCase()] = trNum(o.largeur); }
     return o; }};
@@ -4975,6 +4986,8 @@ function traceDecoupeLecture(wrap){
       try{ const pc = matParCouleurTexte(c); if(pc) rows.push(['Par couleur', esc(pc)]); }catch(e){}
       if(cmp) rows.push(['Prévu / réel', fmtKg(cmp.attendu)+' kg prévu → '+fmtKg(cmp.total)+' kg réel · <b>'+fmtSigned(cmp.pct,1)+' %</b> '+consoPill(cmp.status)]);
       if(c.trace){ rows.push(['Tracé', esc(c.trace.statut||'—')+(r.metrage?' · '+fmtN(r.metrage)+' m ('+fmtN(r.longTot)+' m × '+r.P+' plis)':'')+(r.parCouleur.length?'<br><small>'+r.parCouleur.map(x=>esc(x.couleur)+' : '+x.plis+' plis').join(' · ')+'</small>':'')]);
+        if(r.largU) rows.push(['Largeur utilisable', fmtN(r.largU,1)+' cm'+(r.lisiere!=null?' · lisières '+fmtN(r.lisiere,1)+' cm':'')]);
+        if(r.gsmReel) rows.push(['GSM réel', '<b>'+fmtN(r.gsmReel,0)+' g/m²</b>'+(r.gsmEcart!=null?' · prévu '+fmtN(r.gsm,0)+' g/m² ('+fmtSigned(r.gsmEcart,1)+' %)':'')]);
         if(r.gPiece && r.gReel) rows.push(['Tracé vs découpe', fmtN(r.gPiece,0)+' g prévus par le tracé → '+fmtN(r.gReel,0)+' g réels par pièce ('+fmtSigned(100*(r.gReel-r.gPiece)/r.gPiece,1)+' %)']); }
       if(r.fini) rows.push(['Poids produit fini', fmtN(r.fini,0)+' g / pièce'+(r.rendReel!=null?' · rendement matière <b>'+fmtN(r.rendReel,1)+' %</b>':'')]);
       const dr = document.createElement('tr'); dr.className = 'tr-ro-det'; const td = document.createElement('td'); td.colSpan = 9; td.innerHTML = '<div class="tr-ro-b">'+rows.map(x=>'<div><span>'+x[0]+'</span><div>'+x[1]+'</div></div>').join('')+'</div>'; dr.appendChild(td); tbody.appendChild(dr); } });
@@ -5336,8 +5349,10 @@ function renderDeptCard(c, dept){
     if(ccDec){ const rv = ccDec.read(); if(rv) c.consoReelle = rv; }
     if(trBlock) Object.assign(d, trBlock.read());
     c.modifieLe = psNow(); c.modifiePar = view.personId || ''; if(dept==='trace'){ d.modifLe = c.modifieLe; d.modifPar = c.modifiePar; }
+    let gsmMsg = '';
+    if(dept==='decoupe' && c.trace && d.statut==='Prête'){ const rg = traceCalc(c); if(rg.gsmReel){ const v = Math.round(rg.gsmReel); if(c.trace.gsmReel!==v){ c.trace.gsmReel = v; c.trace.gsmReelLe = psNow(); c.gsmReel = v; gsmMsg = ' · GSM réel calculé : '+v+' g/m²'+(rg.gsmEcart!=null?' ('+fmtSigned(rg.gsmEcart,1)+' %)':''); } } }
     const alerted = matBlock ? maybeSendConsoAlert(c) : false;
-    saveState('Mis à jour : '+c.reference+((alerted||probAlert)?' — alerte envoyée à l\'admin':''));
+    saveState('Mis à jour : '+c.reference+gsmMsg+((alerted||probAlert)?' — alerte envoyée à l\'admin':''));
   };
   saveRow.appendChild(btn);
   if(dept==='decoupe'){ const db = el('<button class="btn" style="margin-right:auto;color:#A42834;border-color:#A42834;">⚠ Signaler un défaut</button>'); db.onclick = ()=>defOpen(c); saveRow.insertBefore(db, btn); }
@@ -5791,6 +5806,7 @@ function trcAlertes(c, r){
     if(miss.length) out.push({k:'manque', t:'Incomplet : '+miss.join(', ')});
   }
   if(r.eff && r.eff<75) out.push({k:'eff', t:'Efficience basse ('+fmtN(r.eff,1)+' %)'});
+  if(r.gsmEcart!=null && Math.abs(r.gsmEcart)>8) out.push({k:'gsm', t:'GSM réel '+fmtN(r.gsmReel,0)+' ≠ prévu '+fmtN(r.gsm,0)+' ('+fmtSigned(r.gsmEcart,1)+' %)'});
   if(r.gPiece && r.gReel){ const ec = 100*(r.gReel-r.gPiece)/r.gPiece; if(Math.abs(ec)>8) out.push({k:'ecart', t:'Écart tracé / réel : '+fmtSigned(ec,1)+' %'}); }
   if(t.passeDecoupe && t.statut!=='Prête') out.push({k:'manu', t:'Passée à la découpe sans « Prête »'});
   return out;
@@ -5849,7 +5865,8 @@ function traceControlPanel(panel){
     if(open){ const det = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 12; det.appendChild(td); tbody.appendChild(det);
       const box = el('<div class="trc-det"></div>'); td.appendChild(box);
       const prod = c.catalogueId ? catalogueById(c.catalogueId) : null; const dk = prod ? (prod.digitalisation||'') : '';
-      const info = [['Client', esc(c.client||'—')], ['Tissu', esc(c.tissu||'—')+(r.gsm?' · '+fmtN(r.gsm,0)+' g/m²':'')+(r.larg?' · laize '+fmtN(r.larg,0)+' cm':'')],
+      const info = [['Client', esc(c.client||'—')], ['Tissu', esc(c.tissu||'—')+(r.gsm?' · '+fmtN(r.gsm,0)+' g/m²':'')+(r.larg?' · laize '+fmtN(r.larg,0)+' cm':'')+(r.largU?' · utilisable '+fmtN(r.largU,0)+' cm':'')],
+        ['GSM réel (après découpe)', r.gsmReel ? '<b>'+fmtN(r.gsmReel,0)+' g/m²</b>'+(r.gsmEcart!=null?' ('+fmtSigned(r.gsmEcart,1)+' %)':'') : (r.matKg ? 'manque métrage ou laize' : 'poids matelas pas encore saisi')],
         ['Numérisation du patron', dk ? CAT_DIGIT[dk] : (prod ? 'non renseignée' : 'produit hors catalogue')],
         ['Poids tissu prévu (tracé)', r.kg ? fmtN(r.kg)+' kg' : '—'], ['Consommation réelle (découpe)', r.reelKg ? fmtN(r.reelKg)+' kg' : 'pas encore saisie'],
         ['Poids produit fini', r.fini ? fmtN(r.fini,0)+' g / pièce' : '—'], ['Rendement matière', r.rendTrace!=null ? fmtN(r.rendTrace,1)+' % (tracé)'+(r.rendReel!=null?' · '+fmtN(r.rendReel,1)+' % (réel)':'') : '—']];
@@ -12957,9 +12974,9 @@ function printOrdreCoupe(c){
   }
   let traceTb = '';
   if(c.trace){ const t = c.trace, r = traceCalc(c);
-    const tr = [['Statut du tracé', t.statut||'—'], ['Largeur du tissu (laize)', r.larg?fmtN(r.larg,1)+' cm':'—'], ['Longueur du placement réel', r.L?fmtN(r.L,3)+' m':'—'], ['Marge', r.L||trNum(t.marge)?fmtN(r.M,3)+' m':'—'], ['Longueur avec marge', r.longTot?fmtN(r.longTot,3)+' m':'—'],
+    const tr = [['Statut du tracé', t.statut||'—'], ['Largeur du tissu (laize)', r.larg?fmtN(r.larg,1)+' cm':'—'], ['Largeur utilisable', r.largU?fmtN(r.largU,1)+' cm'+(r.lisiere!=null?' (lisières '+fmtN(r.lisiere,1)+' cm)':''):'—'], ['Longueur du placement réel', r.L?fmtN(r.L,3)+' m':'—'], ['Marge', r.L||trNum(t.marge)?fmtN(r.M,3)+' m':'—'], ['Longueur avec marge', r.longTot?fmtN(r.longTot,3)+' m':'—'],
       ['Plis', r.parCouleur.length ? r.parCouleur.map(x=>x.couleur+' : '+x.plis).join(' · ')+' (total '+r.P+')' : (r.L&&r.P?String(r.P):'—')], ['Métrage total', r.metrage?fmtN(r.metrage)+' m ('+fmtN(r.mPiece,3)+' m / pièce)':'—'],
-      ['GSM', r.gsm?fmtN(r.gsm,0)+' g/m²':'—'], ['Poids tissu prévu', r.kg?fmtN(r.kg)+' kg ('+fmtN(r.gPiece,0)+' g / pièce)':'—'], ['Efficience du placement', r.eff?fmtN(r.eff,1)+' %':'—']];
+      ['GSM', r.gsm?fmtN(r.gsm,0)+' g/m²':'—'], ['GSM réel (après découpe)', r.gsmReel?fmtN(r.gsmReel,0)+' g/m²'+(r.gsmEcart!=null?' ('+fmtSigned(r.gsmEcart,1)+' %)':''):'—'], ['Poids tissu prévu', r.kg?fmtN(r.kg)+' kg ('+fmtN(r.gPiece,0)+' g / pièce)':'—'], ['Efficience du placement', r.eff?fmtN(r.eff,1)+' %':'—']];
     traceTb = '<h2>Tracé / placement</h2><table class="i">'+tr.map(x=>'<tr><th>'+x[0]+'</th><td>'+esc(x[1])+'</td></tr>').join('')+(t.notes?'<tr><th>Notes du tracé</th><td>'+esc(t.notes)+'</td></tr>':'')+'</table>'; }
   const com = (DATA.people||[]).find(p=>p.id===c.commercialId);
   const info = [
