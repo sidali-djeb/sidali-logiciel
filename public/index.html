@@ -2659,8 +2659,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.9.7';
-const APP_BUILD = 239;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.9.8';
+const APP_BUILD = 240;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -16652,6 +16652,62 @@ function psBlankJob(technique){
     stepsV:PS_STEPS_V, techniques:[technique||'dtf'], zones:[{zone:'Poitrine cœur', largeur:'', hauteur:'', couleurs:'', points:''}], maquette:'', finPrevue:'', dateLivraison:'', urgent:false, etape:0, etapesDates:{}, prixUnitaire:'', fraisFixes:'', paye:'', notes:'', type:'commande', creeLe:new Date().toISOString(), creePar:view.personId||'', commercialId:(view.role==='commercial' ? view.personId : '')};
 }
 
+// ===================== 2.9.8 : CAISSE PERSONNALISATION (l'argent de toutes les commandes PS) =====================
+const PSCX_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8V5h10v3"/><circle cx="12" cy="14" r="2.5"/><path d="M6.5 14h.01M17.5 14h.01"/></svg>';
+function psCxRows(){ const D = new Map(); cxDeptDocs().forEach(d=>{ if(d.k==='ps') D.set(d.doc, d.paid); });
+  return PS().jobs.map(j=>{ const tot = psTotal(j), paye = trNum(j.paye), enc = cxEncSum(j); const declare = D.get(j) || 0;
+  return {j, tot, paye, enc, aEnc: Math.max(0, declare - enc), reste: tot>0 ? Math.max(0, tot - paye) : 0}; }); }
+function psCxEncaisser(j, montant){ const r = psCxRows().find(x=>x.j===j); if(!r) return; cxDocEncaisser({doc:j, ref:j.ref, mode:'Personnalisation', montant: montant!=null ? montant : r.aEnc}); }
+// paiement reçu du client directement à la caisse : on l'ajoute au payé de la commande ET on l'encaisse
+function psCxPaiementRecu(j){
+  if(view.role!=='admin'){ alert('Seul l’admin peut encaisser.'); return; }
+  const tot = psTotal(j), reste = tot>0 ? Math.max(0, tot - trNum(j.paye)) : 0;
+  const v = prompt('Paiement reçu pour '+j.ref+' ('+(j.client||'')+')'+(tot>0?'\nTotal '+fmtDA(tot)+' · déjà payé '+fmtDA(j.paye)+' · reste '+fmtDA(reste):'')+'\n\nMontant reçu et mis dans la caisse :', reste>0 ? String(Math.round(reste)) : ''); if(v===null) return;
+  const m = trNum(v); if(!(m>0)) return;
+  if(tot>0 && m > reste + 0.5 && !confirm('Le montant ('+fmtDA(m)+') dépasse le reste à payer ('+fmtDA(reste)+'). Continuer ?')) return;
+  j.paye = trNum(j.paye) + m; j.paiementsCx = (j.paiementsCx||[]).concat([{le:psNow(), montant:m, par:view.personId||'', viaCaisse:true}]);
+  j.caisseEnc = (j.caisseEnc||[]).concat([{le:psNow(), montant:m, par:view.personId||''}]);
+  saveState('Caisse Personnalisation : '+j.ref+' · '+fmtDA(m)+' reçu et encaissé');
+}
+function psPanelCaisse(panel){
+  if(view.role!=='admin'){ trEmpty(panel, 'Réservé à l’admin.'); return; }
+  const R = psCxRows(); const aEnc = R.filter(x=>x.aEnc>0.5), reste = R.filter(x=>x.reste>0.5 && !(x.j.annule));
+  view.perso.cx = view.perso.cx || {q:'', tab: aEnc.length ? 'aenc' : 'reste', per:'mois'}; const st = view.perso.cx;
+  const hist = []; PS().jobs.forEach(j=>(j.caisseEnc||[]).forEach((e,i)=>hist.push({k:'ps', doc:j, i, ref:j.ref, le:e.le, par:e.par, client:j.client||'', mode:'Personnalisation', montant:trNum(e.montant)})));
+  hist.sort((a,b)=>String(b.le).localeCompare(String(a.le)));
+  const t0 = todayISO(), m0 = t0.slice(0,7);
+  const sum = (L, f)=>L.reduce((a,x)=>a+f(x),0);
+  const kpi = el('<div class="kpi-row"></div>');
+  [[fmtDA(sum(aEnc,x=>x.aEnc)),'💰 À encaisser ('+aEnc.length+')', aEnc.length?'background:#FFC933':''],
+   [fmtDA(sum(hist.filter(h=>psLocalDate(h.le)===t0),h=>h.montant)),'Encaissé aujourd’hui',''],
+   [fmtDA(sum(hist.filter(h=>String(psLocalDate(h.le)).slice(0,7)===m0),h=>h.montant)),'Encaissé ce mois',''],
+   [fmtDA(sum(reste,x=>x.reste)),'Reste à payer par les clients ('+reste.length+')', reste.length?'background:#FF5A4D;color:#fff':'']]
+    .forEach(([n,l,css])=>kpi.appendChild(el('<div class="kpi" style="'+css+'"><div class="num" style="font-size:18px">'+n+'</div><div class="label">'+l+'</div></div>')));
+  panel.appendChild(kpi);
+  panel.appendChild(el('<div class="gl-note" style="margin:0 0 10px">Ici tu encaisses l’argent de <b>toutes les commandes de personnalisation</b>. « À encaisser » = l’argent déclaré payé dans la commande mais pas encore mis dans la caisse. « Paiement reçu » = le client paie maintenant : la commande est payée <b>et</b> l’argent est encaissé en une fois. Tout apparaît aussi dans La Caisse générale.</div>'));
+  const fr = el('<div class="mc-f"></div>');
+  [['aenc','💰 À encaisser',aEnc.length],['reste','Reste à payer',reste.length],['hist','Historique',hist.length]].forEach(([k,l,n])=>{ const b = el('<button type="button" class="trec-chip'+(st.tab===k?' on':'')+'" data-pscx="'+k+'">'+l+' <i>'+n+'</i></button>'); b.onclick = ()=>{ st.tab = k; render(); }; fr.appendChild(b); });
+  const qi = document.createElement('input'); qi.className = 'pscx-q mc-q'; qi.placeholder = '🔎 PS…, client'; qi.value = st.q||'';
+  qi.oninput = ()=>{ st.q = qi.value; clearTimeout(qi._t); qi._t = setTimeout(()=>{ render(); const n = document.querySelector('.pscx-q'); if(n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); }; fr.appendChild(qi);
+  panel.appendChild(fr);
+  const q = normName(st.q||''); const hit = j=>!q || normName([j.ref, j.client, j.article, psCommercialName(j)].join(' ')).indexOf(q)>=0;
+  if(st.tab==='aenc'){
+    const L = aEnc.filter(x=>hit(x.j)).sort((a,b)=>String(b.j.creeLe||b.j.date).localeCompare(String(a.j.creeLe||a.j.date)));
+    if(!L.length){ trEmpty(panel, 'Rien à encaisser : tout l’argent déclaré est dans la caisse. 👍'); return; }
+    if(L.length>1) panel.appendChild(trBtn('💰 Tout encaisser ('+fmtDA(sum(L,x=>x.aEnc))+')', ()=>{ if(!confirm('Encaisser '+L.length+' commande(s) pour '+fmtDA(sum(L,x=>x.aEnc))+' ?\n\nL’argent est bien dans la caisse ?')) return; L.forEach(x=>{ x.j.caisseEnc = (x.j.caisseEnc||[]).concat([{le:psNow(), montant:x.aEnc, par:view.personId||''}]); }); saveState('Caisse Personnalisation : '+L.length+' commande(s) encaissée(s) · '+fmtDA(sum(L,x=>x.aEnc))); }, true));
+    panel.appendChild(trTable(['Commande','Client','Commercial','Total','Payé','Déjà encaissé','À encaisser',''], L.map(x=>['<b>'+esc(x.j.ref)+'</b>'+psEchTag(x.j,true)+'<br><small>'+esc(psTechLabel(x.j))+' · '+esc(x.j.article||'')+'</small>', esc(x.j.client||'—'), esc(psCommercialName(x.j)||'—'), x.tot>0?fmtDA(x.tot):'—', fmtDA(x.paye), fmtDA(x.enc), '<b style="color:#B26A00">'+fmtDA(x.aEnc)+'</b>', trActions([trBtn('💰 Encaisser', ()=>psCxEncaisser(x.j), true), trBtn('Afficher', ()=>{ view.psView = x.j.id; render(); })])])));
+  }
+  if(st.tab==='reste'){
+    const L = reste.filter(x=>hit(x.j)).sort((a,b)=>b.reste-a.reste);
+    if(!L.length){ trEmpty(panel, 'Aucun reste à payer. 👍'); return; }
+    panel.appendChild(trTable(['Commande','Client','Étape','Total','Payé','Reste',''], L.map(x=>['<b>'+esc(x.j.ref)+'</b>'+psEchTag(x.j,true)+'<br><small>'+esc(psTechLabel(x.j))+' · '+esc(x.j.article||'')+'</small>', esc(x.j.client||'—'), esc(psStepLabel(x.j, psEtape(x.j).i)), fmtDA(x.tot), fmtDA(x.paye), '<b style="color:#C0392B">'+fmtDA(x.reste)+'</b>', trActions([trBtn('💵 Paiement reçu', ()=>psCxPaiementRecu(x.j), true), trBtn('Afficher', ()=>{ view.psView = x.j.id; render(); })])])));
+  }
+  if(st.tab==='hist'){
+    const L = hist.filter(h=>hit(h.doc)).slice(0, 300);
+    if(!L.length){ trEmpty(panel, 'Aucun encaissement pour le moment.'); return; }
+    panel.appendChild(trTable(['Date','Commande','Client','Montant','Encaissé par',''], L.map(h=>[fmtDT(h.le), '<b>'+esc(h.ref)+'</b>', esc(h.client||'—'), '<b>'+fmtDA(h.montant)+'</b>', esc(crPersonName(h.par)||'—'), trActions([trBtn('Annuler', ()=>cxAnnuler(h))])])));
+  }
+}
 function renderPerso(w, wrap, opts){
   opts = opts || {};
   const p = PS();
@@ -16692,11 +16748,12 @@ function renderPerso(w, wrap, opts){
     {key:'devis', label:'Tarifs & devis', badge: null, ic: ICONS.delai || ICONS.stats},
     {key:'clients', label:'Clients', badge: p.clients.length || null, ic: ICONS.clients},
     {key:'eval', label:'Évaluation', sub:'Délai · satisfaction', badge: p.jobs.filter(j=>psLivre(j) && !j.satisfaction).length || null, ic: ICONS.equipe},
+    {key:'caisse', label:'Caisse', sub:'Encaisser l’argent des PS', admin:true, badge: view.role==='admin' ? (psCxRows().filter(x=>x.aEnc>0.5).length || null) : null, ic: PSCX_IC},
     {key:'fcharges', label:'Charges', admin:true, ic: ICONS.fcharges},
     {key:'finvest', label:'Investissement', sub:'Machines · amortissement', admin:true, ic: ICONS.finvest}
   ];
   const grid = el('<div class="icon-grid"></div>');
-  tiles.filter(it=>(!opts.allowed || opts.allowed.indexOf(it.key)>=0) && (!it.admin || view.role==='admin')).forEach(it=>{
+  tiles.filter(it=>(!opts.allowed || opts.allowed.indexOf(it.key)>=0 || (it.admin && view.role==='admin')) && (!it.admin || view.role==='admin')).forEach(it=>{
     const isOpen = view.perso.open===it.key;
     const tile = el('<button class="icon-tile'+(isOpen?' active':'')+'"></button>');
     tile.appendChild(el('<div class="icon-tile-ic">'+it.ic+'</div>'));
@@ -16722,6 +16779,7 @@ function renderPerso(w, wrap, opts){
   if(o==='devis') psPanelDevis(panel);
   if(o==='clients'){ psPanelClients(panel); cliOthersBlock(panel, 'ps'); }
   if(o==='eval') psPanelEval(panel);
+  if(o==='caisse') psPanelCaisse(panel);
   if(o==='fcharges' && view.role==='admin') finPanelCharges(panel, 'ps');
   if(o==='finvest' && view.role==='admin') finPanelInvest(panel, 'ps');
   wrap.appendChild(panel);
