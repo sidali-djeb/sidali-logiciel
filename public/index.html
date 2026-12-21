@@ -2659,8 +2659,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 2.9.6';
-const APP_BUILD = 238;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 2.9.7';
+const APP_BUILD = 239;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -4411,8 +4411,9 @@ const TPA_SEUIL = 8;   // % d'écart toléré
 function tracePoidsAlertes(c){
   if(!c || !c.trace || (c.decoupe && c.decoupe.statut==='Annulée')) return [];
   const r = traceCalc(c), out = [];
-  try{ const cmp = consoCompare(c); if(cmp && cmp.status!=='ok') out.push({k:'conso', t:consoLabel(cmp.status)+' de tissu : prévu '+fmtKg(cmp.attendu)+' kg → réel '+fmtKg(cmp.total)+' kg ('+fmtSigned(cmp.pct,1)+' %)'}); }catch(e){}
+  try{ const cmp = consoCompare(c); if(cmp && cmp.status!=='ok') out.push({k:'conso', t:consoLabel(cmp.status)+' de tissu : prévu '+fmtKg(cmp.attendu)+' '+(cmp.unite||'kg')+' → réel '+fmtKg(cmp.total)+' '+(cmp.unite||'kg')+' ('+fmtSigned(cmp.pct,1)+' %)'}); }catch(e){}
   if(r.matKg>0 && r.kg>0){ const ec = 100*(r.matKg-r.kg)/r.kg; if(Math.abs(ec)>TPA_SEUIL) out.push({k:'matelas', t:'Poids matelas '+fmtN(r.matKg)+' kg ≠ prévu au tracé '+fmtN(r.kg)+' kg ('+fmtSigned(ec,1)+' %)'}); }
+  if(r.matM>0 && r.metrage>0){ const ec = 100*(r.matM-r.metrage)/r.metrage; if(Math.abs(ec)>TPA_SEUIL) out.push({k:'matelas', t:'Métrage matelas '+fmtN(r.matM)+' m ≠ prévu au tracé '+fmtN(r.metrage)+' m ('+fmtSigned(ec,1)+' %)'}); }
   if(r.gPiece && r.gReel){ const ec = 100*(r.gReel-r.gPiece)/r.gPiece; if(Math.abs(ec)>TPA_SEUIL) out.push({k:'piece', t:'Tissu / pièce : tracé '+fmtN(r.gPiece,0)+' g → réel '+fmtN(r.gReel,0)+' g ('+fmtSigned(ec,1)+' %)'}); }
   { const pp = ppCalc(c); if(pp && pp.verdict==='perte') out.push({k:'rend', t:'Rendement réel '+fmtN(pp.rend,1)+' % au lieu de '+fmtN(pp.eff,1)+' % ('+fmtSigned(pp.ecart,1)+' pt) → perte au matelassage / à la coupe ≈ '+fmtN(pp.kg,2)+' kg'}); }
   { const pp = ppCalc(c); const gE = (pp && pp.gsmEcart!=null) ? pp.gsmEcart : r.gsmEcart, gR = (pp && pp.gsmEcart!=null) ? pp.gsmReel : r.gsmReel;
@@ -4437,11 +4438,12 @@ function decoupeDetailRows(c){
   const d = c.decoupe||{}, ti = c.tissuInfo||{}, who = id=>{ const p = id ? (DATA.people||[]).find(x=>x.id===id) : null; return p ? p.name : ''; };
   const pars = (Array.isArray(d.pars) && d.pars.length ? d.pars : [d.parPrete||d.par]).map(who).filter(Boolean);
   const R = [['Statut de la découpe', esc(d.statut||'En attente')+(d.preteLe?' · prête le '+fmtDT(d.preteLe):(d.faiteLe?' · faite le '+fmtDate(d.faiteLe):''))], ['Coupé par', pars.length?esc(pars.join(', ')):'—']];
-  MAT_FIELDS.forEach(([k,l])=>{ if(matHas(ti[k])) R.push([l, fmtN(trNum(ti[k]),3)]); });
+  const U = cmdUnite(c);
+  MAT_FIELDS.forEach(([k,l])=>{ if(matHas(ti[k])) R.push([matLabel(k, U), fmtN(trNum(ti[k]),3)]); });
   { const pp = ppCalc(c); if(pp){ R.push(['Pièce réelle pesée', pp.sizes.filter(k=>trNum(pp.pt[k])>0).map(k=>esc(k)+' '+fmtN(trNum(pp.pt[k]),0)+' g').join(' · ')]); R.push(['Rendement réel (pièces ÷ matelas)', (pp.rend!=null?fmtN(pp.rend,1)+' %':'—')+(pp.eff?' · efficience '+fmtN(pp.eff,2)+' %':'')+(pp.ecart!=null?' · <b>'+fmtSigned(pp.ecart,1)+' pt</b>':'')]); R.push(['Diagnostic', ppDiagnostic(pp)]); } }
-  const g = consoGlobale(ti, c.quantite); if(g.total>0) R.push(['Consommation globale réelle', fmtKg(g.total)+' kg ('+fmtKg(g.parPiece)+' kg × '+fmtKg(g.nb)+' pièces)']);
+  const g = consoGlobale(ti, c.quantite, U); if(g.total>0) R.push(['Consommation globale réelle', fmtKg(g.total)+' '+U+' ('+fmtKg(g.parPiece)+' '+U+' × '+fmtKg(g.nb)+' pièces)']);
   try{ const pc = matParCouleurTexte(c); if(pc) R.push(['Par couleur', esc(pc)]); }catch(e){}
-  try{ const cmp = consoCompare(c); if(cmp) R.push(['Prévu (produit) / réel', fmtKg(cmp.attendu)+' kg → '+fmtKg(cmp.total)+' kg ('+fmtSigned(cmp.pct,1)+' %) · '+consoLabel(cmp.status)]); }catch(e){}
+  try{ const cmp = consoCompare(c); if(cmp) R.push(['Prévu (produit) / réel', fmtKg(cmp.attendu)+' '+(cmp.unite||'kg')+' → '+fmtKg(cmp.total)+' '+(cmp.unite||'kg')+' ('+fmtSigned(cmp.pct,1)+' %) · '+consoLabel(cmp.status)]); }catch(e){}
   const dfs = DEFL().filter(x=>x.cmdId===c.id); if(dfs.length) R.push(['Défauts découpe', dfs.map(x=>esc((x.ref||'')+' '+(x.raison||''))+(trNum(x.perteKg)?' · '+fmtN(x.perteKg)+' kg':'')+(trNum(x.pieces)?' · '+trNum(x.pieces)+' pcs':'')).join('<br>')]);
   if(d.probleme) R.push(['Problème découpe', esc((d.probleme.type||'')+(d.probleme.detail?' — '+d.probleme.detail:''))]);
   return R;
@@ -4493,25 +4495,26 @@ function mcRow(c){
   const hasReel = r.matKg>0 || piecesKg>0 || (cmp && cmp.total>0) || Object.keys(c.consoReelle||{}).some(k=>trNum(c.consoReelle[k])>0);
   if(!hasReel) return null;
   // base de comparaison : le tracé (matelas prévu ↔ matelas pesé) ; sinon la consommation du catalogue (prévu ↔ réel des pièces)
-  let base = '', prev = 0, reel = 0;
-  if(r.kg>0 && r.matKg>0){ base = 'trace'; prev = r.kg; reel = r.matKg; }
+  let base = '', prev = 0, reel = 0; const unite = cmdUnite(c);
+  if(unite==='m' && r.metrage>0 && r.matM>0){ base = 'trace'; prev = r.metrage; reel = r.matM; }
+  else if(unite!=='m' && r.kg>0 && r.matKg>0){ base = 'trace'; prev = r.kg; reel = r.matKg; }
   else if(cmp && cmp.attendu>0 && cmp.total>0){ base = 'catalogue'; prev = cmp.attendu; reel = cmp.total; }
-  else { reel = r.matKg>0 ? r.matKg : ((cmp && cmp.total) || piecesKg || 0); prev = r.kg>0 ? r.kg : 0; }
+  else { reel = unite==='m' ? (r.matM || (cmp && cmp.total) || 0) : (r.matKg>0 ? r.matKg : ((cmp && cmp.total) || piecesKg || 0)); prev = unite==='m' ? (r.metrage||0) : (r.kg>0 ? r.kg : 0); }
   const ecKg = (prev && reel && base) ? reel - prev : null, ecPct = (prev && reel && base) ? 100*(reel-prev)/prev : null;
   const ecCat = cmp && cmp.attendu>0 ? cmp.pct : null;
   const chutePrev = r.eff ? 100 - r.eff : null, chuteReel = (r.matKg>0 && piecesKg) ? 100*(r.matKg-piecesKg)/r.matKg : null;
-  const gPrev = base==='catalogue' ? cmp.moy*1000 : ((prev && trNum(c.quantite)) ? prev*1000/trNum(c.quantite) : null), gReel = base==='catalogue' ? cmp.parPiece*1000 : ((reel && nb) ? reel*1000/nb : null);
-  const prix = tissuUnite(c.tissu)==='kg' ? tissuPrix(c.tissu) : 0; const ecDA = (ecKg!=null && prix) ? ecKg*prix : null;
+  const gPrev = unite==='m' ? null : (base==='catalogue' ? cmp.moy*1000 : ((prev && trNum(c.quantite)) ? prev*1000/trNum(c.quantite) : null)), gReel = unite==='m' ? null : (base==='catalogue' ? cmp.parPiece*1000 : ((reel && nb) ? reel*1000/nb : null));
+  const prix = tissuPrix(c.tissu); const ecDA = (ecKg!=null && prix) ? ecKg*prix : null;
   const verdict = ecPct==null ? 'incomplet' : (ecPct<=-MC_SEUIL ? 'gain' : (ecPct>=MC_SEUIL ? 'perte' : 'ok'));
   // par couleur : métrage du tracé × laize × GSM  ↔  conso réelle saisie par couleur à la découpe
   const parCouleur = [];
-  if(r.parCouleur.length && r.larg>0 && r.gsm>0 && c.consoReelle){
+  if(r.parCouleur.length && (unite==='m' || (r.larg>0 && r.gsm>0)) && c.consoReelle){
     const tMain = catNormT(c.tissu);
-    r.parCouleur.forEach(x=>{ const pk = x.metrage*(r.larg/100)*r.gsm/1000; let rk = 0, has = false;
+    r.parCouleur.forEach(x=>{ const pk = unite==='m' ? x.metrage : x.metrage*(r.larg/100)*r.gsm/1000; let rk = 0, has = false;
       Object.keys(c.consoReelle).forEach(k=>{ const [co, ts] = k.split('|'); if(catNormT(co)===catNormT(x.couleur) && (!ts || catNormT(ts)===tMain) && c.consoReelle[k]!=='' && !isNaN(Number(c.consoReelle[k]))){ rk += Number(c.consoReelle[k]); has = true; } });
       parCouleur.push({couleur:x.couleur, plis:x.plis, metrage:x.metrage, prev:pk, reel:has ? rk : null, ecPct: has && pk>0 ? 100*(rk-pk)/pk : null}); });
   }
-  return {c, r, nb, prev, reel, ecKg, ecPct, ecDA, prix, piecesKg, chutePrev, chuteReel, gPrev, gReel, verdict, parCouleur, date:mcDate(c), base, ecCat, pp, sansTrace:!(c.trace && (r.L>0 || c.trace.statut==='Prête'))};
+  return {c, r, nb, prev, reel, ecKg, ecPct, ecDA, prix, piecesKg, chutePrev, chuteReel, gPrev, gReel, verdict, parCouleur, date:mcDate(c), base, ecCat, pp, unite, sansTrace:!(c.trace && (r.L>0 || c.trace.statut==='Prête'))};
 }
 function mcAll(){ return (DATA.commandes||[]).map(mcRow).filter(Boolean); }
 function mcAttente(){ return (DATA.commandes||[]).filter(c=>c.trace && (c.trace.statut==='Prête' || c.trace.passeDecoupe) && !(trNum((c.tissuInfo||{}).poidsMatelas)>0) && !(c.decoupe && c.decoupe.statut==='Annulée')); }
@@ -4519,13 +4522,14 @@ function mcVoirDA(){ return view.role==='admin' || (typeof defVoirDA==='function
 function mcVerdictPill(v){ const m = {gain:['#1E7A34','#fff','▼ Gagné'], perte:['#C0392B','#fff','▲ Perdu'], ok:['#6B7B83','#fff','= Normal'], incomplet:['#E4DED3','#444','Incomplet']}[v]; return '<span class="pill" style="background:'+m[0]+';color:'+m[1]+'">'+m[2]+'</span>'; }
 function mcSigned(n, d, suf){ return n==null ? '—' : fmtSigned(n, d==null?1:d)+(suf||''); }
 function renderMatelasCompare(){
-  view.mc = view.mc || {per:'90', tissu:'', v:'', q:'', open:''}; const st = view.mc;
+  view.mc = view.mc || {per:'90', tissu:'', v:'', q:'', open:''}; const st = view.mc; st.unit = st.unit || 'kg'; const MU = st.unit;
   const close = ()=>{ view.mcOpen = false; render(); };
   const ov = el('<div class="modal-overlay"></div>'); const m = el('<div class="modal mc-modal"></div>'); ov.appendChild(m);
   m.appendChild(el('<h2>⚖ Comparaison des matelas — tous les JB</h2>'));
   m.appendChild(el('<div class="gl-note" style="margin:0 0 10px"><b>Avec tracé</b> : poids prévu par le tracé (métrage × laize × GSM) ↔ poids du matelas pesé. <b>Sans tracé</b> (anciens JB) : consommation prévue du catalogue (conso / pièce × pièces) ↔ consommation réelle saisie à la découpe. En dessous de −'+MC_SEUIL+' % on a <b style="color:#1E7A34">gagné</b>, au-dessus de +'+MC_SEUIL+' % on a <b style="color:#C0392B">perdu</b>.</div>'));
   // filtres
-  const all = mcAll();
+  const all = mcAll().filter(x=>(x.unite||'kg')===MU);
+  { const uf = el('<div class="mc-f mc-units"></div>'); const nAll = mcAll(); [['kg','⚖ Tissus au kg'],['m','📏 Tissus au mètre']].forEach(([k,l])=>{ const n = nAll.filter(x=>(x.unite||'kg')===k).length; const b = el('<button type="button" class="trec-chip'+(MU===k?' on':'')+'" data-unit="'+k+'">'+l+' <i>'+n+'</i></button>'); b.onclick = ()=>{ st.unit = k; st.tissu = ''; render(); }; uf.appendChild(b); }); m.appendChild(uf); }
   const tissus = Array.from(new Set(all.map(x=>String(x.c.tissu||'').trim()).filter(Boolean))).sort();
   const fr = el('<div class="mc-f"></div>');
   [['30','30 jours'],['90','90 jours'],['an','Cette année'],['tout','Tout']].forEach(([k,l])=>{ const b = el('<button type="button" class="trec-chip'+(st.per===k?' on':'')+'" data-per="'+k+'">'+l+'</button>'); b.onclick = ()=>{ st.per = k; render(); }; fr.appendChild(b); });
@@ -4546,10 +4550,10 @@ function renderMatelasCompare(){
   const effs = base.map(x=>x.r.eff).filter(Boolean), effM = effs.length ? effs.reduce((a,b)=>a+b,0)/effs.length : null;
   const ch = base.filter(x=>x.base==='trace' && x.chuteReel!=null && x.chutePrev!=null), chR = ch.length ? ch.reduce((a,x)=>a+x.chuteReel,0)/ch.length : null, chP = ch.length ? ch.reduce((a,x)=>a+x.chutePrev,0)/ch.length : null;
   const kpi = el('<div class="kpi-row mc-kpi"></div>');
-  [[String(comp.length),'Matelas comparés',''],[fmtN(sP)+' kg','Tissu prévu (tracé ou catalogue)',''],[fmtN(sR)+' kg','Tissu réel (découpe)',''],
-   [mcSigned(sE,2,' kg')+(sEp!=null?' ('+mcSigned(sEp,1,' %')+')':''),'Écart total'+(da && sDA?' · '+(sDA>0?'+':'')+fmtDA(sDA):''), sE<0?'background:#1E7A34;color:#fff':(sE>0?'background:#C0392B;color:#fff':'')],
+  [[String(comp.length),'Matelas comparés',''],[fmtN(sP)+' '+MU,'Tissu prévu (tracé ou catalogue)',''],[fmtN(sR)+' '+MU,'Tissu réel (découpe)',''],
+   [mcSigned(sE,2,' '+MU)+(sEp!=null?' ('+mcSigned(sEp,1,' %')+')':''),'Écart total'+(da && sDA?' · '+(sDA>0?'+':'')+fmtDA(sDA):''), sE<0?'background:#1E7A34;color:#fff':(sE>0?'background:#C0392B;color:#fff':'')],
    [gains.length+' / '+pertes.length,'Matelas gagnés / perdus',''],[effM!=null?fmtN(effM,2)+' %':'—','Efficience moyenne',''],
-   (()=>{ const P = base.filter(x=>x.pp && x.pp.ecart!=null); if(!P.length) return ['—','Rendement réel vs efficience (pièce non pesée)','']; const e = P.reduce((a,x)=>a+x.pp.ecart,0)/P.length, kg = P.reduce((a,x)=>a+x.pp.kg,0); return [fmtSigned(e,1)+' pt', 'Rendement réel vs efficience ('+P.length+' matelas · '+(kg>0?fmtN(kg,1)+' kg perdus':fmtN(-kg,1)+' kg gagnés')+')', e<=-PP_SEUIL?'background:#C0392B;color:#fff':(e>=PP_SEUIL?'background:#1E7A34;color:#fff':'')]; })(),
+   (()=>{ const P = base.filter(x=>x.pp && x.pp.ecart!=null); if(!P.length) return ['—','Rendement réel vs efficience (pièce non pesée)','']; const e = P.reduce((a,x)=>a+x.pp.ecart,0)/P.length, kg = P.reduce((a,x)=>a+x.pp.kg,0); return [fmtSigned(e,1)+' pt', 'Rendement réel vs efficience ('+P.length+' matelas · '+(kg>0?fmtN(kg,1)+' '+MU+' perdus':fmtN(-kg,1)+' '+MU+' gagnés')+')', e<=-PP_SEUIL?'background:#C0392B;color:#fff':(e>=PP_SEUIL?'background:#1E7A34;color:#fff':'')]; })(),
    [chR!=null?fmtN(chR,1)+' %':'—','Chute réelle des matelas tracés'+(chP!=null?' (prévue '+fmtN(chP,1)+' %)':''), chR!=null&&chP!=null ? (chR<=chP?'background:#1E7A34;color:#fff':'background:#C0392B;color:#fff') : '']]
     .forEach(([n,l,css])=>kpi.appendChild(el('<div class="kpi" style="'+css+'"><div class="num" style="font-size:19px">'+n+'</div><div class="label">'+l+'</div></div>')));
   m.appendChild(kpi);
@@ -4558,7 +4562,7 @@ function renderMatelasCompare(){
   if(comp.length){ const gp = el('<div class="mc-gp"></div>');
     const card = (title, list, col)=>{ const b = el('<div class="mc-top" style="border-color:'+col+'"><div class="mc-top-h" style="color:'+col+'">'+title+'</div></div>');
       if(!list.length) b.appendChild(el('<div class="mc-top-e">Aucun</div>'));
-      list.forEach(x=>b.appendChild(el('<div class="mc-top-r"><span><b>'+esc(x.c.reference)+'</b> · '+esc(x.c.article||'')+' · '+esc(x.c.tissu||'')+'</span><b style="color:'+col+'">'+mcSigned(x.ecKg,2,' kg')+' ('+mcSigned(x.ecPct,1,' %')+')'+(da && x.ecDA!=null?' · '+(x.ecDA>0?'+':'')+fmtDA(x.ecDA):'')+'</b></div>'))); return b; };
+      list.forEach(x=>b.appendChild(el('<div class="mc-top-r"><span><b>'+esc(x.c.reference)+'</b> · '+esc(x.c.article||'')+' · '+esc(x.c.tissu||'')+'</span><b style="color:'+col+'">'+mcSigned(x.ecKg,2,' '+MU)+' ('+mcSigned(x.ecPct,1,' %')+')'+(da && x.ecDA!=null?' · '+(x.ecDA>0?'+':'')+fmtDA(x.ecDA):'')+'</b></div>'))); return b; };
     gp.appendChild(card('🏆 Où on a le plus gagné', comp.slice().sort((a,b)=>a.ecKg-b.ecKg).filter(x=>x.ecKg<0).slice(0,5), '#1E7A34'));
     gp.appendChild(card('⚠ Où on a le plus perdu', comp.slice().sort((a,b)=>b.ecKg-a.ecKg).filter(x=>x.ecKg>0).slice(0,5), '#C0392B'));
     m.appendChild(gp); }
@@ -4566,7 +4570,7 @@ function renderMatelasCompare(){
   if(comp.length){ const L = comp.slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(-40); const mx = Math.max(10, ...L.map(x=>Math.abs(x.ecPct)));
     const gw = el('<div class="mc-chart"><div class="mc-ch-t">Écart par matelas (%) — à gauche gagné, à droite perdu <span>zone grise = normal (±'+MC_SEUIL+' %)</span></div></div>');
     L.forEach(x=>{ const w = Math.min(50, 50*Math.abs(x.ecPct)/mx); const neg = x.ecPct<0; const col = x.verdict==='gain' ? '#1E7A34' : (x.verdict==='perte' ? '#C0392B' : '#8A9AA3');
-      gw.appendChild(el('<div class="mc-bar" title="'+esc(x.c.reference+' · '+(x.c.article||'')+' — prévu '+fmtN(x.prev)+' kg, pesé '+fmtN(x.reel)+' kg ('+fmtSigned(x.ecPct,1)+' %)')+'"><span class="mc-bl">'+esc(x.c.reference)+'</span><div class="mc-track"><i class="mc-ok" style="left:'+(50-Math.min(50,50*MC_SEUIL/mx))+'%;width:'+(2*Math.min(50,50*MC_SEUIL/mx))+'%"></i><i class="mc-axis"></i><i class="mc-fill" style="background:'+col+';'+(neg?'right:50%':'left:50%')+';width:'+w+'%"></i></div><span class="mc-bv" style="color:'+col+'">'+mcSigned(x.ecPct,1,' %')+'</span></div>')); });
+      gw.appendChild(el('<div class="mc-bar" title="'+esc(x.c.reference+' · '+(x.c.article||'')+' — prévu '+fmtN(x.prev)+' '+MU+', '+(MU==='m'?'mesuré':'pesé')+' '+fmtN(x.reel)+' '+MU+' ('+fmtSigned(x.ecPct,1)+' %)')+'"><span class="mc-bl">'+esc(x.c.reference)+'</span><div class="mc-track"><i class="mc-ok" style="left:'+(50-Math.min(50,50*MC_SEUIL/mx))+'%;width:'+(2*Math.min(50,50*MC_SEUIL/mx))+'%"></i><i class="mc-axis"></i><i class="mc-fill" style="background:'+col+';'+(neg?'right:50%':'left:50%')+';width:'+w+'%"></i></div><span class="mc-bv" style="color:'+col+'">'+mcSigned(x.ecPct,1,' %')+'</span></div>')); });
     m.appendChild(gw); }
   // tableau détaillé
   if(base.length){
@@ -4583,25 +4587,25 @@ function renderMatelasCompare(){
         + '<td>'+(x.base==='trace'?'<span class="pill mc-b-t">📐 Tracé</span>':(x.base==='catalogue'?'<span class="pill mc-b-c">📒 Catalogue</span>':'<span class="pill" style="background:#E4DED3;color:#444">pas de prévu</span>'))+'</td>'
         + '<td>'+(r.L?fmtN(r.longTot,2)+' m × '+r.P+' plis':'—')+'<br><small>'+(r.metrage?fmtN(r.metrage)+' m':'')+'</small></td>'
         + '<td>'+(r.larg?fmtN(r.larg,0)+' cm':'—')+'<br><small>GSM '+(r.gsm?fmtN(r.gsm,0):'—')+((x.pp && x.pp.gsmEcart!=null) ? ' → <b>'+fmtN(x.pp.gsmReel,0)+'</b> <small>(pièces)</small>' : (r.gsmReel?' → <b>'+fmtN(r.gsmReel,0)+'</b>':''))+'</small></td>'
-        + '<td>'+(r.eff?fmtN(r.eff,2)+' %':'—')+'</td><td>'+(x.prev?fmtN(x.prev)+' kg':'—')+'</td><td>'+(x.reel?'<b>'+fmtN(x.reel)+' kg</b>':'—')+'</td>'
-        + '<td style="color:'+col+'"><b>'+mcSigned(x.ecKg,2,' kg')+'</b><br><small>'+mcSigned(x.ecPct,1,' %')+(da && x.ecDA!=null?' · '+(x.ecDA>0?'+':'')+fmtDA(x.ecDA):'')+'</small></td>'
+        + '<td>'+(r.eff?fmtN(r.eff,2)+' %':'—')+'</td><td>'+(x.prev?fmtN(x.prev)+' '+MU:'—')+'</td><td>'+(x.reel?'<b>'+fmtN(x.reel)+' '+MU+'</b>':'—')+'</td>'
+        + '<td style="color:'+col+'"><b>'+mcSigned(x.ecKg,2,' '+MU)+'</b><br><small>'+mcSigned(x.ecPct,1,' %')+(da && x.ecDA!=null?' · '+(x.ecDA>0?'+':'')+fmtDA(x.ecDA):'')+'</small></td>'
         + '<td>'+(x.chutePrev!=null?fmtN(x.chutePrev,1)+' %':'—')+' → '+(x.chuteReel!=null?'<b style="color:'+(x.chutePrev!=null && x.chuteReel>x.chutePrev?'#C0392B':'#1E7A34')+'">'+fmtN(x.chuteReel,1)+' %</b>':'—')+'</td>'
         + '<td>'+(x.gPrev?fmtN(x.gPrev,0)+' g':'—')+' → '+(x.gReel?'<b>'+fmtN(x.gReel,0)+' g</b>':'—')+'</td>'
         + '<td>'+(x.ecCat!=null?'<b style="color:'+(x.ecCat<=-MC_SEUIL?'#1E7A34':(x.ecCat>=MC_SEUIL?'#C0392B':'inherit'))+'">'+mcSigned(x.ecCat,1,' %')+'</b>':'—')+'</td>'
-        + '<td>'+(x.pp && x.pp.rend!=null ? '<b style="color:'+(x.pp.verdict==='perte'?'#C0392B':(x.pp.verdict==='gain'?'#1E7A34':'inherit'))+'">'+fmtN(x.pp.rend,1)+' %</b>'+(x.pp.ecart!=null?'<br><small>'+fmtSigned(x.pp.ecart,1)+' pt · '+(x.pp.kg>0?'−'+fmtN(x.pp.kg,2)+' kg':'+'+fmtN(-x.pp.kg,2)+' kg')+'</small>':'') : '<small>pièce non pesée</small>')+'</td><td>'+mcVerdictPill(x.verdict)+(x.parCouleur.length?'<br><small>'+(open?'▲':'▼')+' par couleur</small>':'')+'</td>';
+        + '<td>'+(x.pp && x.pp.rend!=null ? '<b style="color:'+(x.pp.verdict==='perte'?'#C0392B':(x.pp.verdict==='gain'?'#1E7A34':'inherit'))+'">'+fmtN(x.pp.rend,1)+' %</b>'+(x.pp.ecart!=null?'<br><small>'+fmtSigned(x.pp.ecart,1)+' pt · '+(x.pp.kg>0?'−'+fmtN(x.pp.kg,2)+' '+MU:'+'+fmtN(-x.pp.kg,2)+' '+MU)+'</small>':'') : '<small>pièce non pesée</small>')+'</td><td>'+mcVerdictPill(x.verdict)+(x.parCouleur.length?'<br><small>'+(open?'▲':'▼')+' par couleur</small>':'')+'</td>';
       tr.onclick = ()=>{ st.open = open ? '' : c.id; render(); }; body.appendChild(tr);
       if(open){ const dr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 14; dr.appendChild(td); body.appendChild(dr);
         const det = el('<div class="mc-det"></div>'); td.appendChild(det);
-        if(x.parCouleur.length) det.appendChild(el('<div><b>Par couleur</b> (métrage du tracé × laize × GSM ↔ conso réelle saisie par couleur)<div class="mc-pc">'+x.parCouleur.map(p=>'<div><span>'+esc(p.couleur)+' · '+p.plis+' plis · '+fmtN(p.metrage)+' m</span><b>'+fmtN(p.prev)+' kg → '+(p.reel!=null?fmtN(p.reel)+' kg':'—')+'</b>'+(p.ecPct!=null?'<b style="color:'+(p.ecPct<=-MC_SEUIL?'#1E7A34':(p.ecPct>=MC_SEUIL?'#C0392B':'inherit'))+'">'+mcSigned(p.ecPct,1,' %')+'</b>':'')+'</div>').join('')+'</div></div>'));
+        if(x.parCouleur.length) det.appendChild(el('<div><b>Par couleur</b> (métrage du tracé × laize × GSM ↔ conso réelle saisie par couleur)<div class="mc-pc">'+x.parCouleur.map(p=>'<div><span>'+esc(p.couleur)+' · '+p.plis+' plis · '+fmtN(p.metrage)+' m</span><b>'+fmtN(p.prev)+' '+MU+' → '+(p.reel!=null?fmtN(p.reel)+' '+MU:'—')+'</b>'+(p.ecPct!=null?'<b style="color:'+(p.ecPct<=-MC_SEUIL?'#1E7A34':(p.ecPct>=MC_SEUIL?'#C0392B':'inherit'))+'">'+mcSigned(p.ecPct,1,' %')+'</b>':'')+'</div>').join('')+'</div></div>'));
         if(x.pp) det.appendChild(el('<div class="pp-d" style="font-size:13px">⚖ '+ppDiagnostic(x.pp)+'</div>'));
-        { let cm = null; try{ cm = consoCompare(c); }catch(e){} if(cm) det.appendChild(el('<div class="mc-pc">'+[['Conso catalogue prévue', fmtKg(cm.attendu)+' kg ('+fmtKg(cm.moy)+' kg × '+fmtKg(cm.nb)+')'], ['Conso réelle (découpe)', fmtKg(cm.total)+' kg ('+fmtKg(cm.parPiece)+' kg / pièce)'], ['Écart catalogue', mcSigned(cm.pct,1,' %')+' · '+consoLabel(cm.status)]].map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>')); }
-        det.appendChild(el('<div class="mc-pc">'+[['Pièces coupées', x.nb+' pcs'], ['Poids des pièces', x.piecesKg?fmtN(x.piecesKg)+' kg':'—'], ['Chute réelle', x.reel && x.piecesKg ? fmtN(x.reel-x.piecesKg)+' kg' : '—'], ['Prix du tissu', da && x.prix ? fmtDA(x.prix)+' / kg' : '—']].map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>'));
+        { let cm = null; try{ cm = consoCompare(c); }catch(e){} if(cm) det.appendChild(el('<div class="mc-pc">'+[['Conso catalogue prévue', fmtKg(cm.attendu)+' '+MU+' ('+fmtKg(cm.moy)+' '+MU+' × '+fmtKg(cm.nb)+')'], ['Conso réelle (découpe)', fmtKg(cm.total)+' '+MU+' ('+fmtKg(cm.parPiece)+' '+MU+' / pièce)'], ['Écart catalogue', mcSigned(cm.pct,1,' %')+' · '+consoLabel(cm.status)]].map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>')); }
+        det.appendChild(el('<div class="mc-pc">'+[['Pièces coupées', x.nb+' pcs'], ['Poids des pièces', x.piecesKg?fmtN(x.piecesKg)+' '+MU:'—'], ['Chute réelle', x.reel && x.piecesKg ? fmtN(x.reel-x.piecesKg)+' '+MU : '—'], ['Prix du tissu', da && x.prix ? fmtDA(x.prix)+' / '+(MU==='m'?'mètre':'kg') : '—']].map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>'));
       }
     });
   }
   // par tissu et par article
   if(comp.length){ const agg = key=>{ const g = {}; comp.forEach(x=>{ const k = key(x)||'—'; const o = g[k] = g[k] || {k, n:0, p:0, r:0, da:0}; o.n++; o.p += x.prev; o.r += x.reel; if(x.ecDA!=null) o.da += x.ecDA; }); return Object.values(g).map(o=>Object.assign(o, {pct: o.p>0 ? 100*(o.r-o.p)/o.p : 0})).sort((a,b)=>b.pct-a.pct); };
-    const tbl = (title, rows)=>'<div class="mc-agg"><div class="mc-agg-t">'+title+'</div><table class="main"><thead><tr><th></th><th>Matelas</th><th>Prévu</th><th>Réel</th><th>Écart</th></tr></thead><tbody>'+rows.map(o=>'<tr><td><b>'+esc(o.k)+'</b></td><td>'+o.n+'</td><td>'+fmtN(o.p)+' kg</td><td>'+fmtN(o.r)+' kg</td><td style="color:'+(o.pct<=-MC_SEUIL?'#1E7A34':(o.pct>=MC_SEUIL?'#C0392B':'inherit'))+'"><b>'+mcSigned(o.r-o.p,2,' kg')+'</b> ('+mcSigned(o.pct,1,' %')+')'+(da && o.da?' · '+(o.da>0?'+':'')+fmtDA(o.da):'')+'</td></tr>').join('')+'</tbody></table></div>';
+    const tbl = (title, rows)=>'<div class="mc-agg"><div class="mc-agg-t">'+title+'</div><table class="main"><thead><tr><th></th><th>Matelas</th><th>Prévu</th><th>Réel</th><th>Écart</th></tr></thead><tbody>'+rows.map(o=>'<tr><td><b>'+esc(o.k)+'</b></td><td>'+o.n+'</td><td>'+fmtN(o.p)+' '+MU+'</td><td>'+fmtN(o.r)+' '+MU+'</td><td style="color:'+(o.pct<=-MC_SEUIL?'#1E7A34':(o.pct>=MC_SEUIL?'#C0392B':'inherit'))+'"><b>'+mcSigned(o.r-o.p,2,' '+MU)+'</b> ('+mcSigned(o.pct,1,' %')+')'+(da && o.da?' · '+(o.da>0?'+':'')+fmtDA(o.da):'')+'</td></tr>').join('')+'</tbody></table></div>';
     m.appendChild(el('<div class="mc-aggs">'+tbl('Par tissu', agg(x=>String(x.c.tissu||'').trim()))+tbl('Par article', agg(x=>String(x.c.article||'').trim()))+'</div>')); }
   // en attente de pesée
   { const A = mcAttente(); if(A.length) m.appendChild(el('<div class="gl-note" style="margin-top:10px">⏳ <b>'+A.length+'</b> matelas tracé(s) sans poids matelas pesé : '+A.slice(0,20).map(c=>esc(c.reference)).join(', ')+(A.length>20?'…':'')+'. Ils apparaîtront ici dès que la découpe saisit le « Poids matelas ».</div>')); }
@@ -4615,6 +4619,7 @@ function ppTaillesQte(c){ const q = {}; (Array.isArray(c.lignes) ? c.lignes : []
 // 2.9.6 : poids d'une pièce par taille enregistré UNE FOIS dans le catalogue (produit + tissu)
 function ppCatPoids(c, p){ p = p || (c && c.catalogueId ? catalogueById(c.catalogueId) : null); if(!p || !p.poidsPieces) return {}; const m = p.poidsPieces[catNormT(c.tissu)] || {}; const o = {}; Object.keys(m).forEach(k=>{ if(trNum(m[k])>0) o[k] = trNum(m[k]); }); return o; }
 function ppCalc(c){
+  if(cmdUnite(c)==='m') return null;   // tissu au mètre : le rendement par poids n'a pas de sens
   const ti = c.tissuInfo||{}, dec = ti.poidsTailles||{}, cat = ppCatPoids(c); const pt = {}; let nDec = 0, nCat = 0;
   const Q = ppTaillesQte(c); const sizes = splitOrderSizes([{tailles:Q}]);
   sizes.forEach(k=>{ if(trNum(dec[k])>0){ pt[k] = trNum(dec[k]); nDec++; } else if(trNum(cat[k])>0){ pt[k] = trNum(cat[k]); nCat++; } });
@@ -4900,11 +4905,16 @@ function renderEcartsPanel(){
 // (si le nombre réel n'est pas encore saisi, on prend la quantité commandée)
 function matNum(v){ const n = parseFloat(v); return isNaN(n) ? 0 : n; }
 function matHas(v){ return v!=='' && v!==null && v!==undefined; }
-function consoGlobale(ti, quantite){
+// 2.9.7 : l'unité suit le tissu — tissu vendu au mètre → tout en mètres ; tissu au kg → tout en kg
+function cmdUnite(c){ return tissuUnite(c && c.tissu)==='m' ? 'm' : 'kg'; }
+let MAT_U = 'kg';   // unité du bloc « Tissu / Matière » en cours de construction
+const MAT_LBL_M = {poidsMatelas:'Métrage matelas (m)', poidsTrace:'Métrage tracé (m)', poidsPiece:'Métrage / pièce (m)', poidsCote:'Côte / pièce (kg) — pas comptée dans les mètres', poidsAccessoires:'Accessoires / pièce (kg) — pas comptés dans les mètres', nombreReel:'Nombre réel de pièces'};
+function matLabel(key, u){ if(u==='m' && MAT_LBL_M[key]) return MAT_LBL_M[key]; const f = MAT_FIELDS.find(x=>x[0]===key); return f ? f[1] : key; }
+function consoGlobale(ti, quantite, unite){
   ti = ti || {};
   const reel = matHas(ti.nombreReel);
   const nb = reel ? matNum(ti.nombreReel) : matNum(quantite);
-  const parPiece = matNum(ti.poidsPiece) + matNum(ti.poidsCote) + matNum(ti.poidsAccessoires);
+  const parPiece = unite==='m' ? matNum(ti.poidsPiece) : matNum(ti.poidsPiece) + matNum(ti.poidsCote) + matNum(ti.poidsAccessoires);
   return {parPiece:parPiece, nb:nb, total:parPiece*nb, reel:reel};
 }
 function fmtKg(n){ return (Math.round(n*1000)/1000).toLocaleString('fr-FR', {maximumFractionDigits:3}); }
@@ -4949,7 +4959,7 @@ function consoPrevueCmd(c){
   return rows;
 }
 function consoParCouleurCompare(c){
-  const rows = consoPrevueCmd(c).filter(r=>r.unite==='kg' && r.conso>0);
+  const U = cmdUnite(c); const rows = consoPrevueCmd(c).filter(r=>r.unite===U && r.conso>0);
   const re = c.consoReelle || {};
   const done = rows.filter(r=>re[r.key]!==undefined && re[r.key]!=='' && !isNaN(Number(re[r.key])));
   if(!done.length) return null;
@@ -4957,7 +4967,7 @@ function consoParCouleurCompare(c){
   if(!(attendu>0)) return null;
   const nb = cmdLignesQ(c).filter(l=>done.some(r=>r.couleur===l.couleur)).reduce((a,l)=>a+l.qte,0) || 1;
   const ecart = total-attendu, pct = ecart/attendu*100, seuil = consoSeuil();
-  return {moy:attendu/nb, parPiece:total/nb, nb:nb, attendu:attendu, total:total, ecart:ecart, pct:pct, seuil:seuil, parCouleur:true, status: Math.abs(pct)<=seuil ? 'ok' : (pct>0 ? 'sur' : 'sous')};
+  return {unite:U, moy:attendu/nb, parPiece:total/nb, nb:nb, attendu:attendu, total:total, ecart:ecart, pct:pct, seuil:seuil, parCouleur:true, status: Math.abs(pct)<=seuil ? 'ok' : (pct>0 ? 'sur' : 'sous')};
 }
 // tableau « par couleur » : prévu (et réel si editable)
 function consoCouleurBlock(c, editable){
@@ -4990,8 +5000,8 @@ function consoCouleurBlock(c, editable){
   box.appendChild(el('<div class="cc-tot">Total à prévoir : '+Object.keys(parT).map(k=>'<b>'+esc(k.split(' (')[0])+'</b> '+fmtKg(parT[k])+' '+esc(k.split('(')[1].replace(')',''))).join(' · ')+'</div>'));
   return {node:box, read:()=>{ const o = {}; Object.keys(inputs).forEach(k=>{ if(inputs[k].value!=='') o[k] = Number(inputs[k].value); }); return o; }};
 }
-function consoCore(moy, ti, quantite){
-  const g = consoGlobale(ti, quantite);
+function consoCore(moy, ti, quantite, unite){
+  const g = consoGlobale(ti, quantite, unite);
   if(!(g.parPiece>0)) return null;
   const attendu = Number(moy) * g.nb;
   if(!(attendu>0)) return null;
@@ -5003,8 +5013,8 @@ function consoCompare(c){
   const prod = c.catalogueId ? catalogueById(c.catalogueId) : null;
   { const pc = prod ? consoParCouleurCompare(c) : null; if(pc){ pc.prod = prod; return pc; } }
   const cm = cmdConsoMoy(c); if(!prod || !cm) return null;
-  if(cm.unite!=='kg') return null;     // comparaison seulement en kg
-  const r = consoCore(cm.conso, c.tissuInfo, c.quantite);
+  const u = cmdUnite(c); if(cm.unite!==u) return null;     // on compare dans l'unité du tissu (kg ou mètre)
+  const r = consoCore(cm.conso, c.tissuInfo, c.quantite, u); if(r) r.unite = u;
   if(r) r.prod = prod;
   return r;
 }
@@ -5015,7 +5025,7 @@ function consoPill(st){
   return '<span class="pill" style="background:'+col[0]+';color:'+col[1]+';">'+(st==='ok'?'':'⚠ ')+consoLabel(st)+'</span>';
 }
 function consoAlertText(c, r, who){
-  return '⚠ '+c.reference+' · '+(c.article||'')+' — '+consoLabel(r.status)+' de tissu : attendu '+fmtKg(r.attendu)+' kg ('+fmtKg(r.moy)+' kg × '+fmtKg(r.nb)+' pièces), réel '+fmtKg(r.total)+' kg → écart '+fmtSigned(r.ecart,2)+' kg ('+fmtSigned(r.pct,1)+' %), seuil ±'+fmtKg(r.seuil)+' %.'+(who?' Saisi par '+who+'.':'');
+  const U = r.unite||'kg'; return '⚠ '+c.reference+' · '+(c.article||'')+' — '+consoLabel(r.status)+' de tissu : attendu '+fmtKg(r.attendu)+' '+U+' ('+fmtKg(r.moy)+' '+U+' × '+fmtKg(r.nb)+' pièces), réel '+fmtKg(r.total)+' '+U+' → écart '+fmtSigned(r.ecart,2)+' '+U+' ('+fmtSigned(r.pct,1)+' %), seuil ±'+fmtKg(r.seuil)+' %.'+(who?' Saisi par '+who+'.':'');
 }
 // Envoie un message d'alerte à l'admin (fil « Alertes ») quand l'écart dépasse le seuil
 function maybeSendConsoAlert(c){
@@ -5044,13 +5054,13 @@ const MAT_FIELDS = [
 ];
 // Retourne {node, read}. read() donne les valeurs saisies ; onInput(valeurs) est appelé à chaque frappe.
 function matiereBlock(ti, quantite, onInput, moyenne){
-  ti = ti || {};
+  ti = ti || {}; const U = MAT_U;
   const box = el('<div></div>');
   const inputs = {};
   let row = null;
   MAT_FIELDS.forEach(([key,label], i)=>{
     if(i%2===0){ row = el('<div class="field-row"></div>'); box.appendChild(row); }
-    const f = el('<div><label>'+label+'</label></div>');
+    const f = el('<div><label>'+matLabel(key, U)+'</label></div>');
     const inp = document.createElement('input'); inp.type='number'; inp.step='any'; inp.min='0'; inp.inputMode='decimal';
     inp.value = matHas(ti[key]) ? ti[key] : '';
     if(key==='nombreReel' && matHas(quantite)) inp.placeholder = 'commandé : '+quantite;
@@ -5065,23 +5075,23 @@ function matiereBlock(ti, quantite, onInput, moyenne){
   }
   function update(){
     const v = read();
-    const g = consoGlobale(v, quantite);
+    const g = consoGlobale(v, quantite, U);
     res.innerHTML = '';
     const l1 = el('<div class="mat-line"><span>Consommation par pièce</span><b></b></div>');
-    l1.lastChild.textContent = fmtKg(g.parPiece)+' kg';
+    l1.lastChild.textContent = fmtKg(g.parPiece)+' '+U;
     const l2 = el('<div class="mat-line big"><span>Consommation globale du produit</span><b></b></div>');
-    l2.lastChild.textContent = fmtKg(g.total)+' kg';
+    l2.lastChild.textContent = fmtKg(g.total)+' '+U;
     res.appendChild(l1); res.appendChild(l2);
     const f = el('<div class="mat-formula"></div>');
-    f.textContent = '(poids/pièce + côte + accessoires) × '+fmtKg(g.nb)+' pièces'+(g.reel?' (nombre réel)':' (quantité commandée)');
+    f.textContent = (U==='m' ? '(métrage / pièce) × ' : '(poids/pièce + côte + accessoires) × ')+fmtKg(g.nb)+' pièces'+(g.reel?' (nombre réel)':' (quantité commandée)')+(U==='m'?' — tissu vendu au mètre':'');
     res.appendChild(f);
     if(moyenne!==undefined && moyenne!==null && moyenne!==''){
-      const r = consoCore(moyenne, v, quantite);
+      const r = consoCore(moyenne, v, quantite, U);
       const cmp = el('<div class="mat-cmp"></div>');
-      if(!r){ cmp.className='mat-cmp'; cmp.textContent = 'Conso moyenne du catalogue : '+fmtKg(moyenne)+' kg / pièce — remplis les poids pour voir l\'écart.'; }
+      if(!r){ cmp.className='mat-cmp'; cmp.textContent = 'Conso moyenne du catalogue : '+fmtKg(moyenne)+' '+U+' / pièce — remplis '+(U==='m'?'le métrage':'les poids')+' pour voir l\'écart.'; }
       else {
         cmp.className = 'mat-cmp '+r.status;
-        cmp.innerHTML = '<b>Suivi consommation</b><br>Attendu (moyenne catalogue) : '+fmtKg(r.attendu)+' kg<br>Réel (conso globale) : '+fmtKg(r.total)+' kg<br><b>Écart : '+fmtSigned(r.ecart,2)+' kg ('+fmtSigned(r.pct,1)+' %)</b> — '+consoLabel(r.status)
+        cmp.innerHTML = '<b>Suivi consommation</b><br>Attendu (moyenne catalogue) : '+fmtKg(r.attendu)+' '+U+'<br>Réel (conso globale) : '+fmtKg(r.total)+' '+U+'<br><b>Écart : '+fmtSigned(r.ecart,2)+' '+U+' ('+fmtSigned(r.pct,1)+' %)</b> — '+consoLabel(r.status)
           + (r.status!=='ok' ? '<br>⚠ Au-dessus du seuil de ±'+fmtKg(r.seuil)+' % : l\'admin sera alerté à l\'enregistrement.' : '');
       }
       res.appendChild(cmp);
@@ -5255,14 +5265,15 @@ function traceCalc(c, t){
   const longTot = L>0 ? L + M : 0, metrage = longTot * P;
   const kg = (metrage>0 && larg>0 && gsm>0) ? metrage * (larg/100) * gsm / 1000 : 0;
   const mPiece = (metrage>0 && q>0) ? metrage/q : 0, gPiece = (kg>0 && q>0) ? kg*1000/q : 0;
-  const fini = trNum(c.poidsFini); const reelKg = trNum((c.tissuInfo||{}).consoGlobale) || 0; const nbReel = trNum((c.tissuInfo||{}).nombreReel) || q;
+  const UM = cmdUnite(c)==='m';
+  const fini = trNum(c.poidsFini); const reelKg = UM ? 0 : (trNum((c.tissuInfo||{}).consoGlobale) || 0); const nbReel = trNum((c.tissuInfo||{}).nombreReel) || q;
   const gReel = (reelKg>0 && nbReel>0) ? reelKg*1000/nbReel : 0;
   const parCouleur = Object.keys(pc).filter(k=>trNum(pc[k])>0).map(k=>({couleur:k, plis:trNum(pc[k]), metrage:longTot*trNum(pc[k])}));
   const largU = trNum(t.largeurUtile); const lisiere = (larg>0 && largU>0) ? larg - largU : null; const pctUtil = (larg>0 && largU>0) ? 100*largU/larg : null;
   // GSM réel : calculé quand la découpe a pesé le matelas → poids matelas ÷ (métrage × laize)
-  const matKg = trNum((c.tissuInfo||{}).poidsMatelas); const gsmReel = (matKg>0 && metrage>0 && larg>0) ? matKg*1000/(metrage*larg/100) : null;
+  const matKg = UM ? 0 : trNum((c.tissuInfo||{}).poidsMatelas), matM = UM ? trNum((c.tissuInfo||{}).poidsMatelas) : 0; const gsmReel = (matKg>0 && metrage>0 && larg>0) ? matKg*1000/(metrage*larg/100) : null;
   const gsmEcart = (gsmReel && gsm>0) ? 100*(gsmReel-gsm)/gsm : null;
-  return {q, L, M, P, larg, largU, lisiere, pctUtil, gsm, gsmReel, gsmEcart, matKg, longTot, metrage, kg, mPiece, gPiece, fini, gReel, reelKg, parCouleur,
+  return {UM, matM, q, L, M, P, larg, largU, lisiere, pctUtil, gsm, gsmReel, gsmEcart, matKg, longTot, metrage, kg, mPiece, gPiece, fini, gReel, reelKg, parCouleur,
     rendTrace: (fini>0 && gPiece>0) ? 100*fini/gPiece : null, rendReel: (fini>0 && gReel>0) ? 100*fini/gReel : null, eff: trNum(t.efficience) || null};
 }
 function fmtN(n, d){ return (Number(n)||0).toLocaleString('fr-FR',{maximumFractionDigits:d==null?2:d}); }
@@ -5339,10 +5350,10 @@ function traceDecoupeLecture(wrap){
     if(open){ const ti = c.tissuInfo || {}; const rows = [];
       rows.push(['Client', esc(c.client||'—')]);
       rows.push(['Tissu', esc(c.tissu||'—')+((c.tissusSup||[]).length?' + '+c.tissusSup.map(x=>esc(x.tissu||'')).join(', '):'')+(r.gsm?' · '+fmtN(r.gsm,0)+' g/m²':'')+(r.larg?' · laize '+fmtN(r.larg,0)+' cm':'')]);
-      MAT_FIELDS.forEach(([k,l])=>{ if(matHas(ti[k])) rows.push([l, esc(ti[k])]); });
+      MAT_FIELDS.forEach(([k,l])=>{ if(matHas(ti[k])) rows.push([matLabel(k, cmdUnite(c)), esc(ti[k])]); });
       if(r.reelKg) rows.push(['Consommation globale réelle', '<b>'+fmtN(r.reelKg)+' kg</b>'+(r.gReel?' · '+fmtN(r.gReel,0)+' g / pièce':'')]);
       try{ const pc = matParCouleurTexte(c); if(pc) rows.push(['Par couleur', esc(pc)]); }catch(e){}
-      if(cmp) rows.push(['Prévu / réel', fmtKg(cmp.attendu)+' kg prévu → '+fmtKg(cmp.total)+' kg réel · <b>'+fmtSigned(cmp.pct,1)+' %</b> '+consoPill(cmp.status)]);
+      if(cmp) rows.push(['Prévu / réel', fmtKg(cmp.attendu)+' '+(cmp.unite||'kg')+' prévu → '+fmtKg(cmp.total)+' '+(cmp.unite||'kg')+' réel · <b>'+fmtSigned(cmp.pct,1)+' %</b> '+consoPill(cmp.status)]);
       if(c.trace){ rows.push(['Tracé', esc(c.trace.statut||'—')+(r.metrage?' · '+fmtN(r.metrage)+' m ('+fmtN(r.longTot)+' m × '+r.P+' plis)':'')+(r.parCouleur.length?'<br><small>'+r.parCouleur.map(x=>esc(x.couleur)+' : '+x.plis+' plis').join(' · ')+'</small>':'')]);
         if(r.largU) rows.push(['Largeur utilisable', fmtN(r.largU,1)+' cm'+(r.lisiere!=null?' · lisières '+fmtN(r.lisiere,1)+' cm':'')]);
         if(r.gsmReel) rows.push(['GSM réel', '<b>'+fmtN(r.gsmReel,0)+' g/m²</b>'+(r.gsmEcart!=null?' · prévu '+fmtN(r.gsm,0)+' g/m² ('+fmtSigned(r.gsmEcart,1)+' %)':'')]);
@@ -5650,10 +5661,11 @@ function renderDeptCard(c, dept){
     c.tissuInfo = c.tissuInfo || {};
     card.appendChild(el('<div style="background:#4A6C6F;color:#fff;font-weight:bold;font-size:13px;padding:6px 10px;border-radius:6px;margin:10px 0 8px;">Tissu / Matière</div>'));
     const _prod = c.catalogueId ? catalogueById(c.catalogueId) : null;
-    const _cm = cmdConsoMoy(c); const _moy = (_cm && _cm.unite==='kg') ? _cm.conso : null;
-    matBlock = matiereCouleursBlock(c, _moy);
+    const _U = cmdUnite(c); const _cm = cmdConsoMoy(c); const _moy = (_cm && _cm.unite===_U) ? _cm.conso : null;
+    MAT_U = _U; try{ matBlock = matiereCouleursBlock(c, _moy); } finally { MAT_U = 'kg'; }
+    if(_U==='m') card.appendChild(el('<div class="gl-note" style="margin:-4px 0 8px">📏 Tissu <b>'+esc(c.tissu||'')+'</b> vendu au <b>mètre</b> : saisis le métrage (m) au lieu du poids.</div>'));
     card.appendChild(matBlock.node);
-    ppB = ppBlock(c); card.appendChild(ppB.node);
+    if(cmdUnite(c)!=='m'){ ppB = ppBlock(c); card.appendChild(ppB.node); }
     if(consoPrevueCmd(c).length){ card.appendChild(el('<div style="background:#4A6C6F;color:#fff;font-weight:bold;font-size:13px;padding:6px 10px;border-radius:6px;margin:10px 0 8px;">Consommation par couleur (prévu → réel)</div>')); ccDec = consoCouleurBlock(c, true); card.appendChild(ccDec.node); }
   }
 
@@ -5707,7 +5719,7 @@ function renderDeptCard(c, dept){
     }
     dateInputs.forEach(([key,inp])=>{ if(inp.type==='date' && view.role!=='admin' && d[key]) return; d[key]=inp.value; });
     if(dept==='confection' && i4 && !(view.role!=='admin' && d.fin)) d.fin = i4.value;
-    if(matBlock){ const rr = matBlock.read(); Object.assign(c.tissuInfo, rr.agg); if(rr.parCouleur) c.tissuParCouleur = rr.parCouleur; c.tissuInfo.consoGlobale = consoGlobale(c.tissuInfo, c.quantite).total; }
+    if(matBlock){ const rr = matBlock.read(); Object.assign(c.tissuInfo, rr.agg); if(rr.parCouleur) c.tissuParCouleur = rr.parCouleur; c.tissuInfo.consoGlobale = consoGlobale(c.tissuInfo, c.quantite, cmdUnite(c)).total; }
     if(ppB){ const pv = ppB.read(); if(Object.keys(pv).length || c.tissuInfo.poidsTailles) c.tissuInfo.poidsTailles = pv; }
     if(ccDec){ const rv = ccDec.read(); if(rv) c.consoReelle = rv; }
     if(trBlock) Object.assign(d, trBlock.read());
@@ -5924,7 +5936,7 @@ function consoAlertCount(){
 function renderConsoPanel(){
   const root = el('<div></div>');
   const seuil = consoSeuil();
-  root.appendChild(el('<div class="empty-msg" style="padding:0 0 12px;text-align:left;">Compare la <b>consommation moyenne</b> du catalogue (par pièce) à la <b>consommation globale réelle</b> saisie par la Découpe (poids/pièce + côte + accessoires, × nombre réel). Alerte au-delà de <b>±'+fmtKg(seuil)+' %</b> (réglable dans Paramètres).</div>'));
+  root.appendChild(el('<div class="empty-msg" style="padding:0 0 12px;text-align:left;">Compare la <b>consommation moyenne</b> du catalogue (par pièce) à la <b>consommation globale réelle</b> saisie par la Découpe (poids/pièce + côte + accessoires, × nombre réel). Les tissus vendus <b>au mètre</b> (📏) sont comparés <b>en mètres</b> (métrage / pièce × nombre), les autres en kg. Alerte au-delà de <b>±'+fmtKg(seuil)+' %</b> (réglable dans Paramètres).</div>'));
   root.appendChild(ioBar([{label:'Exporter le suivi (CSV)', fn:exportConsoCSV}], []));
   function table(heads){
     const wrap = document.createElement('div'); wrap.className='table-wrap';
@@ -5951,14 +5963,15 @@ function renderConsoPanel(){
   (DATA.catalogue||[]).forEach(p=>{
     if(!matHas(p.consoMoyenne)) return;
     anyProd = true;
-    const mine = comps.filter(x=>x.c.catalogueId===p.id);
-    if((p.consoUnite||'kg')!=='kg'){
-      const pxm = tissuUnite(p.tissu)==='m' ? tissuPrix(p.tissu) : 0;
+    const pu = p.consoUnite||'kg';
+    const mine = comps.filter(x=>x.c.catalogueId===p.id && (x.r.unite||'kg')===pu);
+    if(false){
+      const pxm = 0;
       row(tp.tb, ['<b>'+esc(p.article)+'</b>', esc(p.consoMoyenne)+' '+esc(p.consoUnite)+' / pièce','—','—', String((DATA.commandes||[]).filter(c=>c.catalogueId===p.id).length), '<span style="color:var(--text-soft);font-size:12px;">unité « m » : comparaison impossible</span>'].concat(money?[pxm ? fmtDA(trNum(p.consoMoyenne)*pxm)+' prévu<br><small>'+esc(p.tissu)+' · '+fmtDA(pxm)+' / mètre</small>' : '<small>'+(tissuUnite(p.tissu)==='m'?'prix au mètre manquant':'tissu au kg')+'</small>','—']:[]));
       return;
     }
     if(!mine.length){
-      { const px = tissuUnite(p.tissu)==='kg' ? tissuPrix(p.tissu) : 0; row(tp.tb, ['<b>'+esc(p.article)+'</b>', fmtKg(p.consoMoyenne)+' kg / pièce','—','—','0','<span style="color:var(--text-soft);font-size:12px;">pas encore de données</span>'].concat(money?[px?fmtDA(trNum(p.consoMoyenne)*px)+' prévu':'<small>'+(tissuUnite(p.tissu)==='m'?'tissu au mètre (conso en kg)':'prix du tissu manquant')+'</small>','—']:[])); }
+      { const px = tissuUnite(p.tissu)===pu ? tissuPrix(p.tissu) : 0; row(tp.tb, ['<b>'+esc(p.article)+'</b>', fmtKg(p.consoMoyenne)+' '+pu+' / pièce','—','—','0','<span style="color:var(--text-soft);font-size:12px;">pas encore de données</span>'].concat(money?[px?fmtDA(trNum(p.consoMoyenne)*px)+' prévu':'<small>prix du tissu manquant</small>','—']:[])); }
       return;
     }
     const sumTot = mine.reduce((a,x)=>a+x.r.total,0), sumNb = mine.reduce((a,x)=>a+x.r.nb,0), sumAtt = mine.reduce((a,x)=>a+x.r.attendu,0);
@@ -5966,8 +5979,8 @@ function renderConsoPanel(){
     const pct = sumAtt>0 ? (sumTot-sumAtt)/sumAtt*100 : 0;
     const st = Math.abs(pct)<=seuil ? 'ok' : (pct>0?'sur':'sous');
     let mc = []; if(money){ const priced = mine.filter(x=>consoPrix(x.c)>0); if(priced.length){ const cAtt = priced.reduce((a,x)=>a+x.r.attendu*consoPrix(x.c),0), cReel = priced.reduce((a,x)=>a+x.r.total*consoPrix(x.c),0), nbP = priced.reduce((a,x)=>a+x.r.nb,0); const dif = cReel-cAtt;
-      mc = [(nbP?fmtDA(cAtt/nbP)+' → <b>'+fmtDA(cReel/nbP)+'</b>':'—')+(priced.length<mine.length?'<br><small>'+(mine.length-priced.length)+' commande(s) sans prix</small>':''), '<b style="color:'+(dif>0.5?'#A42834':'#1E7A34')+';">'+(dif>0?'+':'')+fmtDA(dif)+'</b>']; } else mc = ['<small>'+(tissuUnite(p.tissu)==='m'?'tissu au mètre : conso mesurée en kg, coût non calculé':'prix du tissu manquant')+'</small>','—']; }
-    row(tp.tb, ['<b>'+esc(p.article)+'</b>', fmtKg(p.consoMoyenne)+' kg / pièce', fmtKg(reel)+' kg / pièce', '<b style="color:'+(st==='ok'?'#1E7A34':'#A42834')+';">'+fmtSigned(pct,1)+' %</b>', String(mine.length), consoPill(st)].concat(mc));
+      mc = [(nbP?fmtDA(cAtt/nbP)+' → <b>'+fmtDA(cReel/nbP)+'</b>':'—')+(priced.length<mine.length?'<br><small>'+(mine.length-priced.length)+' commande(s) sans prix</small>':''), '<b style="color:'+(dif>0.5?'#A42834':'#1E7A34')+';">'+(dif>0?'+':'')+fmtDA(dif)+'</b>']; } else mc = ['<small>prix du tissu manquant</small>','—']; }
+    row(tp.tb, ['<b>'+esc(p.article)+'</b>'+(pu==='m'?' <small>📏 au mètre</small>':''), fmtKg(p.consoMoyenne)+' '+pu+' / pièce', fmtKg(reel)+' '+pu+' / pièce', '<b style="color:'+(st==='ok'?'#1E7A34':'#A42834')+';">'+fmtSigned(pct,1)+' %</b>', String(mine.length), consoPill(st)].concat(mc));
   });
   if(!anyProd) root.appendChild(el('<div class="empty-msg" style="text-align:left;">Aucun produit du catalogue n\'a de consommation moyenne. Renseigne-la dans « Catalogue produits ».</div>'));
   else root.appendChild(tp.wrap);
@@ -5975,7 +5988,7 @@ function renderConsoPanel(){
   // --- par commande
   root.appendChild(el('<div style="font-weight:bold;font-size:13px;margin:16px 0 8px;">Par commande (plus gros écarts en premier)</div>'));
   if(!comps.length){
-    root.appendChild(el('<div class="empty-msg" style="text-align:left;">Aucune commande comparable pour l\'instant : il faut un produit du catalogue avec une conso moyenne (en kg) et les poids saisis par la Découpe.</div>'));
+    root.appendChild(el('<div class="empty-msg" style="text-align:left;">Aucune commande comparable pour l\'instant : il faut un produit du catalogue avec une conso moyenne (en kg, ou en mètres pour un tissu vendu au mètre) et la consommation saisie par la Découpe.</div>'));
   } else {
     if(money){ const pr = comps.filter(x=>consoPrix(x.c)>0); const cAtt = pr.reduce((a,x)=>a+x.r.attendu*consoPrix(x.c),0), cReel = pr.reduce((a,x)=>a+x.r.total*consoPrix(x.c),0), sur = pr.reduce((a,x)=>a+Math.max(0,x.r.ecart)*consoPrix(x.c),0), dif = cReel-cAtt;
       const box = el('<div class="sm-mini"></div>');
@@ -5984,12 +5997,13 @@ function renderConsoPanel(){
       box.appendChild(el('<div class="'+(dif>0.5?'cx-alert':'')+'"><b>'+(dif>0?'+':'')+fmtDA(dif)+'</b><span>Écart total en DA</span></div>'));
       box.appendChild(el('<div class="'+(sur>0.5?'cx-alert':'')+'"><b>'+fmtDA(sur)+'</b><span>Argent perdu en surconsommation</span></div>'));
       root.appendChild(box);
-      if(pr.length<comps.length){ const nM = comps.filter(x=>tissuUnite(x.c.tissu)==='m').length, nS = comps.length-pr.length-nM; root.appendChild(el('<div class="empty-msg" style="text-align:left;padding:4px 0 8px;">'+(nS>0?nS+' commande(s) sans prix de tissu : ajoute le prix dans « Matières premières → Tissus & couleurs ». ':'')+(nM>0?nM+' commande(s) en tissu vendu au mètre (KAWI, NAPOLI…) : la consommation est mesurée en kg, leur coût n’est pas compté ici.':'')+'</div>')); } }
-    const tc = table(['Référence','Produit','Attendu','Réel','Écart','Écart %','Statut'].concat(money?['Tissu · prix / kg','Coût réel','Écart en DA']:[]));
+      if(pr.length<comps.length){ const nS = comps.length-pr.length; root.appendChild(el('<div class="empty-msg" style="text-align:left;padding:4px 0 8px;">'+nS+' commande(s) sans prix de tissu : ajoute le prix (au kg ou au mètre) dans « Matières premières → Tissus & couleurs ».</div>')); } }
+    const tc = table(['Référence','Produit','Attendu','Réel','Écart','Écart %','Statut'].concat(money?['Tissu · prix','Coût réel','Écart en DA']:[]));
     comps.sort((a,b)=>Math.abs(b.r.pct)-Math.abs(a.r.pct)).forEach(x=>{
       const col = x.r.status==='ok' ? '#1E7A34' : '#A42834';
       const px = consoPrix(x.c), dDA = x.r.ecart*px;
-      row(tc.tb, ['<b>'+esc(x.c.reference)+'</b>', esc(x.c.article), fmtKg(x.r.attendu)+' kg', fmtKg(x.r.total)+' kg', '<span style="color:'+col+';">'+fmtSigned(x.r.ecart,2)+' kg</span>', '<b style="color:'+col+';">'+fmtSigned(x.r.pct,1)+' %</b>', consoPill(x.r.status)].concat(money?[esc(x.c.tissu||'—')+'<br><small>'+(px?fmtDA(px)+' / kg':(tissuUnite(x.c.tissu)==='m'?'au mètre (pas de calcul en kg)':'prix manquant'))+'</small>', px?fmtDA(x.r.total*px):'—', px?'<b style="color:'+(dDA>0.5?'#A42834':'#1E7A34')+';">'+(dDA>0?'+':'')+fmtDA(dDA)+'</b>':'—']:[]));
+      const U = x.r.unite||'kg';
+      row(tc.tb, ['<b>'+esc(x.c.reference)+'</b>', esc(x.c.article)+(U==='m'?' <small>📏 au mètre</small>':''), fmtKg(x.r.attendu)+' '+U, fmtKg(x.r.total)+' '+U, '<span style="color:'+col+';">'+fmtSigned(x.r.ecart,2)+' '+U+'</span>', '<b style="color:'+col+';">'+fmtSigned(x.r.pct,1)+' %</b>', consoPill(x.r.status)].concat(money?[esc(x.c.tissu||'—')+'<br><small>'+(px?fmtDA(px)+' / '+(U==='m'?'mètre':'kg'):'prix manquant')+'</small>', px?fmtDA(x.r.total*px):'—', px?'<b style="color:'+(dDA>0.5?'#A42834':'#1E7A34')+';">'+(dDA>0?'+':'')+fmtDA(dDA)+'</b>':'—']:[]));
     });
     root.appendChild(tc.wrap);
   }
@@ -18900,7 +18914,7 @@ function tissuPrix(name){ const m = (DATA.lists||{}).tissuPrix || {}; return trN
 function tissuUnite(name){ const k = String(name||'').trim().toUpperCase(); const m = (DATA.lists||{}).tissuUnite || {}; if(m[k]) return m[k]; return /KAWI|NAPOLI/.test(k) ? 'm' : 'kg'; }
 function tissuUniteLbl(u){ return u==='m' ? 'mètre' : 'kg'; }
 // la consommation est mesurée en kg : le coût n'est calculé que pour les tissus vendus au kg
-function consoPrix(c){ return tissuUnite(c && c.tissu)==='kg' ? tissuPrix(c && c.tissu) : 0; }
+function consoPrix(c){ return tissuPrix(c && c.tissu); }   // prix par kg ou par mètre, comme la conso
 function fmtQ(n){ return (Number(n)||0).toLocaleString('fr-FR',{maximumFractionDigits:2}); }
 function matTissus(wrap){
   const bar = el('<div class="mat-bar"></div>');
