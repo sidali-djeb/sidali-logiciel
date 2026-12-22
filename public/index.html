@@ -2659,8 +2659,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 3.0.4';
-const APP_BUILD = 246;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 3.0.5';
+const APP_BUILD = 247;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -11140,34 +11140,77 @@ function smAjuster(p, v, motif){
 }
 
 // ---------------- INVENTAIRE ----------------
+// 3.0.5 : l'écart se calcule avec le stock AU MOMENT où la case a été comptée, sur les données à jour du serveur.
+// Avant, l'écran d'inventaire resté ouvert gardait l'ancien stock : une vente faite pendant le comptage était retirée deux fois.
+function smStockEvents(){
+  const s = SMD(), ev = {}; const add = (id, date, delta, bl)=>{ if(delta) (ev[id] = ev[id] || []).push({t:Date.parse(date)||0, delta, bl}); };
+  s.mouvements.forEach(m=>add(m.varId, m.date, Number(m.delta)||0, m.motif==='bl' && Number(m.delta)<0 ? m.ref : ''));
+  s.ventes.forEach(v=>{ if(v.annulee) return; (v.lignes||[]).forEach(l=>add(l.varId, v.date, -(Number(l.qte)||0), '')); (v.retours||[]).forEach(r=>(r.lignes||[]).forEach(l=>{ if(l.remis!==false) add(l.varId, r.date, Number(l.qte)||0, ''); })); });
+  return ev;
+}
+function smStockAt(map, ev, id, le){ const t = Date.parse(le); let q = map[id]||0; if(!t) return q; (ev[id]||[]).forEach(e=>{ if(e.t>t) q -= e.delta; }); return q; }
+function smInvHas(iv, id){ return iv.counts[id]!=null && String(iv.counts[id]).trim()!==''; }
+function smInvStamp(iv, le){   // retient l'heure de comptage de chaque case
+  iv.t = iv.t || {}; iv.was = iv.was || {}; iv.eq = iv.eq || {};
+  Object.keys(iv.counts).forEach(id=>{ const v = String(iv.counts[id]); if(!iv.t[id] || (iv.was[id]!=null && iv.was[id]!==v)) iv.t[id] = le || psNow(); iv.was[id] = v; });
+  Object.keys(iv.t).forEach(id=>{ if(iv.counts[id]==null){ delete iv.t[id]; delete iv.was[id]; delete iv.eq[id]; } });
+}
+function smInvSave(iv){ smInvStamp(iv); try{ localStorage.setItem('djp_inv_draft', JSON.stringify({counts:iv.counts, t:iv.t, eq:iv.eq, le:psNow()})); }catch(e){} }
+function smInvSys(iv, map, ev, id){   // stock du système à comparer avec la quantité comptée
+  if(!smInvHas(iv, id)) return map[id]||0;
+  if(iv.eq && iv.eq[id]!=null && Number(iv.eq[id])===Math.floor(trNum(iv.counts[id]))) return Number(iv.eq[id]);
+  return smStockAt(map, ev, id, (iv.t||{})[id]);
+}
+async function smInvFresh(){   // dernières ventes et derniers bons des autres appareils
+  if(view.apercu) return true;
+  try{ await saveChain; }catch(e){}
+  const rev = await fetchRemoteRev(); if(rev===undefined) return false;
+  if(rev===REMOTE_REV) return true;
+  const remote = await fetchRemoteDoc(); if(!remote) return false;
+  const m = mergeDoc(DATA, BASE, remote);
+  DATA = Object.assign({}, DATA, m); BASE = cloneJSON(remote); REMOTE_REV = Number(remote._rev||0); DATA._rev = REMOTE_REV;
+  return true;
+}
+async function smInvEnvoyer(iv, ids, produit){
+  if(iv.busy) return; smInvSave(iv);
+  if(!ids.some(id=>smInvHas(iv, id))){ alert(produit ? 'Tape d’abord la quantité comptée dans les cases.' : 'Indique au moins une quantité comptée.'); return; }
+  iv.busy = true; showToast('⏳ Vérification des dernières ventes…');
+  let ok = false; try{ ok = await smInvFresh(); }catch(e){ console.log('inventaire', e); } iv.busy = false;
+  if(!ok){ alert('Pas de connexion : impossible de vérifier les dernières ventes. Ton comptage est gardé, réessaie dans un moment.'); render(); return; }
+  const s = SMD(), map = smStockMap(), ev = smStockEvents(); let apres = 0; const bls = {};
+  const lines = ids.filter(id=>smInvHas(iv, id) && smVar(id)).map(id=>{ const le = iv.t[id], avant = smInvSys(iv, map, ev, id), t = Date.parse(le)||0;
+    (ev[id]||[]).forEach(e=>{ if(e.t>t && e.delta<0) apres -= e.delta; if(e.bl && e.t<=t && t-e.t<12*3600000) bls[e.bl] = (bls[e.bl]||0) - e.delta; });
+    return {varId:id, prodId:smVar(id).p.id, avant, compte:Math.max(0, Math.floor(trNum(iv.counts[id]))), le}; });
+  if(!lines.length){ render(); return; }
+  const ec = lines.filter(l=>l.compte!==l.avant), R = Object.keys(bls), vieux = Math.min(...lines.map(l=>Date.parse(l.le)||Date.now()));
+  if(!confirm((produit?produit+' : ':'')+lines.length+' case(s) comptée(s), '+ec.length+' écart(s).'
+    +(Date.now()-vieux>12*3600000 ? '\n\n⚠ Ce comptage a commencé le '+fmtDT(new Date(vieux).toISOString())+'. S’il est trop vieux, annule et recompte.' : '')
+    +(apres ? '\n\n'+apres+' pièce(s) sorties APRÈS ton comptage : elles seront bien retirées du stock.' : '')
+    +(R.length ? '\n\n⚠ Bon(s) fait(s) juste avant ton comptage : '+R.slice(0,6).map(r=>r+' ('+bls[r]+' pcs)').join(', ')+(R.length>6?'…':'')+'.\nSi ces pièces étaient encore dans le rayon, ne les compte pas : annule et corrige.' : '')
+    +'\n\nLa quantité comptée devient le stock du magasin. Envoyer au stock ?')){ render(); return; }
+  const inv = {id:smId('inv'), ref:trNextRef('INV-', s.inventaires, 4), date:psNow(), lignes:lines, par:view.personId||''}; if(produit) inv.produit = produit;
+  s.inventaires.push(inv);
+  ec.forEach(l=>s.mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:l.compte-l.avant, motif:'inventaire', ref:inv.ref, par:view.personId||''}));
+  lines.forEach(l=>{ delete iv.counts[l.varId]; }); if(!produit) iv.q = ''; smInvSave(iv);
+  saveState('Inventaire '+inv.ref+(produit?' ('+produit+') : stock mis à jour':' validé')+' · '+ec.length+' écart(s) corrigé(s)');
+}
 function smPanelInventaire(panel){
   const s = SMD(), st = view.smk;
-  if(!st.inv){ st.inv = {counts:{}, q:''}; try{ const dr = JSON.parse(localStorage.getItem('djp_inv_draft')||'null'); if(dr && dr.counts && Object.keys(dr.counts).length) st.inv.counts = dr.counts; }catch(e){} }
-  const invSave = ()=>{ try{ localStorage.setItem('djp_inv_draft', JSON.stringify({counts:st.inv.counts, le:psNow()})); }catch(e){} };
-  const iv = st.inv, map = smStockMap();
+  if(!st.inv){ st.inv = {counts:{}, q:''}; try{ const dr = JSON.parse(localStorage.getItem('djp_inv_draft')||'null'); if(dr && dr.counts && Object.keys(dr.counts).length){ st.inv.counts = dr.counts; st.inv.t = dr.t || {}; st.inv.eq = dr.eq || {}; smInvStamp(st.inv, dr.le); } }catch(e){} }
+  const iv = st.inv, map = smStockMap(), ev = smStockEvents(); smInvStamp(iv);
+  const invSave = ()=>smInvSave(iv), sysC = x=>smInvSys(iv, map, ev, x.v.id);
   const all = []; s.produits.filter(p=>p.actif!==false).sort((a,b)=>String(a.ref).localeCompare(String(b.ref))).forEach(p=>smSortVars(p.variantes||[]).forEach(v=>all.push({p, v, sys:map[v.id]||0})));
   const bar = el('<div class="cat-bar"></div>');
   const qi = document.createElement('input'); qi.placeholder = 'Filtrer ou scanner un SKU (Entrée = +1 compté)'; qi.value = iv.q; bar.appendChild(qi);
   const pr = el('<button class="btn">🖨 Fiche de comptage</button>'); pr.onclick = ()=>{ smPrintHTML(smA4('Fiche d’inventaire', '<p class="muted">Date : '+esc(fmtDate(todayISO()))+'</p><table><tr><th>Réf</th><th>Produit</th><th>Variante</th><th>SKU</th><th class="r">Stock système</th><th class="r">Compté</th></tr>'+all.map(x=>'<tr><td>'+esc(x.p.ref)+'</td><td>'+esc(x.p.nom)+'</td><td>'+esc(smVarLabel(x.v))+'</td><td>'+esc(x.v.sku||'')+'</td><td class="r">'+x.sys+'</td><td></td></tr>').join('')+'</table>')); };
   bar.appendChild(pr);
-  const nEc = ()=>Object.keys(iv.counts).filter(id=>{ const x = all.find(a=>a.v.id===id); return x && String(iv.counts[id]).trim()!=='' && Math.floor(trNum(iv.counts[id]))!==x.sys; }).length;
   const val = el('<button class="btn primary">✓ Valider l’inventaire (tout envoyer au stock)</button>');
-  val.onclick = ()=>{
-    const lines = all.filter(x=>iv.counts[x.v.id]!=null && String(iv.counts[x.v.id]).trim()!=='').map(x=>({varId:x.v.id, prodId:x.p.id, avant:x.sys, compte:Math.max(0, Math.floor(trNum(iv.counts[x.v.id])))}));
-    if(!lines.length){ alert('Indique au moins une quantité comptée.'); return; }
-    const ec = lines.filter(l=>l.compte!==l.avant);
-    if(!confirm(lines.length+' case(s) comptée(s), '+ec.length+' écart(s).\n\nLa quantité comptée devient le stock du magasin. Envoyer tout au stock ?')) return;
-    const inv = {id:smId('inv'), ref:trNextRef('INV-', s.inventaires, 4), date:psNow(), lignes:lines, par:view.personId||''};
-    s.inventaires.push(inv);
-    ec.forEach(l=>s.mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:l.compte-l.avant, motif:'inventaire', ref:inv.ref, par:view.personId||''}));
-    st.inv = {counts:{}, q:''}; invSave();
-    saveState('Inventaire '+inv.ref+' validé · '+ec.length+' écart(s) corrigé(s)');
-  };
+  val.onclick = ()=>smInvEnvoyer(iv, all.map(x=>x.v.id), '');
   bar.appendChild(val);
   panel.appendChild(bar);
   const body = trSection(panel, 'Comptage du stock');
   if(!all.length){ trEmpty(body, 'Aucun produit à compter.'); return; }
-  body.appendChild(el('<div class="sm-hint">Clique sur <b>Afficher</b> pour voir les couleurs et les tailles en stock d’un article, tape la quantité comptée dans chaque case (laisse vide si non compté), puis clique <b>✓ Envoyer ce comptage au stock</b> (ou « Valider l’inventaire » pour tout envoyer). <b>La quantité comptée devient le stock du magasin</b> : c’est elle qu’on utilise pour vendre. Avec une douchette, scanne dans le champ de recherche : chaque scan ajoute 1.</div>'));
+  body.appendChild(el('<div class="sm-hint">Clique sur <b>Afficher</b> pour voir les couleurs et les tailles en stock d’un article, tape la quantité comptée dans chaque case (laisse vide si non compté), puis clique <b>✓ Envoyer ce comptage au stock</b> (ou « Valider l’inventaire » pour tout envoyer). <b>La quantité comptée devient le stock du magasin</b> : c’est elle qu’on utilise pour vendre. Avec une douchette, scanne dans le champ de recherche : chaque scan ajoute 1.<br>Les ventes faites pendant le comptage sont prises en compte toutes seules. <b>Ne compte pas les pièces d’un bon déjà enregistré</b> qui attendent encore dans le rayon.</div>'));
   iv.open = iv.open || {};
   { const tg = el('<label class="inv-zero"><input type="checkbox"'+(iv.zero?' checked':'')+'> Afficher aussi les couleurs / tailles à 0</label>'); tg.querySelector('input').onchange = e=>{ iv.zero = e.target.checked; draw(); }; body.appendChild(tg); }
   const holder = el('<div class="inv-list"></div>'); body.appendChild(holder);
@@ -11182,7 +11225,7 @@ function smPanelInventaire(panel){
       const sysT = g.vars.reduce((a,x)=>a+Math.max(0,x.sys),0);
       const counted = g.vars.filter(x=>iv.counts[x.v.id]!=null && String(iv.counts[x.v.id]).trim()!=='');
       const cT = counted.reduce((a,x)=>a+Math.floor(trNum(iv.counts[x.v.id])),0);
-      const nEcP = counted.filter(x=>Math.floor(trNum(iv.counts[x.v.id]))!==x.sys).length;
+      const nEcP = counted.filter(x=>Math.floor(trNum(iv.counts[x.v.id]))!==sysC(x)).length;
       const enStock = g.vars.filter(x=>x.sys>0);
       const cols = Array.from(new Set(enStock.map(x=>smUp(x.v.couleur)||'—'))), sizes = Array.from(new Set(enStock.map(x=>smUp(x.v.taille)||'—')));
       const ph = smPhoto(g.p);
@@ -11203,24 +11246,15 @@ function smPanelInventaire(panel){
             td.appendChild(el('<div class="inv-sys">stock <b>'+x.sys+'</b></div>'));
             const inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.className = 'sm-inv-in'; inp.placeholder = '?'; inp.value = iv.counts[x.v.id]!=null ? iv.counts[x.v.id] : ''; inp.setAttribute('data-var', x.v.id); inp.title = x.v.sku||'';
             const ec = el('<span class="sm-ec"></span>');
-            const upd = ()=>{ const t = String(inp.value).trim(); if(t===''){ ec.textContent = ''; ec.className = 'sm-ec'; return; } const d = Math.floor(trNum(t))-x.sys; ec.textContent = d>0 ? '+'+d : (d===0 ? '✓' : String(d)); ec.className = 'sm-ec'+(d?(d>0?' plus':' moins'):' ok'); };
-            inp.oninput = ()=>{ iv.counts[x.v.id] = inp.value; upd(); invSave(); }; inp.onchange = ()=>draw(); upd();
+            const upd = ()=>{ const t = String(inp.value).trim(); if(t===''){ ec.textContent = ''; ec.className = 'sm-ec'; return; } const d = Math.floor(trNum(t))-sysC(x); ec.textContent = d>0 ? '+'+d : (d===0 ? '✓' : String(d)); ec.className = 'sm-ec'+(d?(d>0?' plus':' moins'):' ok'); };
+            inp.oninput = ()=>{ iv.counts[x.v.id] = inp.value; delete iv.eq[x.v.id]; invSave(); upd(); }; inp.onchange = ()=>draw(); upd();
             td.appendChild(inp); td.appendChild(ec); tr.appendChild(td); });
           { const tt = document.createElement('td'); tt.className = 'inv-tot'; tt.innerHTML = '<b>'+rowSys+'</b>'; tr.appendChild(tt); } tb.appendChild(tr); });
         card.appendChild(tw);
         const fill = el('<div class="inv-acts"></div>');
-        fill.appendChild(trBtn('= Compté comme le stock (tout)', ()=>{ shown.forEach(x=>{ iv.counts[x.v.id] = String(Math.max(0,x.sys)); }); invSave(); draw(); }));
+        fill.appendChild(trBtn('= Compté comme le stock (tout)', ()=>{ shown.forEach(x=>{ iv.counts[x.v.id] = String(Math.max(0,x.sys)); if(x.sys>=0) iv.eq[x.v.id] = x.sys; }); invSave(); draw(); }));
         fill.appendChild(trBtn('Effacer le comptage', ()=>{ shown.forEach(x=>{ delete iv.counts[x.v.id]; }); invSave(); draw(); }));
-        fill.appendChild(trBtn('✓ Envoyer ce comptage au stock', ()=>{
-          const lines = g.vars.filter(x=>iv.counts[x.v.id]!=null && String(iv.counts[x.v.id]).trim()!=='').map(x=>({varId:x.v.id, prodId:x.p.id, avant:x.sys, compte:Math.max(0, Math.floor(trNum(iv.counts[x.v.id])))}));
-          if(!lines.length){ alert('Tape d’abord la quantité comptée dans les cases.'); return; }
-          const ec = lines.filter(l=>l.compte!==l.avant);
-          if(!confirm(g.p.nom+' : '+lines.length+' case(s) comptée(s), '+ec.length+' écart(s).\n\nLa quantité comptée devient le stock du magasin. Envoyer au stock ?')) return;
-          const inv = {id:smId('inv'), ref:trNextRef('INV-', s.inventaires, 4), date:psNow(), lignes:lines, par:view.personId||'', produit:g.p.nom};
-          s.inventaires.push(inv);
-          ec.forEach(l=>s.mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:l.compte-l.avant, motif:'inventaire', ref:inv.ref, par:view.personId||''}));
-          lines.forEach(l=>{ delete iv.counts[l.varId]; }); invSave();
-          saveState('Inventaire '+inv.ref+' ('+g.p.nom+') : stock mis à jour · '+ec.length+' écart(s) corrigé(s)'); }, true));
+        fill.appendChild(trBtn('✓ Envoyer ce comptage au stock', ()=>smInvEnvoyer(iv, g.vars.map(x=>x.v.id), g.p.nom), true));
         card.appendChild(fill);
       }
       holder.appendChild(card);
@@ -11228,7 +11262,7 @@ function smPanelInventaire(panel){
   };
   draw();
   qi.oninput = ()=>{ iv.q = qi.value; draw(); };
-  qi.onkeydown = (e)=>{ if(e.key!=='Enter') return; e.preventDefault(); const hit = smFindSku(qi.value); if(hit){ iv.counts[hit.v.id] = String(Math.floor(trNum(iv.counts[hit.v.id]))+1); iv.open[hit.p.id] = true; iv.q = ''; qi.value = ''; draw(); showToast(hit.p.nom+' '+smVarLabel(hit.v)+' : '+iv.counts[hit.v.id]+' compté(s)'); } };
+  qi.onkeydown = (e)=>{ if(e.key!=='Enter') return; e.preventDefault(); const hit = smFindSku(qi.value); if(hit){ iv.counts[hit.v.id] = String(Math.floor(trNum(iv.counts[hit.v.id]))+1); iv.open[hit.p.id] = true; iv.q = ''; qi.value = ''; invSave(); draw(); showToast(hit.p.nom+' '+smVarLabel(hit.v)+' : '+iv.counts[hit.v.id]+' compté(s)'); } };
   if(s.inventaires.length){
     const hb = trSection(panel, 'Inventaires passés');
     hb.appendChild(trTable(['Réf','Date','Articles comptés','Écarts','Par'], s.inventaires.slice().reverse().map(i=>['<b>'+esc(i.ref)+'</b>'+(i.produit?'<br><small>'+esc(i.produit)+'</small>':''), esc(fmtDT(i.date)), (i.lignes||[]).length, (i.lignes||[]).filter(l=>l.compte!==l.avant).length, esc(crPersonName(i.par)||'—')])));
