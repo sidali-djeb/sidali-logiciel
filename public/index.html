@@ -2659,8 +2659,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 3.0.5';
-const APP_BUILD = 247;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 3.0.6';
+const APP_BUILD = 248;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -9891,7 +9891,7 @@ function staffSpaces(p){
   const out = [Object.assign({key:'main'}, staffMainSpace(p))];
   const r = p.role;
   const tl = (list, choices)=>list.map(k=>(choices.find(t=>t[0]===k)||[k,k])[1].replace(/ \(.*\)$/,'')).slice(0,4).join(' · ')+(list.length>4?'…':'');
-  if(!ROLE_TILES[r] && allowedTiles(p).length) out.push({key:'conf', name:'Département Confection', sub:tl(allowedTiles(p), TILE_CHOICES), bg:'#FFE3A0', ic:JOURNEY_ICONS.confection});
+  if(!ROLE_TILES[r] && allowedTiles(p).length) out.push({key:'conf', name:'Département Confection', sub:tl(allowedTiles(p).filter(k=>k!=='commandesW'), TILE_CHOICES.map(t=>t[0]==='commandes' && allowedTiles(p).indexOf('commandesW')>=0 ? ['commandes','Commandes'] : t)), bg:'#FFE3A0', ic:JOURNEY_ICONS.confection});
   if(r!=='tricotage' && allowedTri(p).length) out.push({key:'tri', name:'Département Tricotage', sub:tl(allowedTri(p), TRI_TILE_CHOICES), bg:'#37D6A5', ic:JOURNEY_ICONS.emballage});
   if(r!=='crea' && allowedCr(p).length) out.push({key:'crea', name:'Département Créa', sub:tl(allowedCr(p), CR_TILE_CHOICES), bg:'#BFD2FF', ic:CR_ICON});
   if(r!=='personnalisation' && allowedPs(p).length) out.push({key:'perso', name:'Département Personnalisation', sub:tl(allowedPs(p), PS_TILE_CHOICES), bg:'#FF5A4D', color:'#fff', ic:PS_ICON});
@@ -12147,7 +12147,9 @@ function renderStaffDept(dep){
   return w;
 }
 const ROLE_TILES = {crea:['commandes','conso','catalogue','listes'], superviseur:['commandes']};
-const TILE_CHOICES = [['commandes','Commandes (lecture seule)'],['defauts','Défauts découpe'],['defautsDA','Défauts : voir la perte en DA'],['stats','Statistiques'],['delai','Calculateur de délai'],['conso','Consommation tissu'],['recherche','Recherche par référence'],['clients','Clients (lecture seule)'],['paiements','Paiements (lecture seule)'],['catalogue','Catalogue produits'],['listes','Matières premières']];
+const TILE_CHOICES = [['commandes','Commandes (lecture seule)'],['commandesW','Commandes : créer et modifier'],['defauts','Défauts découpe'],['defautsDA','Défauts : voir la perte en DA'],['stats','Statistiques'],['delai','Calculateur de délai'],['conso','Consommation tissu'],['recherche','Recherche par référence'],['clients','Clients (lecture seule)'],['paiements','Paiements (lecture seule)'],['catalogue','Catalogue produits'],['listes','Matières premières']];
+// 3.0.6 : autorisation « Commandes : créer et modifier », compte par compte (sans paiement ni suppression)
+function cmdPeutEcrire(){ if(view.role==='admin' || view.role==='commercial') return true; const t = allowedTiles(currentPerson()); return t.indexOf('commandes')>=0 && t.indexOf('commandesW')>=0; }
 function allowedTiles(p){
   const def = ROLE_TILES[p && p.role] || [];
   if(p && Array.isArray(p.tiles) && p.tiles.length) return p.tiles.filter(k=>TILE_CHOICES.some(t=>t[0]===k));
@@ -12444,7 +12446,10 @@ function renderAdminScreen(extra){
   if(view.adminOpen.commandes){
     panel.appendChild(el('<div class="section-title">Toutes les commandes</div>'));
     const tableBody = el('<div class="section-body"></div>');
-    if(isCrea){
+    if(isCrea && allowedTiles(currentPerson()).indexOf('commandesW')>=0){
+      const addRow = el('<div class="add-row"></div>'); const addBtn = el('<button class="btn primary cmd-new">+ Nouvelle commande</button>');
+      addBtn.onclick = ()=>{ view.modal = {mode:'create', data:blankCommande()}; render(); }; addRow.appendChild(addBtn); tableBody.appendChild(addRow);
+    } else if(isCrea){
       tableBody.appendChild(el('<div class="empty-msg" style="padding:0 0 10px;text-align:left;">Suivi de toutes les commandes, du lancement jusqu\'à la livraison. Clique sur <b>Afficher</b> pour voir le détail étape par étape, ou utilise le filtre d\'état.</div>'));
     } else {
       const addRow = el('<div class="add-row"></div>');
@@ -12726,15 +12731,17 @@ function renderPersonModal(){
     const grid = el('<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 12px;"></div>');
     TILE_CHOICES.forEach(([k,lbl])=>{
       const lab = el('<label style="display:flex;align-items:center;gap:6px;font-size:13px;"></label>');
-      const cb = document.createElement('input'); cb.type='checkbox'; cb.checked = cur.indexOf(k)>=0;
+      const cb = document.createElement('input'); cb.type='checkbox'; cb.checked = cur.indexOf(k)>=0; cb.setAttribute('data-tile', k);
       cb.onchange = ()=>{
         const now = TILE_CHOICES.map(t=>t[0]).filter(x=> x===k ? cb.checked : (data.tiles||allowedTiles(data)).indexOf(x)>=0);
+        if(k==='commandesW' && cb.checked && now.indexOf('commandes')<0){ now.unshift('commandes'); const c0 = grid.querySelector('[data-tile="commandes"]'); if(c0) c0.checked = true; }
+        if(k==='commandes' && !cb.checked && now.indexOf('commandesW')>=0){ now.splice(now.indexOf('commandesW'),1); const c1 = grid.querySelector('[data-tile="commandesW"]'); if(c1) c1.checked = false; }
         data.tiles = now;
       };
       lab.appendChild(cb); lab.appendChild(document.createTextNode(lbl)); grid.appendChild(lab);
     });
     box.appendChild(grid);
-    box.appendChild(el('<div style="font-size:11px;margin-top:6px;opacity:.8;">'+(ROLE_TILES[data.role] ? 'Cette personne voit uniquement les cases cochées. ' : 'Ces cases s\'ajoutent à son écran habituel. ')+'Commandes, clients et paiements restent en lecture seule ; catalogue et listes sont modifiables.</div>'));
+    box.appendChild(el('<div style="font-size:11px;margin-top:6px;opacity:.8;">'+(ROLE_TILES[data.role] ? 'Cette personne voit uniquement les cases cochées. ' : 'Ces cases s\'ajoutent à son écran habituel. ')+'Commandes (sauf si « créer et modifier » est coché), clients et paiements restent en lecture seule ; catalogue et listes sont modifiables.</div>'));
     box.insertBefore(el('<div style="font-weight:800;font-size:14px;margin-bottom:4px;">Département Confection</div>'), box.firstChild);
     permBox.appendChild(box);
     function deptBox(title, color, choices, key, allowedFn, main){
@@ -14706,7 +14713,7 @@ function renderTable(onlyMine){
   const list = baseList.filter(c=>!view.etatFilter || orderEtat(c).key===view.etatFilter);
   { const GM = ['tableau','ecran','colonnes','delai','compact']; outer.appendChild(gvBar('cmd', GM)); const gm = gvGet('cmd', GM);
     if(gm!=='tableau'){ if(!list.length){ outer.appendChild(el('<div class="empty-msg">Aucune commande dans cet état.</div>')); return outer; }
-      outer.appendChild(gvRender(gm, list.map(c=>gvCmdItem(c, {acts:c=>(!RO_MODE || view.role==='crea') ? [trBtn('Modifier', ()=>{ view.modal = {mode:'edit', data:JSON.parse(JSON.stringify(c))}; render(); })] : []})), GV_ETAT_COLS)); return outer; } }
+      outer.appendChild(gvRender(gm, list.map(c=>gvCmdItem(c, {acts:c=>(!RO_MODE || view.role==='crea' || cmdPeutEcrire()) ? [trBtn('Modifier', ()=>{ view.modal = {mode:'edit', data:JSON.parse(JSON.stringify(c))}; render(); })] : []})), GV_ETAT_COLS)); return outer; } }
 
   // Table-structural elements (thead/tr/td) cannot be created via the el()
   // innerHTML-on-a-<div> trick — the HTML parser drops them outside a real
@@ -14738,7 +14745,7 @@ function renderTable(onlyMine){
     const vb = document.createElement('button'); vb.className='btn small primary'; vb.textContent='Afficher'; vb.style.marginRight='6px';
     vb.onclick = ()=>{ view.orderView = c.id; render(); };
     editTd.appendChild(vb);
-    if(!RO_MODE || view.role==='crea'){
+    if(!RO_MODE || view.role==='crea' || cmdPeutEcrire()){
       const b = document.createElement('button'); b.className='btn small'; b.textContent='Modifier';
       b.onclick = ()=>{ view.modal = {mode:'edit', data:JSON.parse(JSON.stringify(c))}; render(); };
       editTd.appendChild(b);
@@ -15544,7 +15551,7 @@ function renderModal(){
       extra.style.display = pz.techniques.length ? '' : 'none';
       pw.appendChild(extra);
     } }
-  if(view.role==='admin' || view.role==='commercial'){
+  if(cmdPeutEcrire()){
     const smw = el('<div class="sm-cmd-box"></div>');
     const slb = el('<label class="ps-tchk" style="background:'+(data.pourSM?'#FFC933':'#fff')+';"></label>');
     const scb = document.createElement('input'); scb.type = 'checkbox'; scb.checked = !!data.pourSM; scb.className = 'sm-cmd-cb';
