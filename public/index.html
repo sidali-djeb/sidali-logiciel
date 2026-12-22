@@ -2659,8 +2659,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 3.0.3';
-const APP_BUILD = 245;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 3.0.4';
+const APP_BUILD = 246;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -5452,6 +5452,31 @@ function tracePasser(c){
   t.histo = (t.histo||[]).concat([{le:psNow(), par:view.personId||'', statut: on ? 'Passée à la découpe (manuel)' : 'Passage à la découpe annulé', de:t.statut}]);
   saveState(c.reference+(on ? ' : passée à la découpe' : ' : passage à la découpe annulé'));
 }
+// 3.0.4 : renvoyer une commande de la Découpe au Tracé — seulement un compte Découpe qui a AUSSI le Tracé (Amine), ou l'admin
+function decPeutRenvoyer(c){
+  if(!c || !c.decoupe || ['Prête','Annulée'].indexOf(c.decoupe.statut)>=0) return false;
+  if(view.role==='admin') return true;
+  const p = currentPerson(); return hasRole(p,'decoupe') && hasRole(p,'trace');
+}
+function decRenvoyerTrace(c){
+  if(!decPeutRenvoyer(c)) return;
+  const d = c.decoupe, ds = d.statut || 'En attente';
+  if(!confirm('Envoyer '+c.reference+' vers le Tracé ?\n\nElle quitte la Découpe et revient dans les tâches du Tracé. Les mesures et les poids déjà enregistrés sont gardés.')) return;
+  const le = psNow(), par = view.personId||'';
+  const t = c.trace = c.trace || {statut:'En attente',largeur:'',longueur:'',marge:'',plis:'',efficience:'',notes:''};
+  const ts = t.statut || 'En attente';
+  t.passeDecoupe = false; t.passeLe = ''; t.passePar = '';
+  if(['En cours','Problème'].indexOf(ts)<0){ t.statut = 'En attente'; t.preteLe = ''; t.parPrete = ''; }
+  t.histo = (t.histo||[]).concat([{le, par, statut:'Renvoyée par la découpe', de:ts}]).slice(-60);
+  if(ds==='Problème' && d.probleme){
+    if(Array.isArray(d.problemes) && d.problemes.length) Object.assign(d.problemes[d.problemes.length-1], {resoluLe:le, resoluPar:par});
+    d.probleme = null;
+  }
+  d.statut = 'En attente';
+  d.histo = (d.histo||[]).concat([{le, par, statut:'Envoyée vers le Tracé', de:ds}]).slice(-60);
+  c.modifieLe = le; c.modifiePar = par; t.modifLe = le; t.modifPar = par;
+  saveState(c.reference+' : envoyée vers le Tracé');
+}
 // Tracé : consultation des commandes dont la découpe est prête (lecture seule)
 function traceDecoupeLecture(wrap){
   view.trRO = view.trRO || {q:'', open:''}; const st = view.trRO;
@@ -5856,7 +5881,8 @@ function renderDeptCard(c, dept){
     saveState('Mis à jour : '+c.reference+gsmMsg+((alerted||probAlert)?' — alerte envoyée à l\'admin':''));
   };
   saveRow.appendChild(btn);
-  if(dept==='decoupe'){ const db = el('<button class="btn" style="margin-right:auto;color:#A42834;border-color:#A42834;">⚠ Signaler un défaut</button>'); db.onclick = ()=>defOpen(c); saveRow.insertBefore(db, btn); }
+  if(dept==='decoupe'){ const db = el('<button class="btn" style="margin-right:auto;color:#A42834;border-color:#A42834;">⚠ Signaler un défaut</button>'); db.onclick = ()=>defOpen(c); saveRow.insertBefore(db, btn);
+    if(decPeutRenvoyer(c)){ const rb = el('<button class="btn dec-renvoi">↩ Envoyer vers Tracé</button>'); rb.onclick = ()=>decRenvoyerTrace(c); saveRow.insertBefore(rb, btn); } }
   if(dept==='trace' && d){ const pb = el('<button class="btn" style="margin-right:auto;">'+(d.passeDecoupe ? '✓ Passée à la découpe (annuler)' : '➜ Passer à la découpe maintenant')+'</button>'); pb.onclick = ()=>tracePasser(c); saveRow.insertBefore(pb, btn); }
   card.appendChild(saveRow);
   return card;
