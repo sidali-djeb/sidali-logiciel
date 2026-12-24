@@ -2659,8 +2659,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 3.0.9';
-const APP_BUILD = 251;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 3.0.10';
+const APP_BUILD = 252;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -8624,7 +8624,8 @@ function docFixDoublons(){
       L.sort((a,b)=>String(a.le).localeCompare(String(b.le)));
       L.slice(1).forEach(d=>{ const y = (String(no).match(/-(\d{4})-/)||[])[1] || new Date().getFullYear(); DATA.compteurs = DATA.compteurs || {}; DATA.compteurs[type] = DATA.compteurs[type] || {};
         const n = Math.max(Number(DATA.compteurs[type][y])||0, docMaxSeq(type, y)) + 1; DATA.compteurs[type][y] = n; const nv = type+'-'+y+'-'+String(n).padStart(4,'0');
-        d.o.noAncien = no; d.set(d.o, nv); if(Array.isArray(d.o.suivi) || type==='BL' && d.o.lignes) d.o.suivi = (d.o.suivi||[]).concat([{id:'sv_'+Date.now(), le:psNow(), txt:'Numéro corrigé : '+no+' → '+nv+' (doublon)', par:''}]); fixed++; });
+        d.o.noAncien = no; d.set(d.o, nv);
+        if(type==='BL' && d.o.lignes){ try{ const t0 = new Date(d.o.creeLe||0).getTime(); (SMD().mouvements||[]).forEach(m=>{ if(m.motif==='bl' && m.ref===no && (m.blId ? m.blId===d.o.id : (m.note===d.o.clientNom && Math.abs(new Date(m.date).getTime()-t0)<60000))) m.ref = nv; }); }catch(e){} } if(Array.isArray(d.o.suivi) || type==='BL' && d.o.lignes) d.o.suivi = (d.o.suivi||[]).concat([{id:'sv_'+Date.now(), le:psNow(), txt:'Numéro corrigé : '+no+' → '+nv+' (doublon)', par:''}]); fixed++; });
     });
   });
   return fixed;
@@ -8995,7 +8996,7 @@ function renderSmBlNew(){
       remise:d.remiseDA||0, remiseSaisie:trNum(d.remise)||0, remiseType:d.remiseType||'da', total:tot, paye:trNum(d.paye)||0, note:String(d.note||'').trim(), sansPrix:!!d.sansPrix, stockSorti:!!d.stock, par:view.personId||'', creeLe:psNow()};
     const n = docNumero(b, 'BL'); b.no = n.no;
     smBLs().push(b);
-    if(b.stockSorti) b.lignes.forEach(l=>s.mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:-trNum(l.qte), motif:'bl', ref:b.no, note:b.clientNom, par:view.personId||''}));
+    if(b.stockSorti) b.lignes.forEach(l=>s.mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:-trNum(l.qte), motif:'bl', ref:b.no, blId:b.id, note:b.clientNom, par:view.personId||''}));
     const pj = blSendPerso(b, d.persoDemande);
     view.smBlNew = null;
     saveState('Bon de livraison '+b.no+' enregistré ('+b.clientNom+')'+(pj?' · envoyé en personnalisation ('+pj.ref+')':''));
@@ -9005,10 +9006,37 @@ function renderSmBlNew(){
 }
 function smBLAnnuler(b){
   if(b.annule) return;
-  if(!confirm('Annuler le bon de livraison '+b.no+' ?'+(b.stockSorti?' Les articles reviennent dans le stock.':''))) return;
+  const nr = blLignesRemettre(b).reduce((a,l)=>a+trNum(l.qte),0);
+  if(!confirm('Annuler le bon de livraison '+b.no+' ?'+(nr?'\n\n'+nr+' article(s) reviennent dans le stock automatiquement.':''))) return;
+  const n = blStockRemettre(b, 'annulation');
   b.annule = psNow(); b.annulePar = view.personId||'';
-  if(b.stockSorti) b.lignes.forEach(l=>SMD().mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:trNum(l.qte), motif:'bl', ref:b.no, note:'annulation', par:view.personId||''}));
-  saveState('Bon de livraison '+b.no+' annulé');
+  saveState('Bon de livraison '+b.no+' annulé'+(n?' · '+n+' article(s) remis en stock':''));
+}
+// ---- retour / annulation : le stock revient tout seul (une seule fois par sortie) ----
+// lignes à remettre : tout ce que le bon a sorti, sauf ce qui a déjà été recompté à l'inventaire après un ancien « Retour »
+function blLignesRemettre(b){
+  if(!b || b.annule || !b.stockSorti) return [];
+  const s0 = (b.suivi||[]).find(x=>/^Retour/.test(String(x.txt||''))); const L = b.lignes||[];
+  if(!s0 || b.retourTotal) return L;
+  const vus = new Set(); (SMD().inventaires||[]).forEach(i=>{ if(String(i.date)>String(s0.le)) (i.lignes||[]).forEach(l=>vus.add(l.varId)); });
+  return L.filter(l=>!vus.has(l.varId));
+}
+function blStockRemettre(b, why){
+  if(!b || b.annule || !b.stockSorti) return 0;
+  const L = blLignesRemettre(b); let n = 0; b.nbRemis = (b.nbRemis||0) + 1;   // identifiants fixes : deux appareils en même temps = un seul retour
+  L.forEach((l,i)=>{ const q = trNum(l.qte); if(!q) return; n += q; const id = 'mvr_'+b.id+'_'+b.nbRemis+'_'+i; if(!SMD().mouvements.some(m=>m.id===id)) SMD().mouvements.push({id, date:psNow(), varId:l.varId, prodId:l.prodId, delta:q, motif:'bl', ref:b.no, blId:b.id, note:why, par:view.personId||''}); });
+  b.stockSorti = false; b.stockRetourne = psNow(); b.stockRetournePar = view.personId||''; b.stockRetourneQte = n;
+  return n;
+}
+// état « Retour » affiché mais articles pas encore remis
+function blRetourAttente(b){ if(!b || b.annule || b.retourTotal || !b.stockSorti || blEtat(b)!=='Retour') return 0; return blLignesRemettre(b).reduce((a,l)=>a+trNum(l.qte),0); }
+function blStockLigne(b){
+  const t = (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0);
+  if(b.annule || b.stockRetourne) return b.stockSorti && !b.annule ? '📤 Stock : '+t+' article(s) sortis' : (b.stockRetourne ? '✅ Stock : '+(b.stockRetourneQte!=null ? b.stockRetourneQte : t)+' article(s) revenus le '+fmtDT(b.stockRetourne)+(b.stockRetournePar?' · '+(crPersonName(b.stockRetournePar)||''):'') : (b.stockSorti ? '✅ Stock : '+t+' article(s) revenus le '+fmtDT(b.annule) : 'Stock : ce bon n’a rien sorti'));
+  if(!b.stockSorti) return 'Stock : ce bon n’a rien sorti';
+  const at = blRetourAttente(b); if(at) return '⏳ Stock : '+at+' article(s) en retour, pas encore remis';
+  if(blEtat(b)==='Retour' && !blLignesRemettre(b).length) return '✅ Stock : déjà recompté à l’inventaire après le retour';
+  return '📤 Stock : '+t+' article(s) sortis';
 }
 function smBLPayer(b){
   if(b && b.retourTotal){ alert('Ce bon est en retour : pas de paiement.'); return; }
@@ -9030,6 +9058,7 @@ const BL_ETAT_LBL = {aucun:'Sans suivi', perso:'En personnalisation', annule:'An
 function smPanelBLLibres(panel){
   const st = view.smk; st.bl = st.bl || {per:'mois', q:'', f:''};
   const body = trSection(panel, 'Bons de livraison (séparés du comptoir)');
+  lvAuto();
   const row = el('<div class="add-row" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between;"></div>');
   row.appendChild(el('<div style="font-size:13px;">Pour livrer un client sans passer par la caisse. Chaque bon a son numéro.</div>'));
   row.appendChild(trBtn('+ Nouveau bon de livraison', smBLNew, true));
@@ -9060,10 +9089,11 @@ function smPanelBLLibres(panel){
     if(!b.annule && view.role==='admin') acts.push(trBtn('✎ Modifier', ()=>smBLEdit(b)));
     if(!b.annule && reste>0) acts.push(trBtn('Paiement', ()=>smBLPayer(b)));
     if(!b.annule && view.role==='admin' && !b.retourTotal && (cxBLAEnc(b)>0.5 || reste>0.5)) acts.push(trBtn('💰 Encaisser', ()=>cxBLEncaisser(b), true));
+    if(!b.annule && !b.retourTotal) acts.push(trBtn('↩ Retour', ()=>smBLRetour(b)));
     if(!b.annule && smIsAdmin()) acts.push(trBtn('Annuler', ()=>smBLAnnuler(b)));
     const ls = (b.suivi||[]).slice(-1)[0];
     const pjxs = blPsJobs(b);
-    return ['<b class="sm-bl-no">'+esc(b.no)+'</b>'+pjxs.map(pjx=>'<br><span class="ps-bl-tag">🎨 '+esc(pjx.ref)+' · '+esc(psStepLabel(pjx, psEtape(pjx).i))+'</span>').join('')+(b.noAncien?'<br><small>ancien n° '+esc(b.noAncien)+'</small>':'')+(b.annule?'<br><small style="color:#E0392D;font-weight:800">ANNULÉ</small>':'')+(ls?'<br><small class="bl-last">📍 '+esc(ls.txt)+'</small>':''), fmtDate(b.date), esc(b.clientNom||'')+(b.tarif&&b.tarif!=='detail'?'<br><small>'+esc(smTarifLabel(b.tarif))+'</small>':''), String(pcs), '<b>'+fmtDA(b.total)+'</b>',
+    return ['<b class="sm-bl-no">'+esc(b.no)+'</b>'+pjxs.map(pjx=>'<br><span class="ps-bl-tag">🎨 '+esc(pjx.ref)+' · '+esc(psStepLabel(pjx, psEtape(pjx).i))+'</span>').join('')+(b.noAncien?'<br><small>ancien n° '+esc(b.noAncien)+'</small>':'')+(b.annule?'<br><small style="color:#E0392D;font-weight:800">ANNULÉ</small>':'')+(ls?'<br><small class="bl-last">📍 '+esc(ls.txt)+'</small>':'')+(blRetourAttente(b)?'<br><small style="color:#E0392D;font-weight:800">⏳ '+blRetourAttente(b)+' pcs pas encore remises en stock</small>':''), fmtDate(b.date), esc(b.clientNom||'')+(b.tarif&&b.tarif!=='detail'?'<br><small>'+esc(smTarifLabel(b.tarif))+'</small>':''), String(pcs), '<b>'+fmtDA(b.total)+'</b>',
       b.retourTotal ? '<b style="color:#E0392D">↩ RETOUR</b>'+(trNum(b.payeAnnule)?'<br><small>paiement '+fmtDA(b.payeAnnule)+' annulé</small>':'') : (reste>0 && !b.annule ? fmtDA(b.paye)+'<br><b style="color:#E0392D">reste '+fmtDA(reste)+'</b>' : '<span style="color:#1E7A34;font-weight:800">'+(b.annule?'—':'payé')+'</span>')+cxTag('b', b), trActions(acts)];
   })));
 }
@@ -9238,7 +9268,7 @@ function smBLApplyEdit(b, d, tot){
   const nl = d.lignes.map(l=>({prodId:l.prodId, varId:l.varId, nom:l.nom, label:l.label, sku:l.sku, qte:trNum(l.qte), prix:trNum(l.prix), cout:trNum(l.cout)}));
   const newQ = {}; if(d.stock) nl.forEach(l=>{ newQ[l.varId] = (newQ[l.varId]||0) + trNum(l.qte); });
   const ids = new Set(Object.keys(oldQ).concat(Object.keys(newQ)));
-  ids.forEach(vid=>{ const delta = (oldQ[vid]||0) - (newQ[vid]||0); if(delta){ const r = smVar(vid); s.mouvements.push({id:smId('mv'), date:psNow(), varId:vid, prodId:r?r.p.id:'', delta, motif:'bl', ref:b.no, note:'modification du bon', par:view.personId||''}); } });
+  ids.forEach(vid=>{ const delta = (oldQ[vid]||0) - (newQ[vid]||0); if(delta){ const r = smVar(vid); s.mouvements.push({id:smId('mv'), date:psNow(), varId:vid, prodId:r?r.p.id:'', delta, motif:'bl', ref:b.no, blId:b.id, note:'modification du bon', par:view.personId||''}); } });
   Object.assign(b, {date:d.date, clientId:d.clientId, clientNom:String(d.clientNom).trim(), clientTel:d.clientId ? '' : String(d.clientTel||'').trim(), tarif:d.tarif, lignes:nl,
     remise:d.remiseDA||0, remiseSaisie:trNum(d.remise)||0, remiseType:d.remiseType||'da', total:tot, paye:trNum(d.paye)||0, note:String(d.note||'').trim(), sansPrix:!!d.sansPrix, stockSorti:!!d.stock});
   b.modifs = (b.modifs||[]).concat([{le:psNow(), par:view.personId||''}]);
@@ -9374,21 +9404,24 @@ function smPanelCaisse(panel){
 function blReste(b){ return (!b || b.annule || b.retourTotal) ? 0 : Math.max(0, trNum(b.total)-trNum(b.paye)); }
 function smBLRetour(b){
   if(!b || b.annule) return;
-  if(b.retourTotal){ smBLAddSuivi(b, 'Retour'); return; }
-  const n = (b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0), paye = trNum(b.paye);
-  if(!confirm('Retour du bon '+b.no+'.\n\nTout sera annulé :\n'+(b.stockSorti && !b.stockRetourne ? '• les '+n+' article(s) reviennent dans le stock\n' : '')+(paye>0 ? '• le paiement de '+fmtDA(paye)+' est annulé (à rendre au client)\n' : '')+'• le bon ne compte plus dans le chiffre d’affaires, le reste à payer ni les points\n\nConfirmer le retour ?')) return;
-  const parts = ['Retour'];
-  if(b.stockSorti && !b.stockRetourne){
-    (b.lignes||[]).forEach(l=>SMD().mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:trNum(l.qte), motif:'bl', ref:b.no, note:'retour', par:view.personId||''}));
-    b.stockSorti = false; b.stockRetourne = psNow(); b.stockRetournePar = view.personId||''; parts.push(n+' article(s) remis en stock');
-  }
+  if(b.retourTotal && !b.stockSorti){ showToast('Ce bon est déjà en retour : le stock est déjà revenu.'); return; }
+  const n = blLignesRemettre(b).reduce((a,l)=>a+trNum(l.qte),0), paye = trNum(b.paye);
+  if(!confirm('Retour du bon '+b.no+'.\n\nTout sera annulé :\n'+(n ? '• les '+n+' article(s) reviennent dans le stock\n' : (b.stockSorti ? '• stock : déjà recompté à l’inventaire, rien à ajouter\n' : ''))+(paye>0 ? '• le paiement de '+fmtDA(paye)+' est annulé (à rendre au client)\n' : '')+'• le bon ne compte plus dans le chiffre d’affaires, le reste à payer ni les points\n\nConfirmer le retour ?')) return;
+  saveState(b.no+' : '+blRetourFaire(b));
+}
+// le retour lui-même, sans question (aussi utilisé quand Yalidine rend le colis)
+function blRetourFaire(b, src){
+  if(!b || b.annule || (b.retourTotal && !b.stockSorti)) return '';
+  const paye = trNum(b.paye); const parts = [src ? 'Retour ('+src+')' : 'Retour'];
+  if(b.stockSorti){ const n = blStockRemettre(b, src ? 'retour '+src : 'retour'); parts.push(n ? n+' article(s) remis en stock' : 'stock déjà recompté à l’inventaire'); }
   if(paye>0){
     b.paiementsAnnules = (b.paiementsAnnules||[]).concat((b.paiements||[]).length ? b.paiements : [{date:b.creeLe||psNow(), montant:paye, par:b.par||''}]);
     b.payeAnnule = trNum(b.payeAnnule) + paye; b.paye = 0; b.paiements = [];
     parts.push('paiement de '+fmtDA(paye)+' annulé');
   }
   b.retourTotal = psNow(); b.retourPar = view.personId||''; b.retourLe = b.retourLe || psNow();
-  smBLAddSuivi(b, parts.join(' — '));
+  const txt = parts.join(' — '); b.suivi = (b.suivi||[]).concat([{id:smId('sv'), le:psNow(), txt, par:view.personId||''}]);
+  return txt;
 }
 function smBLAddSuivi(b, txt){
   txt = String(txt||'').trim(); if(!txt) return;
@@ -9413,6 +9446,7 @@ function renderSmBlView(){
   m.appendChild(el('<div class="bl-head"><div><span>Client</span><b>'+esc(b.clientNom||'')+'</b>'+((c&&c.tel)||b.clientTel?'<small>'+esc((c&&c.tel)||b.clientTel)+'</small>':'')+'</div><div><span>Date</span><b>'+fmtDate(b.date)+'</b><small>créé le '+fmtDT(b.creeLe)+(b.par?' par '+esc(crPersonName(b.par)||''):'')+'</small></div><div><span>Tarif</span><b>'+esc(smTarifLabel(b.tarif))+'</b></div><div><span>Pièces</span><b>'+pcs+'</b></div></div>'));
   m.appendChild(el(smTrackLines(b.lignes, true)));
   m.appendChild(el('<div class="sm-bl-tot">'+(trNum(b.remise)?'<span>Remise : '+fmtDA(b.remise)+'</span>':'')+'<b>Total : '+fmtDA(b.total)+'</b><span>Payé : '+fmtDA(b.paye)+'</span>'+(b.retourTotal?'<span class="r">↩ RETOUR'+(trNum(b.payeAnnule)?' · paiement '+fmtDA(b.payeAnnule)+' annulé':'')+'</span>':'')+(reste>0&&!b.annule?'<span class="r">Reste : '+fmtDA(reste)+'</span>':'<span style="color:#1E7A34;font-weight:800">'+(b.annule?'':'Payé ✓')+'</span>')+'</div>'));
+  m.appendChild(el('<div class="doc-nos bl-stk">'+esc(blStockLigne(b))+'</div>'));
   if(b.modifs && b.modifs.length){ const lm = b.modifs[b.modifs.length-1]; m.appendChild(el('<div class="doc-nos">Modifié '+b.modifs.length+' fois · dernière fois le '+fmtDT(lm.le)+(lm.par?' par '+esc(crPersonName(lm.par)||''):'')+'</div>')); }
   { const PJ = blPsJobs(b);
     if(PJ.length){ const lb = el('<div class="yal-bl-box blps-multi" style="border-color:#B83280;flex-direction:column;align-items:stretch"><b>🎨 Personnalisation'+(PJ.length>1?' — '+PJ.length+' commandes dans ce bon':'')+' :</b></div>');
@@ -9444,7 +9478,10 @@ function renderSmBlView(){
   if(!b.annule){
     const qb = el('<div class="bl-quick"></div>'); BL_SUIVI_RAPIDE.forEach(t=>{ const x = el('<button type="button" class="btn small'+(t==='Retour'?' bl-ret-b':'')+'">'+(t==='Retour'?'↩ ':'')+esc(t)+'</button>'); x.onclick = ()=>t==='Retour' ? smBLRetour(b) : smBLAddSuivi(b, t); qb.appendChild(x); }); m.appendChild(qb);
     const row = el('<div class="sm-coul-add"></div>'); const i = document.createElement('input'); i.placeholder = 'Ajouter une étape ou une note (ex : envoyé par Yalidine, n° 12345)'; i.className = 'bl-suivi-in';
-    const go = ()=>smBLAddSuivi(b, i.value); i.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); go(); } };
+    const go = ()=>{ const v = String(i.value||'').trim();
+      if(/^retou?r/i.test(v) && !b.retourTotal){ smBLRetour(b); return; }
+      if(/^annul(é|e|ée|er|ation)?( (le|du|la|ce)? ?(bl|bon|commande))?$/i.test(v)){ if(smIsAdmin()) smBLAnnuler(b); else alert('Pour annuler ce bon : utilise « ↩ Retour » (le stock revient) ou demande à l’admin.'); return; }
+      smBLAddSuivi(b, v); }; i.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); go(); } };
     const bb = el('<button type="button" class="btn small primary">+ Ajouter</button>'); bb.onclick = go; row.appendChild(i); row.appendChild(bb); m.appendChild(row);
   }
   const a = el('<div class="actions"></div>'); m.appendChild(a);
@@ -9492,6 +9529,7 @@ async function yalRefresh(items){
         if(x.status && x.status!==old){ changed++;
           const b = it.blId ? smBLs().find(z=>z.id===it.blId) : null;
           if(b) b.suivi = (b.suivi||[]).concat([{id:smId('sv'), le:psNow(), txt:'Yalidine : '+x.status+(x.wilaya||x.commune?' ('+[x.commune, x.wilaya].filter(Boolean).join(', ')+')':''), par:''}]);
+          if(b && lvRendu(x.status)) blRetourFaire(b, 'colis '+it.tracking);
         }
       });
     }catch(e){ errs.push('connexion'); }
@@ -9541,8 +9579,59 @@ async function lvFees(toId){ const reg = LV().lvReg; if(!reg.fromId || !toId) re
 function lvFeeFor(f, communeId, desk){ if(!f || !f.per_commune) return null; const pc = f.per_commune[communeId] || Object.values(f.per_commune).find(x=>String(x.commune_id)===String(communeId)); if(!pc) return null; const v = desk ? (pc.express_desk!=null ? pc.express_desk : pc.economic_desk) : (pc.express_home!=null ? pc.express_home : pc.economic_home); return v==null ? null : trNum(v); }
 // ---- stock ----
 function lvStockOut(c){ if(c.stockOut || c.noStock || !(c.items||[]).length) return; c.items.forEach(l=>SMD().mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:-trNum(l.qte), motif:'colis', ref:c.ref, note:'Colis Yalidine '+(c.tracking||''), par:view.personId||''})); c.stockOut = psNow(); }
-function lvRestock(c, why){ if(!c.stockOut || c.restocked || c.noStock) return 0; let n = 0; (c.items||[]).forEach(l=>{ SMD().mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:trNum(l.qte), motif:'colis', ref:c.ref, note:why, par:view.personId||''}); n += trNum(l.qte); }); c.restocked = psNow(); return n; }
+function lvRestock(c, why){ if(!c.stockOut || c.restocked || c.noStock) return 0; let n = 0; (c.items||[]).forEach((l,i)=>{ const id = 'mvr_'+c.id+'_'+i; if(!SMD().mouvements.some(m=>m.id===id)) SMD().mouvements.push({id, date:psNow(), varId:l.varId, prodId:l.prodId, delta:trNum(l.qte), motif:'colis', ref:c.ref, note:why, par:view.personId||''}); n += trNum(l.qte); }); c.restocked = psNow(); return n; }
 function lvStockManque(c){ if(c.noStock || c.stockOut) return null; const map = smStockMap(), need = {}; (c.items||[]).forEach(l=>{ need[l.varId] = (need[l.varId]||0) + trNum(l.qte); }); const k = Object.keys(need).find(id=>need[id] > (map[id]||0)); if(!k) return null; const l = c.items.find(x=>x.varId===k); return (l?l.nom+' '+(l.label||''):'article')+' ('+Math.max(0,map[k]||0)+' en stock)'; }
+// ---- retour de colis : le stock revient tout seul quand Yalidine rend le colis ----
+function lvBL(c){ return c && c.blId ? smBLs().find(x=>x.id===c.blId) || null : null; }
+function lvRendu(st){ return /retourn.*(vendeur|exp[ée]diteur)/i.test(String(st||'')); }   // le colis est vraiment revenu chez nous
+function lvARemettre(c){   // articles encore dehors pour ce colis
+  if(!c || c.restocked) return 0;
+  if(c.blId){ const b = lvBL(c); return b && !b.retourTotal ? blLignesRemettre(b).reduce((a,l)=>a+trNum(l.qte),0) : 0; }
+  return c.stockOut && !c.noStock ? (c.items||[]).reduce((a,l)=>a+trNum(l.qte),0) : 0;
+}
+function lvPareil(c){ const b = lvBL(c); if(!b) return true; const f = L=>{ const m = {}; (L||[]).forEach(l=>{ m[l.varId] = (m[l.varId]||0)+trNum(l.qte); }); return JSON.stringify(Object.keys(m).sort().map(k=>[k,m[k]])); }; return f(c.items)===f(b.lignes); }
+function lvRemettre(c, why){
+  if(!c || c.restocked) return 0; let n = 0;
+  if(c.blId){ const b = lvBL(c); if(!b) return 0; n = lvARemettre(c); if(!b.annule && !b.retourTotal) blRetourFaire(b, 'colis '+c.ref); c.restocked = psNow(); }
+  else n = lvRestock(c, why||'Retour colis '+c.ref);
+  if(n) lvEvent(c, n+' article(s) remis en stock');
+  return n;
+}
+function lvAutoRetour(c){ return c && c.status==='returned' && !c.restocked && lvRendu(c.last_status) && lvPareil(c) ? lvRemettre(c, 'Retour colis '+c.ref) : 0; }
+const LV_ENCOURS = ['preparation','transit','out_for_delivery','failed'];
+function lvASuivre(){ const lim = new Date(Date.now()-60*864e5).toISOString(); return lvColis().filter(c=>c.tracking && (LV_ENCOURS.indexOf(c.status)>=0 || (c.status==='returned' && !lvRendu(c.last_status) && !c.restocked && String(c.sent_at||c.createdLe||'')>lim))); }
+// vérification toute seule chez Yalidine (au plus une fois par heure et par appareil)
+let LV_AUTO_AT = 0;
+function lvAuto(){
+  if(view.apercu || view.role==='psecran' || Date.now()-LV_AUTO_AT < 36e5 || view.lvModal || view.smk.lvSyncBusy) return; const L = lvASuivre(); if(!L.length) return;
+  LV_AUTO_AT = Date.now(); setTimeout(()=>{ lvSync(L, true); }, 1500);
+}
+// ---- relier un colis à son bon de livraison ----
+function lvBLCandidats(c){
+  const nom = normName([c.firstname, c.familyname].filter(Boolean).join(' ')), tel = String(c.phone||'').replace(/\D/g,'').slice(-9), pris = new Set(lvColis().filter(x=>x.id!==c.id && x.blId && x.status!=='cancelled').map(x=>x.blId));
+  return smBLs().filter(b=>!b.annule && !b.retourTotal && !pris.has(b.id)).map(b=>{ const cl = b.clientId ? (SMD().clients||[]).find(x=>x.id===b.clientId) : null;
+    const t = [b.clientTel, cl && cl.tel].join(' ').replace(/\D/g,''), bn = normName(b.clientNom||''); const m = (tel.length>=9 && t.indexOf(tel)>=0) || (nom.length>2 && bn.length>2 && (bn===nom || bn.indexOf(nom)>=0 || nom.indexOf(bn)>=0));
+    return {b, m}; }).sort((a,z)=>(z.m-a.m) || String(z.b.creeLe||z.b.date).localeCompare(String(a.b.creeLe||a.b.date))).slice(0,120);
+}
+function lvBLSelect(c, cb){
+  const s = document.createElement('select'); s.className = 'cat-act-sel lv-lier'; s.appendChild(new Option('🔗 Relier à un bon de livraison…',''));
+  lvBLCandidats(c).forEach(({b,m})=>s.appendChild(new Option((m?'★ ':'')+b.no+' · '+(b.clientNom||'')+' · '+(b.lignes||[]).reduce((a,l)=>a+trNum(l.qte),0)+' pcs · '+fmtDate(b.date), b.id)));
+  s.onchange = ()=>{ const b = smBLs().find(x=>x.id===s.value); if(b) cb(b); }; return s;
+}
+function lvLier(c, b){
+  c.items = (b.lignes||[]).map(l=>({varId:l.varId, prodId:l.prodId, nom:l.nom, label:l.label, qte:trNum(l.qte), prix:trNum(l.prix)})); c.noStock = true; c.blId = b.id; c.blNo = b.no; c.blLie = true;
+}
+function lvLierColis(c, b){
+  if(!confirm('Relier le colis '+c.ref+' au bon '+b.no+' ('+(b.clientNom||'')+') ?\n\nSi le colis revient, les articles de ce bon reviennent dans le stock automatiquement.')){ render(); return; }
+  lvLier(c, b); lvEvent(c, 'Relié au bon '+b.no);
+  if(c.tracking && !b.yalidine) { b.yalidine = c.tracking; b.suivi = (b.suivi||[]).concat([{id:smId('sv'), le:c.sent_at||psNow(), txt:'Expédié par Yalidine · n° '+c.tracking, par:view.personId||''}]).sort((x,y)=>String(x.le).localeCompare(String(y.le))); }
+  const n = lvAutoRetour(c); saveState('Colis '+c.ref+' relié à '+b.no+(n?' · '+n+' article(s) remis en stock':''));
+}
+function lvDelier(c){
+  if(!confirm('Détacher le colis '+c.ref+' du bon '+c.blNo+' ?')) return; const b = lvBL(c), no = c.blNo;
+  if(b && c.tracking && b.yalidine===c.tracking){ b.yalidine = ''; b.suivi = (b.suivi||[]).filter(x=>x.txt!=='Expédié par Yalidine · n° '+c.tracking); }
+  c.blId = ''; c.blNo = ''; c.items = []; c.noStock = false; c.blLie = false; lvEvent(c, 'Détaché du bon '+no); saveState('Colis '+c.ref+' détaché de '+no);
+}
 function lvEvent(c, txt, reason){ c.histo = (c.histo||[]); c.histo.unshift({date:psNow(), status:txt, reason:reason||'', app:true}); }
 // ---- envoi à Yalidine ----
 async function lvSend(c){
@@ -9563,11 +9652,13 @@ async function lvSend(c){
     view.smk.lvBusy = ''; saveState('Colis '+c.ref+' envoyé à Yalidine : '+r.tracking); return true;
   }catch(e){ view.smk.lvBusy = ''; c.error = lvErr(e); render(); alert(c.error); return false; }
 }
-async function lvSync(list){
-  list = (list||[]).filter(c=>c.tracking); if(!list.length){ showToast('Aucun colis à vérifier'); return; }
-  const st = view.smk; st.lvSyncBusy = true; render(); let ch = 0, err = '';
-  for(let i=0;i<list.length;i+=40){ const part = list.slice(i, i+40);
-    try{ const j = await lvApi('track', {trackings:part.map(c=>c.tracking)});
+async function lvSync(list, auto){
+  list = (list||[]).filter(c=>c.tracking); if(!list.length){ if(!auto) showToast('Aucun colis à vérifier'); return; }
+  const ids = list.map(c=>c.id);
+  const st = view.smk; st.lvSyncBusy = true; if(!auto) render(); let ch = 0, err = '', remis = 0;
+  for(let i=0;i<list.length;i+=40){ const part0 = list.slice(i, i+40);
+    try{ const j = await lvApi('track', {trackings:part0.map(c=>c.tracking)});
+      const part = lvColis().filter(c=>c.tracking && ids.indexOf(c.id)>=i && ids.indexOf(c.id)<i+40);   // relu : les données ont pu être rafraîchies pendant l'attente
       part.forEach(c=>{ const x = (j.results||{})[String(c.tracking).toLowerCase()]; if(!x) return; c.checkedLe = psNow();
         if(x.label) c.label_url = x.label; if(x.fee!=null && isFinite(Number(x.fee))) c.delivery_fee = Number(x.fee);
         if(x.price!=null && isFinite(Number(x.price)) && Math.round(Number(x.price))!==Math.round(trNum(c.price))){ const op = trNum(c.price); c.price = Math.round(Number(x.price)); ch++; lvEvent(c, 'Prix mis à jour depuis Yalidine : '+fmtDA(op)+' → '+fmtDA(c.price)); }
@@ -9576,11 +9667,14 @@ async function lvSync(list){
         const yh = (x.histo||[]).map(h=>Object.assign({}, h)); const appH = (c.histo||[]).filter(h=>h.app); c.histo = yh.concat(appH).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
         if(x.status && x.status!==c.last_status){ ch++; const old = c.status; c.last_status = x.status; c.last_date = x.date||''; const m = lvMap(x.status);
           if(m && c.status!=='cancelled'){ c.status = m; if(m==='delivered' && !c.delivered_at) c.delivered_at = x.date || psNow(); if(m==='returned' && !c.returned_at) c.returned_at = x.date || psNow(); if(m==='cancelled' && old!=='cancelled') lvRestock(c, 'Annulation colis '+c.ref); }
-          if(c.blId){ const b = smBLs().find(z=>z.id===c.blId); if(b) b.suivi = (b.suivi||[]).concat([{id:smId('sv'), le:psNow(), txt:'Yalidine : '+x.status, par:''}]); } } });
+          if(c.blId){ const b = smBLs().find(z=>z.id===c.blId); if(b && !b.annule && !b.retourTotal) b.suivi = (b.suivi||[]).concat([{id:smId('sv'), le:psNow(), txt:'Yalidine : '+x.status, par:''}]); } }
+        const nr = lvAutoRetour(c); if(nr){ ch++; remis += nr; } });
     }catch(e){ err = lvErr(e); break; } }
   st.lvSyncBusy = false; st.lvLast = psNow();
-  if(err){ render(); alert(err); return; }
-  saveState(ch ? ch+' colis mis à jour (Yalidine)' : 'Statuts Yalidine vérifiés');
+  if(err && !(auto && ch)){ if(!auto){ render(); alert(err); } return; }
+  if(auto && !ch) return;
+  if(auto && userIsEditing()){ saveToSupabase(); if(remis) showToast('↩ '+remis+' article(s) remis en stock (retour Yalidine)'); return; }
+  saveState(ch ? ch+' colis mis à jour (Yalidine)'+(remis?' · '+remis+' article(s) remis en stock':'') : 'Statuts Yalidine vérifiés');
 }
 async function lvCancel(c){
   if(view.role!=='admin'){ alert('Seul l’admin peut annuler ou supprimer un colis.'); return; }
@@ -9588,7 +9682,8 @@ async function lvCancel(c){
   if(c.tracking && c.status!=='cancelled'){
     if(!confirm('Annuler le colis '+c.ref+' ('+c.tracking+') chez Yalidine ?'+(c.stockOut && !c.restocked?'\n\nLes articles reviennent dans le stock.':''))) return;
     try{ await lvApi('delete', {tracking:c.tracking}); }catch(e){ alert('Yalidine n’a pas accepté l’annulation : '+lvErr(e)+'\n(Un colis déjà ramassé ne peut plus être annulé.)'); return; }
-    c.status = 'cancelled'; c.last_status = 'Annulé'; lvEvent(c, 'Annulé chez Yalidine'); const n = lvRestock(c, 'Annulation colis '+c.ref);
+    c.status = 'cancelled'; c.last_status = 'Annulé'; lvEvent(c, 'Annulé chez Yalidine'); let n = lvRestock(c, 'Annulation colis '+c.ref);
+    if(c.blId && lvARemettre(c)){ const nb = lvARemettre(c); if(confirm('Colis annulé.\n\nLe client ne prend plus la commande ?\nOK = retour du bon '+c.blNo+' : '+nb+' article(s) reviennent dans le stock.\nAnnuler = garder le bon (tu vas renvoyer un autre colis).')) n = lvRemettre(c); }
     saveState('Colis '+c.ref+' annulé'+(n?' · '+n+' article(s) remis en stock':''));
   }
 }
@@ -9652,6 +9747,11 @@ function renderLvModal(){
       else if(f.err) fb.innerHTML = 'Frais : '+esc(f.err);
       else { const fee = lvFeeFor(f, d.commune_id, d.is_stopdesk); d.delivery_fee = fee; fb.innerHTML = 'Frais de livraison Yalidine : <b>'+(fee!=null?fmtDA(fee):'—')+'</b>'+(f.retour_fee!=null?' · retour '+fmtDA(f.retour_fee):''); } }
     else fb.innerHTML = 'Choisis la wilaya et la commune pour voir les frais de livraison.'; }
+  // bon de livraison relié
+  if(!d.blId && !(d.items||[]).length){ const w = el('<div class="lv-lien" style="grid-column:1/-1"><label>Bon de livraison de ce colis <small>(pour que le stock revienne tout seul en cas de retour)</small></label></div>');
+    w.appendChild(lvBLSelect(d, b=>{ lvLier(d, b); if(!String(d.firstname||'').trim()){ const q = String(b.clientNom||'').trim().split(/\s+/); d.firstname = q[0]||''; d.familyname = q.slice(1).join(' '); } if(!String(d.product_list||'').trim()) d.product_list = d.items.map(l=>l.qte+'x '+l.nom+(l.label?' '+l.label:'')).join(', ').slice(0,150);
+      if(!trNum(d.price)) d.price = Math.min(150000, Math.round(blReste(b))); if(!trNum(d.declared_value)) d.declared_value = Math.min(150000, Math.round(trNum(b.total))); render(); })); g.appendChild(w); }
+  else if(d.blId && d.blLie){ const w = el('<div class="lv-lien" style="grid-column:1/-1"><label>Bon de livraison : <b>'+esc(d.blNo)+'</b> </label></div>'); w.appendChild(trBtn('✕ Détacher', ()=>{ d.blId = ''; d.blNo = ''; d.items = []; d.noStock = false; d.blLie = false; render(); })); g.appendChild(w); }
   // articles
   { const w = el('<div class="lv-items" style="grid-column:1/-1"><label>Articles'+(d.noStock?' (déjà sortis du stock par le BL)':' (sortent du stock à l’envoi)')+'</label></div>'); g.appendChild(w);
     const map = smStockMap();
@@ -9690,6 +9790,7 @@ function renderLvModal(){
     if(d.is_stopdesk && !d.stopdesk_id){ alert('Choisis le bureau Yalidine.'); return false; }
     if(!String(d.product_list||'').trim()){ alert('Écris le contenu du colis.'); return false; }
     d.price = Math.round(trNum(d.price)); d.declared_value = Math.round(trNum(d.declared_value) || d.price); if(!(d.price>0) && !confirm('Prix de la commande = 0 DA : Yalidine n’encaissera rien chez le client. Continuer quand même ?')) return false; if(d.price>150000 || d.declared_value>150000){ alert('Montant maximum : 150 000 DA (limite Yalidine).'); return false; }
+    if(!d.blId && !(d.items||[]).length && !confirm('⚠ Ce colis n’a ni bon de livraison ni article.\n\nSi le colis revient, l’application ne pourra PAS remettre le stock.\n\nContinuer quand même ?')) return false;
     if(!d.noStock){ const map = smStockMap(); const bad = (d.items||[]).find(l=>trNum(l.qte) > (map[l.varId]||0)); if(bad){ alert('Stock insuffisant : '+bad.nom+' '+(bad.label||'')+' ('+Math.max(0,map[bad.varId]||0)+' en stock).'); return false; } }
     return true; };
   const store = ()=>{ if(!d.ref) d.ref = lvNextRef(); const L = lvColis(); const i = L.findIndex(x=>x.id===d.id); if(i>=0) L[i] = d; else { lvEvent(d, d.blNo ? 'Colis créé depuis '+d.blNo : 'Colis créé'); L.push(d); } return L.find(x=>x.id===d.id); };
@@ -9714,12 +9815,17 @@ function lvRow(c, mode){
     if(['preparation','transit','out_for_delivery','failed'].indexOf(c.status)>=0) acts.push(trBtn('↻', ()=>lvSync([c])));
     if(mode==='suivi' && adm) acts.push(trBtn('Annuler', ()=>lvCancel(c)));
     if(mode==='livres' && adm){ const b = trBtn(c.cod_settled ? '✓ Payé par Yalidine' : '💰 Marquer payé par Yalidine', ()=>{ c.cod_settled = !c.cod_settled; c.cod_settled_at = c.cod_settled ? psNow() : ''; saveState('Colis '+c.ref+(c.cod_settled?' : payé par Yalidine':' : paiement Yalidine retiré')); }, !c.cod_settled); acts.push(b); }
-    if(mode==='retours' && c.status==='returned' && c.stockOut && !c.restocked && adm) acts.push(trBtn('↩ Remettre en stock', ()=>{ if(!confirm('Le colis '+c.ref+' est revenu au magasin ? Les articles reviennent dans le stock.')) return; const n = lvRestock(c, 'Retour colis '+c.ref); lvEvent(c, 'Retour reçu au magasin'); saveState('Retour '+c.ref+' : '+n+' article(s) remis en stock'); }, true));
+    if(mode==='retours' && c.status==='returned' && !lvRendu(c.last_status) && !c.restocked) acts.push(trBtn('↻', ()=>lvSync([c])));
+    if(mode==='retours' && lvARemettre(c)) acts.push(trBtn('↩ Remettre en stock ('+lvARemettre(c)+')', ()=>{ const k = lvARemettre(c); if(!k) return; if(!confirm('Les articles du colis '+c.ref+' sont au magasin ?\n\n'+k+' article(s) reviennent dans le stock.'+(c.blId?'\nLe bon '+c.blNo+' passe en « Retour » (paiement annulé).':''))) return; const n = lvRemettre(c, 'Retour colis '+c.ref); saveState('Retour '+c.ref+' : '+n+' article(s) remis en stock'); }, true));
     if(mode==='retours' && adm) acts.push(trBtn('🗑', ()=>lvDelete(c)));
   }
+  const sansBon = !c.blId && !(c.items||[]).length && ['delivered','cancelled'].indexOf(c.status)<0;
+  if(sansBon) acts.push(lvBLSelect(c, b=>lvLierColis(c, b)));
+  if(c.blLie && !c.restocked && c.status!=='delivered') acts.push(trBtn('Détacher du bon', ()=>lvDelier(c)));
+  const stk = c.restocked ? '<br><small style="color:#1E7A34;font-weight:800">✅ stock revenu</small>' : (sansBon ? '<br><small style="color:#E0392D;font-weight:800">⚠ sans bon : le stock ne reviendra pas</small>' : (c.status==='returned' && lvARemettre(c) ? '<br><small style="color:#E0392D;font-weight:800">⏳ stock pas encore revenu</small>' : ''));
   const hist = st.lvOpen===c.id ? '<div class="yal-hist">'+((c.histo||[]).length ? c.histo.map(h=>'<div><b>'+esc(h.status||'')+'</b>'+(h.reason?' · '+esc(h.reason):'')+'<span>'+esc(h.app ? fmtDT(h.date) : (h.date||''))+(h.centre||h.wilaya?' · '+esc([h.centre, h.commune, h.wilaya].filter(Boolean).join(', ')):'')+'</span></div>').join('') : '<div>Pas encore d’historique : clique ↻.</div>')+'</div>' : '';
   const calls = (c.calls||[]).length ? '<br><small>'+c.calls.length+' appel(s)'+(c.attempts?' · '+c.attempts+' sans réponse':'')+'</small>' : '';
-  return ['<b class="sm-bl-no">'+esc(c.ref)+'</b>'+(c.tracking?'<br><small>'+esc(c.tracking)+'</small>':'')+(c.blNo?'<br><small>'+esc(c.blNo)+'</small>':'')+(c.error && !c.tracking?'<br><small style="color:#E0392D">'+esc(c.error)+'</small>':''),
+  return ['<b class="sm-bl-no">'+esc(c.ref)+'</b>'+(c.tracking?'<br><small>'+esc(c.tracking)+'</small>':'')+(c.blNo?'<br><small>'+esc(c.blNo)+'</small>':'')+stk+(c.error && !c.tracking?'<br><small style="color:#E0392D">'+esc(c.error)+'</small>':''),
     cli, dest, esc(c.product_list||'—'), '<b>'+fmtDA(c.price)+'</b>'+(c.delivery_fee!=null?'<br><small>+ frais '+fmtDA(c.delivery_fee)+(c.freeshipping?' (DJEBS)':'')+'</small><br><small>client : <b>'+fmtDA(trNum(c.price)+(c.freeshipping?0:trNum(c.delivery_fee)))+'</b></small>':''),
     lvPill(c)+calls+(c.last_reason?'<br><small>'+esc(c.last_reason)+'</small>':'')+hist, trActions(acts)];
 }
@@ -9727,7 +9833,8 @@ function smPanelYal(panel){
   const st = view.smk, adm = view.role==='admin', reg = LV().lvReg; const tabs = lvTabsFor();
   if(!tabs.some(t=>t[0]===st.lvTab)) st.lvTab = tabs[0] ? tabs[0][0] : 'numeros';
   const L = lvColis();
-  const cnt = {colis:L.filter(c=>LV_PRE.indexOf(c.status)>=0).length, suivi:L.filter(c=>['preparation','transit','out_for_delivery','failed'].indexOf(c.status)>=0).length, livres:L.filter(c=>c.status==='delivered' && !c.cod_settled).length, retours:L.filter(c=>c.status==='returned' && c.stockOut && !c.restocked).length};
+  const cnt = {colis:L.filter(c=>LV_PRE.indexOf(c.status)>=0).length, suivi:L.filter(c=>['preparation','transit','out_for_delivery','failed'].indexOf(c.status)>=0).length, livres:L.filter(c=>c.status==='delivered' && !c.cod_settled).length, retours:L.filter(c=>c.status==='returned' && lvARemettre(c)).length};
+  lvAuto();
   const tb = el('<div class="lv-tabs"></div>'); tabs.forEach(([k,l])=>{ const b = el('<button type="button" class="'+(st.lvTab===k?'on':'')+'" data-lv="'+k+'">'+l+(cnt[k]?' <i>'+cnt[k]+'</i>':'')+'</button>'); b.onclick = ()=>{ st.lvTab = k; st.lvOpen = ''; render(); }; tb.appendChild(b); }); panel.appendChild(tb);
   const t = st.lvTab;
   if(t==='numeros'){ yalPanelNumeros(panel); return; }
@@ -9735,7 +9842,7 @@ function smPanelYal(panel){
   const body = trSection(panel, ({colis:'📞 Colis à confirmer puis envoyer', suivi:'🚚 Colis chez Yalidine', livres:'✅ Colis livrés · paiement Yalidine', retours:'↩ Retours et colis annulés'})[t]);
   const bar = el('<div class="add-row lv-bar"></div>');
   if(t==='colis') bar.appendChild(trBtn('+ Nouveau colis', ()=>{ view.lvModal = {mode:'create', data:lvBlank()}; render(); }, true));
-  if(t!=='colis') bar.appendChild(trBtn(st.lvSyncBusy ? '⏳ Vérification…' : '↻ Actualiser les statuts Yalidine', ()=>{ if(!st.lvSyncBusy) lvSync(L.filter(c=>['preparation','transit','out_for_delivery','failed'].indexOf(c.status)>=0)); }, true));
+  if(t!=='colis') bar.appendChild(trBtn(st.lvSyncBusy ? '⏳ Vérification…' : '↻ Actualiser les statuts Yalidine', ()=>{ if(!st.lvSyncBusy) lvSync(lvASuivre()); }, true));
   const qi = document.createElement('input'); qi.placeholder = 'Rechercher : nom, téléphone, COL-, yal-…'; qi.value = st.lvQ||''; qi.className = 'lv-q'; qi.onchange = ()=>{ st.lvQ = qi.value; render(); }; bar.appendChild(qi);
   if(st.lvLast && t!=='colis') bar.appendChild(el('<small>Vérifié : '+esc(fmtDT(st.lvLast))+'</small>'));
   body.appendChild(bar);
