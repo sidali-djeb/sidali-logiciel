@@ -818,6 +818,17 @@ em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
 .dept-det:empty{display:none}.tr-grid label{display:block;font-size:12px;font-weight:700;margin-bottom:3px;line-height:1.25}.tr-grid input,.tr-grid textarea{width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;font-size:14px}.tr-digit{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:6px 0 4px;padding:7px 10px;border-radius:10px;border:2px solid #001D51;font-size:13px}.tr-digit span{font-size:11.5px;font-weight:700;opacity:.75}.tr-digit small{opacity:.75}.tr-digit.necessaire{background:#FFF0D6;color:#8A4B00}.tr-digit.faite{background:#E3F3E7;color:#1E7A34}.tr-digit.vide{border-style:dashed}.tr-suf{display:flex;align-items:center;gap:6px}.tr-suf input{flex:1;min-width:0}.tr-suf span{font-weight:800;font-size:13px}.tr-keep{display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600}.tr-plis-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}.tr-plis-g>div{display:flex;align-items:center;gap:6px;border:2px solid #001D51;border-radius:10px;padding:4px 8px}.tr-plis-g>div>span:first-child{font-weight:800;font-size:12.5px;flex:1;min-width:0}.tr-plis-g input{width:70px;padding:5px 6px}.tr-ro-row{cursor:pointer}.tr-ro-row.on td{background:#FFF6E6}.tr-ro-det td{white-space:normal!important}.tr-box{border:2px dashed #2F4858;border-radius:12px;padding:10px;margin:10px 0}.tr-head{font-weight:800;margin-bottom:6px}.tr-info{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;margin-bottom:8px}.tr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.tr-grid>div{min-width:0}.tr-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin-top:10px}.tr-res>div{border:2px solid #001D51;border-radius:10px;padding:6px 8px}.tr-res span{display:block;font-size:11px;opacity:.75}.tr-res b{font-size:15px}.tr-q{width:100%;margin-bottom:8px}.tr-ro{border:2px solid #001D51;border-radius:10px;margin-bottom:6px;overflow:hidden}.tr-ro-h{width:100%;text-align:left;background:none;border:0;padding:8px 10px;font:inherit;color:inherit;cursor:pointer;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.tr-ro-h i{margin-left:auto;font-style:normal}.tr-ro-h span{font-weight:700;color:#A42834}.tr-ro-b{padding:4px 10px 10px;font-size:13px}.tr-ro-b>div{display:grid;grid-template-columns:190px 1fr;gap:8px;padding:3px 0;border-bottom:1px dashed #C9CED8}.tr-ro-b>div>span{font-weight:700;opacity:.75}@media(max-width:560px){.tr-ro-b>div{grid-template-columns:1fr}}.def-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:10px 0}.def-sum>div{border:2px solid #001D51;border-radius:12px;padding:8px 10px;font-size:13px}.def-sum>div>div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}.cb-grp td{background:#FFF6E6;font-size:13px}.cb-best td{background:#E3F3E7}.cb-worst td{background:#FBE4E6}.cat-digit{font-size:10.5px;font-weight:800;margin-top:2px}.cat-digit.necessaire{color:#B26A00}.cat-digit.faite{color:#1E7A34}.cat-digit.pasbesoin{opacity:.6}
 .ca-sum{display:flex;flex-wrap:wrap;gap:10px}.ca-sum>div{border:2px solid #001D51;border-radius:12px;padding:8px 12px;min-width:120px}.ca-sum b{display:block;font-size:18px}.ca-sum span{font-size:12px;opacity:.75}.ca-f{display:flex;flex-wrap:wrap;gap:6px}.ca-line{align-items:flex-start;gap:10px}.ca-line.ko{opacity:.55}.ca-k{display:inline-block;font-size:11px;font-weight:800;border:1.5px solid #001D51;border-radius:999px;padding:0 8px;margin-right:4px}.ca-r{display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:2px;flex:0 0 auto}.ca-r small{font-size:11.5px;opacity:.8}.ca-rest{color:#E0392D;opacity:1!important;font-weight:800}
 .fin-res{border:3px solid #001D51;border-radius:14px;padding:10px 12px;margin:0 0 12px}.fin-res-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.fin-res-h select{width:auto}.fin-res .sm-mini{margin-top:8px}.sm-mini>div.fin-ok b{color:#1E7A34}.fin-types{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-bottom:8px}.fin-prev{font-size:13px;margin:8px 0}
+#pda{--f:#0B0D10;--c:#171B21;--t:#FFFFFF;--m:#B6BDC9;--l:#343B46;position:fixed;top:0;left:0;right:0;bottom:0;z-index:9000;background:var(--f);color:var(--t);font-family:Arial,Helvetica,sans-serif;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;font-size:15px;line-height:1.25;-webkit-tap-highlight-color:transparent}body.pda-on{overflow:hidden}body.pda-on .toast{display:none}
+#pda *{box-sizing:border-box}#pda button{font:800 14px Arial,sans-serif;color:var(--t);background:var(--c);border:2px solid var(--l);border-radius:9px;min-height:42px;padding:6px 10px;margin:0;cursor:pointer;box-shadow:none}#pda button.on{background:var(--on,#E3262F);border-color:var(--on,#E3262F)}#pda button[disabled]{opacity:.45}
+.pda-top{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;padding:5px 5px 0}.pda-top button{width:42px;padding:0!important;font-size:18px!important;-webkit-flex:none;flex:none;margin-left:4px!important}.pda-top button:first-child{margin-left:0!important}.pda-st{-webkit-flex:1;flex:1;min-width:0;padding-left:6px}.pda-net{display:inline-block;background:var(--b);color:var(--t);border-radius:6px;padding:2px 7px;font-size:12px;font-weight:900}.pda-syn{display:block;font-size:11.5px;color:var(--m);font-weight:700;margin-top:2px}.pda-syn.at{color:var(--ja,#FFC933)}
+.pda-tabs{display:-webkit-flex;display:flex;padding:5px 5px 0}.pda-tabs button{-webkit-flex:1;flex:1;font-size:15px!important}.pda-tabs button+button{margin-left:5px!important}
+.pda-ban{background:var(--b);color:var(--t);margin:5px;border-radius:10px;padding:9px 10px;text-align:center;min-height:62px}.pda-ban b{display:block;font-size:25px;font-weight:900;line-height:1.1}.pda-ban span{display:block;font-size:14px;font-weight:700;margin-top:2px;word-wrap:break-word}
+.pda-in{padding:0 5px;position:relative}#pda .pda-in input{width:100%;height:40px;font:900 18px 'Courier New',monospace;background:var(--w,#FFFFFF);color:var(--n,#000000);border:3px solid var(--g,#0E8F4F);border-radius:9px;padding:0 10px;margin:0;outline:none}.pda-in small{position:absolute;right:14px;top:12px;color:var(--b2,#B45309);font-weight:800;font-size:12px}
+.pda-cor{-webkit-flex:1;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:5px}.pda-car,.pda-lst{background:var(--c);border-radius:10px;padding:8px}.pda-c1,.pda-c2,.pda-ac,.pda-fl,.pda-e,.pda-l,.pda-bas{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center}.pda-nm{-webkit-flex:1;flex:1;min-width:0}.pda-nm b{display:block;font-size:17px;font-weight:900}.pda-nm span{display:block;font-size:17px;font-weight:800;color:var(--ja,#FFC933)}.pda-nm span i{font-style:normal;color:var(--t)}.pda-nm small{color:var(--m);font-size:12px;font-weight:700}.pda-tl{font-size:33px;font-weight:900;padding:2px 10px;margin-left:6px;background:var(--w,#FFFFFF);color:var(--n,#000000);border-radius:9px}
+.pda-c2{margin-top:7px}.pda-c2>div{-webkit-flex:1;flex:1;text-align:center;background:var(--f);border-radius:9px;padding:4px 2px}.pda-c2>div+div{margin-left:5px}.pda-c2 small{font-size:10.5px;font-weight:800;opacity:.85}.pda-c2 b{display:block;font-size:29px;font-weight:900;line-height:1.05}.pda-c2 .ok{background:var(--v,#0E8F4F)}.pda-c2 .mo{background:var(--r,#C62828)}.pda-c2 .pl{background:var(--o,#B45309)}.pda-ac{margin-top:7px}.pda-ac button{-webkit-flex:1;flex:1;padding:4px 3px!important;font-size:13px!important}.pda-ac button+button{margin-left:5px!important}
+.pda-tot{text-align:center;padding:7px 0;font-size:14px;color:var(--m)}.pda-tot b{color:var(--t);font-size:17px}.pda-tot b.ko{color:var(--ro,#FF6B6B)}.pda-h{font-size:11px;font-weight:900;color:var(--m);margin-bottom:4px}.pda-l{border-top:1px solid var(--l);padding:7px 0;font-size:13.5px}.pda-l small{color:var(--m);-webkit-flex:none;flex:none;width:56px;font-size:11.5px}.pda-l span{-webkit-flex:1;flex:1;min-width:0;font-weight:700}.pda-l b{white-space:nowrap;margin-left:6px;color:var(--ve,#4ADE80)}.pda-l.ko b,.pda-l.ko span{color:var(--ro,#FF6B6B)}.pda-l.an{opacity:.5;text-decoration:line-through}.pda-vide{text-align:center;color:var(--m);padding:14px 6px;font-weight:700}.pda-nt{font-size:13px;padding:7px 2px}
+.pda-fl button{-webkit-flex:1;flex:1;padding:4px 2px!important;font-size:12.5px!important}.pda-fl button+button{margin-left:5px!important}.pda-z{display:block;width:100%;margin:0 0 6px!important}.pda-e{border-left:7px solid var(--k);background:var(--f);border-radius:8px;padding:7px 8px;margin-top:6px}.pda-e.mo{--k:#C62828}.pda-e.pl{--k:#B45309}.pda-e.ok{--k:#0E8F4F}.pda-e.nc{--k:#6B7280}.pda-d{text-align:center;margin-left:8px;-webkit-flex:none;flex:none;width:86px;background:var(--k);border-radius:8px;padding:3px}.pda-d b{display:block;font-size:26px;font-weight:900;line-height:1.05}.pda-d small{font-size:10px;font-weight:900}
+.pda-bas{padding:5px;border-top:1px solid var(--l)}.pda-bas button{min-height:48px!important}.pda-bas .go{-webkit-flex:1;flex:1;margin-left:5px!important;background:var(--v,#0E8F4F)!important;border-color:var(--v,#0E8F4F)!important;font-size:16px!important}
 .inv-zero{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:700;margin:6px 0 10px}.inv-list{display:flex;flex-direction:column;gap:8px}.inv-card{border:2px solid #001D51;border-radius:14px;padding:8px 10px}.inv-card.on{border-width:3px}.inv-head{display:flex;align-items:center;gap:10px}.inv-head img,.inv-noimg{width:44px;height:44px;border-radius:9px;object-fit:cover;border:2px solid #001D51;flex:none;display:flex;align-items:center;justify-content:center}.inv-noimg svg{width:24px;height:24px}.inv-t{flex:1;min-width:0;display:flex;flex-direction:column}.inv-t span{font-size:12px;opacity:.8}.inv-c{opacity:1!important;font-weight:700}.inv-mx{border-collapse:collapse;margin-top:10px;font-size:12.5px}.inv-mx th,.inv-mx td{border:1.5px solid #C9CED8;padding:5px 6px;text-align:center;vertical-align:top}.inv-mx th.inv-co{text-align:left;white-space:nowrap}.inv-mx td.inv-na{opacity:.4}.inv-mx .sm-inv-in{width:64px;padding:4px 5px;text-align:center}.inv-sys{font-size:11px;opacity:.8;margin-bottom:3px}.inv-tot{background:#FFF6E6}.inv-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.inv-empty{font-size:13px;opacity:.8;margin-top:8px}
 .cmd-art{display:flex;align-items:center;gap:8px;min-width:150px}.cmd-art img{width:42px;height:42px;object-fit:cover;border-radius:8px;border:2px solid #001D51;cursor:zoom-in;flex:none}.cmd-noph{width:42px;height:42px;border-radius:8px;border:2px dashed #C9CED8;flex:none}.cmd-art span{white-space:normal}.dept-card .head .dept-ph + div{flex:1;min-width:0}.dept-card .head .dept-ph{width:58px;height:58px;object-fit:cover;border-radius:10px;border:2px solid #001D51;cursor:zoom-in;flex:none;margin-right:10px}.fiche-ph{width:120px;height:120px;object-fit:cover;border-radius:14px;border:3px solid #001D51;cursor:zoom-in;margin-bottom:8px}
 .cx-ok{color:#1E7A34;font-weight:800}.cx-wait{color:#C2410C;font-weight:800}.cx-deb{font-size:12.5px;margin:8px 0 2px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cx-deb input{width:auto;padding:4px 6px}.cx-all{margin:0 0 10px}.cx-all2{margin-right:8px}.cx-pper{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px;font-size:13px;font-weight:700}.cx-pper select{width:auto}.sm-mini>div.cx-alert b{color:#C2410C}
@@ -1605,7 +1616,7 @@ button.shp-tier{width:100%;border-width:2px}
 </head>
 <body>
 <div id="app" class="app"><div style="padding:60px 20px;text-align:center;color:#6B6560;font-family:Arial,sans-serif;font-size:13px;">Chargement…</div></div>
-<script>window.addEventListener("error",function(e){var a=document.getElementById("app");if(a&&/Chargement/.test(a.textContent)&&a.children.length<=1){a.innerHTML='<div style="padding:40px 20px;text-align:center;font-family:Arial,sans-serif;color:#A42834;font-size:14px;"><b>Erreur au démarrage</b><br>'+String(e.message||e).replace(/</g,"&lt;")+'<br><br>Recharge la page (Ctrl+Shift+R). Si le fichier a été ouvert depuis le PC, il est peut-être incomplet : télécharge-le à nouveau.</div>';}});</script>
+<script>window.addEventListener("error",function(e){var a=document.getElementById("app");if(a&&/Chargement/.test(a.textContent)&&a.children.length<=1){a.innerHTML='<div style="padding:40px 20px;text-align:center;font-family:Arial,sans-serif;color:#A42834;font-size:14px;"><b>Erreur au démarrage</b><br>'+String(e.message||e).replace(/</g,"&lt;")+'<br><br>Recharge la page (Ctrl+Shift+R). Sur un terminal Android ancien : mets à jour Chrome dans le Play Store (version 60 ou plus). Si le fichier a été ouvert depuis le PC, il est peut-être incomplet : télécharge-le à nouveau.</div>';}});</script>
 <script id="seed-data" type="application/json">{"companyTitle": "Suivi de production", "people": [], "lists": {"tailles": ["S", "M", "L", "XL", "XXL"], "tissus": {"ELIXIR": ["NOIR", "BLANC", "GRIS CHINÉ"]}}, "catalogue": [], "commandes": [], "messages": []}</script>
 <script>
 /* QR encoder — QRCode for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT license (http://www.opensource.org/licenses/mit-license.php). QR Code is a registered trademark of DENSO WAVE INCORPORATED. */
@@ -2672,8 +2683,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 3.0.20';
-const APP_BUILD = 262;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 3.0.21';
+const APP_BUILD = 263;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2929,8 +2940,8 @@ function renderApp(){
   if(view.importModal) app.appendChild(renderImportModal());
   if(view.smModal && smCanAccess()) app.appendChild(renderSmModal());
   if(view.smBlNew && smCanAccess()) app.appendChild(renderSmBlNew());
-  if(view.lvGroupe && smCanAccess()) app.appendChild(renderLvGroupe());
   else if(view.smBlView && smCanAccess()) app.appendChild(renderSmBlView());
+  if(view.lvGroupe && smCanAccess()) app.appendChild(renderLvGroupe());
   if(view.smAchatView && smCanAccess() && !view.smModal) app.appendChild(renderSmAchatView());
   if(view.smFournView && smCanAccess() && !view.smModal) app.appendChild(renderSmFournView());
   if(view.lvModal && smCanAccess()) app.appendChild(renderLvModal());
@@ -2942,6 +2953,7 @@ function renderApp(){
   if(view.matEdit) app.appendChild(renderMatEdit());
   if(view.todoOpen && view.personId) app.appendChild(renderTodo());
   if(view.discussionOpen) app.appendChild(renderDiscussion());
+  pdaAuto();
 }
 
 function currentPerson(){
@@ -7140,7 +7152,7 @@ async function xlsxFile(name, header, rows){
       let v = r[ci]; const ref = xzCol(ci)+(ri+1); const st = ri===0 ? ' s="1"' : '';
       if(typeof v==='string' && v.slice(0,6)==='dbimg:') v = '';
       if(xlsIsImg(v)){
-        let url = await xlsToJpeg(v); const m = /^data:image\/(png|jpe?g|gif);base64,(.*)$/s.exec(url||'');
+        let url = await xlsToJpeg(v); const m = /^data:image\/(png|jpe?g|gif);base64,([\s\S]*)$/.exec(url||'');
         if(m){ const ext = m[1]==='jpg' ? 'jpeg' : m[1]; const sz = await xzImgSize(url); imgs.push({r:ri, c:ci, ext, data:xzB64ToU8(m[2]), w:sz.w, h:sz.h}); has = true; colW[ci] = Math.max(colW[ci]||0, 13); }
         continue;
       }
@@ -11794,7 +11806,7 @@ function smInvStamp(iv, le){   // retient l'heure de comptage de chaque case
   Object.keys(iv.counts).forEach(id=>{ const v = String(iv.counts[id]); if(!iv.t[id] || (iv.was[id]!=null && iv.was[id]!==v)) iv.t[id] = le || psNow(); iv.was[id] = v; });
   Object.keys(iv.t).forEach(id=>{ if(iv.counts[id]==null){ delete iv.t[id]; delete iv.was[id]; delete iv.eq[id]; } });
 }
-function smInvSave(iv){ smInvStamp(iv); try{ localStorage.setItem('djp_inv_draft', JSON.stringify({counts:iv.counts, t:iv.t, eq:iv.eq, le:psNow()})); }catch(e){} }
+function smInvSave(iv){ smInvStamp(iv); try{ localStorage.setItem('djp_inv_draft', JSON.stringify({counts:iv.counts, t:iv.t, eq:iv.eq, token:iv.token||'', le:psNow()})); }catch(e){} }
 function smInvSys(iv, map, ev, id){   // stock du système à comparer avec la quantité comptée
   if(!smInvHas(iv, id)) return map[id]||0;
   if(iv.eq && iv.eq[id]!=null && Number(iv.eq[id])===Math.floor(trNum(iv.counts[id]))) return Number(iv.eq[id]);
@@ -11815,7 +11827,9 @@ async function smInvEnvoyer(iv, ids, produit){
   if(!ids.some(id=>smInvHas(iv, id))){ alert(produit ? 'Tape d’abord la quantité comptée dans les cases.' : 'Indique au moins une quantité comptée.'); return; }
   iv.busy = true; showToast('⏳ Vérification des dernières ventes…');
   let ok = false; try{ ok = await smInvFresh(); }catch(e){ console.log('inventaire', e); } iv.busy = false;
-  if(!ok){ alert('Pas de connexion : impossible de vérifier les dernières ventes. Ton comptage est gardé, réessaie dans un moment.'); render(); return; }
+  if(!ok){ alert('Pas de connexion : impossible de vérifier les dernières ventes. Ton comptage est gardé, réessaie dans un moment.'); render(); return {err:1}; }
+  if(iv.token){ const dj = SMD().inventaires.find(x=>x.id==='inv_'+iv.token);   // l'envoi d'avant était bien arrivé (réponse perdue) : on ne l'envoie pas deux fois
+    if(dj){ (dj.lignes||[]).forEach(l=>{ if(smInvHas(iv, l.varId) && Math.floor(trNum(iv.counts[l.varId]))===l.compte && (iv.t||{})[l.varId]===l.le) delete iv.counts[l.varId]; }); iv.token = ''; smInvSave(iv); if(!ids.some(id=>smInvHas(iv, id))){ alert('Ce comptage était déjà bien envoyé ('+dj.ref+').'); render(); return {ok:1, ref:dj.ref, ec:(dj.lignes||[]).filter(l=>l.compte!==l.avant).length}; } } }
   const s = SMD(), map = smStockMap(), ev = smStockEvents(); let apres = 0; const bls = {};
   const lines = ids.filter(id=>smInvHas(iv, id) && smVar(id)).map(id=>{ const le = iv.t[id], avant = smInvSys(iv, map, ev, id), t = Date.parse(le)||0;
     (ev[id]||[]).forEach(e=>{ if(e.t>t && e.delta<0) apres -= e.delta; if(e.bl && e.t<=t && t-e.t<12*3600000) bls[e.bl] = (bls[e.bl]||0) - e.delta; });
@@ -11827,20 +11841,27 @@ async function smInvEnvoyer(iv, ids, produit){
     +(apres ? '\n\n'+apres+' pièce(s) sorties APRÈS ton comptage : elles seront bien retirées du stock.' : '')
     +(R.length ? '\n\n⚠ Bon(s) fait(s) juste avant ton comptage : '+R.slice(0,6).map(r=>r+' ('+bls[r]+' pcs)').join(', ')+(R.length>6?'…':'')+'.\nSi ces pièces étaient encore dans le rayon, ne les compte pas : annule et corrige.' : '')
     +'\n\nLa quantité comptée devient le stock du magasin. Envoyer au stock ?')){ render(); return; }
-  const inv = {id:smId('inv'), ref:trNextRef('INV-', s.inventaires, 4), date:psNow(), lignes:lines, par:view.personId||''}; if(produit) inv.produit = produit;
+  iv.token = iv.token || smId('t').replace(/\W/g,''); smInvSave(iv);
+  const garde = JSON.stringify({counts:iv.counts, t:iv.t, eq:iv.eq, was:iv.was}), idsMv = [];
+  const inv = {id:'inv_'+iv.token, ref:trNextRef('INV-', s.inventaires, 4), date:psNow(), lignes:lines, par:view.personId||''}; if(produit) inv.produit = produit;
   s.inventaires.push(inv);
-  ec.forEach(l=>s.mouvements.push({id:smId('mv'), date:psNow(), varId:l.varId, prodId:l.prodId, delta:l.compte-l.avant, motif:'inventaire', ref:inv.ref, par:view.personId||''}));
-  lines.forEach(l=>{ delete iv.counts[l.varId]; }); if(!produit) iv.q = ''; smInvSave(iv);
-  saveState('Inventaire '+inv.ref+(produit?' ('+produit+') : stock mis à jour':' validé')+' · '+ec.length+' écart(s) corrigé(s)');
+  ec.forEach((l,i)=>{ const id = 'mvi_'+iv.token+'_'+i; idsMv.push(id); s.mouvements.push({id, date:psNow(), varId:l.varId, prodId:l.prodId, delta:l.compte-l.avant, motif:'inventaire', ref:inv.ref, par:view.personId||''}); });
+  const jeton = iv.token; lines.forEach(l=>{ delete iv.counts[l.varId]; }); if(!produit) iv.q = ''; smInvStamp(iv);   // le brouillon de l'appareil n'est effacé qu'après l'accord du serveur
+  const bon = await saveState('Inventaire '+inv.ref+(produit?' ('+produit+') : stock mis à jour':' validé')+' · '+ec.length+' écart(s) corrigé(s)');
+  if(bon){ iv.token = ''; smInvSave(iv); return {ok:1, ref:inv.ref, ec:ec.length}; }
+  const S2 = SMD(), mv = new Set(idsMv); S2.inventaires = S2.inventaires.filter(x=>x.id!==inv.id); S2.mouvements = S2.mouvements.filter(x=>!mv.has(x.id));   // pas enregistré : on remet tout comme avant
+  const G = JSON.parse(garde); Object.keys(G.counts).forEach(id=>{ if(!smInvHas(iv, id)){ iv.counts[id] = G.counts[id]; iv.t[id] = G.t[id]; iv.was[id] = G.was[id]; if(G.eq[id]!=null) iv.eq[id] = G.eq[id]; } }); iv.token = jeton; smInvSave(iv);
+  alert('✕ L’inventaire n’a PAS été enregistré (connexion ou serveur).\n\nTon comptage est gardé : réessaie dans un moment.'); render(); return {err:1};
 }
 function smPanelInventaire(panel){
   const s = SMD(), st = view.smk;
-  if(!st.inv){ st.inv = {counts:{}, q:''}; try{ const dr = JSON.parse(localStorage.getItem('djp_inv_draft')||'null'); if(dr && dr.counts && Object.keys(dr.counts).length){ st.inv.counts = dr.counts; st.inv.t = dr.t || {}; st.inv.eq = dr.eq || {}; smInvStamp(st.inv, dr.le); } }catch(e){} }
+  smInvIv();
   const iv = st.inv, map = smStockMap(), ev = smStockEvents(); smInvStamp(iv);
   const invSave = ()=>smInvSave(iv), sysC = x=>smInvSys(iv, map, ev, x.v.id);
   const all = []; s.produits.filter(p=>p.actif!==false).sort((a,b)=>String(a.ref).localeCompare(String(b.ref))).forEach(p=>smSortVars(p.variantes||[]).forEach(v=>all.push({p, v, sys:map[v.id]||0})));
   const bar = el('<div class="cat-bar"></div>');
   const qi = document.createElement('input'); qi.placeholder = 'Filtrer ou scanner un SKU (Entrée = +1 compté)'; qi.value = iv.q; bar.appendChild(qi);
+  { const pb = el('<button class="btn primary inv-pda">📟 Mode PDA : scanner</button>'); pb.onclick = pdaOpen; bar.insertBefore(pb, bar.firstChild); }
   const pr = el('<button class="btn">🖨 Fiche de comptage</button>'); pr.onclick = ()=>{ smPrintHTML(smA4('Fiche d’inventaire', '<p class="muted">Date : '+esc(fmtDate(todayISO()))+'</p><table><tr><th>Réf</th><th>Produit</th><th>Variante</th><th>SKU</th><th class="r">Stock système</th><th class="r">Compté</th></tr>'+all.map(x=>'<tr><td>'+esc(x.p.ref)+'</td><td>'+esc(x.p.nom)+'</td><td>'+esc(smVarLabel(x.v))+'</td><td>'+esc(x.v.sku||'')+'</td><td class="r">'+x.sys+'</td><td></td></tr>').join('')+'</table>')); };
   bar.appendChild(pr);
   const val = el('<button class="btn primary">✓ Valider l’inventaire (tout envoyer au stock)</button>');
@@ -11906,6 +11927,121 @@ function smPanelInventaire(panel){
     const hb = trSection(panel, 'Inventaires passés');
     hb.appendChild(trTable(['Réf','Date','Articles comptés','Écarts','Par'], s.inventaires.slice().reverse().map(i=>['<b>'+esc(i.ref)+'</b>'+(i.produit?'<br><small>'+esc(i.produit)+'</small>':''), esc(fmtDT(i.date)), (i.lignes||[]).length, (i.lignes||[]).filter(l=>l.compte!==l.avant).length, esc(crPersonName(i.par)||'—')])));
   }
+}
+
+// ===================== INVENTAIRE SUR TERMINAL PDA (code-barres, mode « Keyboard Wedge ») =====================
+// Écran à part, au-dessus de l'application : un seul champ de scan, pas de rechargement de page à chaque scan.
+// Code reconnu : variante.sku (ex. SM0001-BEI-XS) ou code court de l'étiquette = smCb8(variante.id) (ex. 72793754).
+const PDA_REBOND = 500;   // même code relu en moins de 0,5 s = un seul scan
+let PDA = null;
+function pdaPeut(){ try{ return !!view.personId && !view.apercu && smCanAccess() && smTilesFor().some(t=>t.key==='inventaire'); }catch(e){ return false; } }
+function pdaAuto(){ if(PDA || !/^#pda$/i.test(location.hash||'') || !pdaPeut()) return; setTimeout(()=>{ if(!PDA && pdaPeut()) pdaOpen(); }, 0); }
+function smInvIv(){   // comptage en cours (partagé avec l'écran Inventaire, gardé sur l'appareil)
+  view.smk = view.smk || {open:'inventaire'}; const st = view.smk;
+  if(!st.inv){ st.inv = {counts:{}, q:''}; try{ const dr = JSON.parse(localStorage.getItem('djp_inv_draft')||'null'); if(dr && dr.counts && (Object.keys(dr.counts).length || dr.token)){ st.inv.counts = dr.counts; st.inv.t = dr.t || {}; st.inv.eq = dr.eq || {}; st.inv.token = dr.token || ''; smInvStamp(st.inv, dr.le); } }catch(e){} }
+  st.inv.eq = st.inv.eq || {}; return st.inv;
+}
+function pdaClean(x){ return smUp(String(x==null?'':x).replace(/[\u0000-\u001f\u007f\u200b-\u200f\ufeff]/g,'').trim()); }
+function pdaCalc(){ PDA.map = smStockMap(); PDA.ev = smStockEvents(); PDA.idx = null; }
+function pdaFind(code){   // recherche rapide (table en mémoire), puis recherche normale
+  if(!PDA.idx){ PDA.idx = {}; smAllVariants().forEach(x=>{ if(x.p.actif===false) return; const k = smUp(x.v.sku); if(k && !PDA.idx[k]) PDA.idx[k] = x; }); }
+  if(PDA.idx[code]) return PDA.idx[code]; const h = smFindSku(code); if(h) PDA.idx[code] = h; return h;
+}
+function pdaN(id){ const iv = smInvIv(); return smInvHas(iv, id) ? Math.max(0, Math.floor(trNum(iv.counts[id]))) : 0; }
+function pdaSys(id){ return smInvSys(smInvIv(), PDA.map, PDA.ev, id); }
+function pdaBipOk(){ pdaSon([[1500,0,.09]]); } function pdaBipKo(){ pdaSon([[300,0,.2],[220,.24,.32]]); try{ if(navigator.vibrate) navigator.vibrate([120,60,180]); }catch(e){} }
+function pdaSon(N){ if(PDA && PDA.muet) return; try{ const C = window.AudioContext || window.webkitAudioContext; if(!C) return; const A = window.__prepA || (window.__prepA = new C()); if(A.state==='suspended' && A.resume) A.resume(); N.forEach(n=>{ const o = A.createOscillator(), g = A.createGain(), t = A.currentTime+n[1]; o.type = 'square'; o.frequency.value = n[0]; g.gain.value = .2; o.connect(g); g.connect(A.destination); o.start(t); o.stop(t+n[2]); }); }catch(e){} }
+// ---- connexion ----
+async function pdaPing(){
+  if(!PDA || PDA.ping) return; PDA.ping = true; let e = 'ok';
+  try{ if(navigator.onLine===false) e = 'off'; else { const r = await Promise.race([fetch(`${SUPABASE_URL}/rest/v1/app_data?id=eq.main&select=data->_rev,data->appBuild`, {headers:{'apikey':SUPABASE_KEY}, cache:'no-store'}), new Promise((a,b)=>setTimeout(()=>b(new Error('delai')), 9000))]); if(r.status===401 || r.status===403) e = 'auth'; else if(!r.ok) e = 'srv'; else { const j = await r.json(); if(!j || !j.length) e = 'auth'; else if(Number(j[0].appBuild)>APP_BUILD) PDA.maj = true; } } }catch(x){ e = 'off'; }
+  if(!PDA) return; PDA.ping = false; PDA.net = e; if(e==='ok') PDA.vu = Date.now(); pdaEtat();
+}
+async function pdaFrais(){ if(!PDA || PDA.frais || PDA.envoi) return; PDA.frais = true; try{ if(await smInvFresh()) PDA.fraisLe = Date.now(); }catch(e){} if(!PDA) return; PDA.frais = false; pdaCalc(); pdaDraw(); }
+function pdaTot(){ const iv = smInvIv(); let p = 0, r = 0, e = 0; Object.keys(iv.counts).forEach(id=>{ if(!smInvHas(iv, id) || !PDA.v[id]) return; const n = pdaN(id); p += n; r++; if(n!==pdaSys(id)) e++; }); return {p, r, e}; }
+function pdaEtat(){
+  if(!PDA) return; const t = pdaTot(), N = {ok:['#0E8F4F','● EN LIGNE'], off:['#C62828','● PAS DE CONNEXION'], auth:['#C62828','● ACCÈS REFUSÉ'], srv:['#B45309','● SERVEUR OCCUPÉ'], '':['#4B5563','● Vérification…']}[PDA.net||''];
+  PDA.x.net.style.setProperty('--b', PDA.envoi ? '#1D4ED8' : N[0]); PDA.x.net.textContent = PDA.envoi ? '⟳ ENVOI EN COURS…' : N[1];
+  PDA.x.syn.textContent = PDA.plein ? '⚠ Mémoire du terminal pleine : envoie maintenant !' : (t.p || t.r ? t.p+' pièce(s) sur le terminal, PAS ENCORE ENVOYÉES' : (PDA.envoye ? '✓ Tout est envoyé ('+PDA.envoye+')' : 'Rien à envoyer'));
+  PDA.x.syn.className = 'pda-syn'+(t.r ? ' at' : ''); PDA.x.tot.innerHTML = '<b>'+t.p+'</b> pièces · <b>'+t.r+'</b> réf. · <b class="'+(t.e?'ko':'')+'">'+t.e+'</b> écart(s)'; PDA.x.tabE.textContent = 'ÉCARTS ('+t.e+')'; PDA.x.go.textContent = PDA.envoi ? '⟳ Envoi…' : '✓ ENVOYER AU STOCK ('+t.p+')'; PDA.x.go.disabled = !t.r || !!PDA.envoi;
+}
+function pdaBande(k, gros, petit){ const C = {ok:'#0E8F4F', ko:'#C62828', warn:'#B45309', info:'#1D4ED8', idle:'#374151'}[k]; PDA.x.ban.style.setProperty('--b', C); PDA.x.ban.innerHTML = '<b>'+gros+'</b>'+(petit?'<span>'+petit+'</span>':''); }
+// ---- scan ----
+function pdaLire(brut){ String(brut||'').split(/[\r\n\t]+/).forEach(c=>{ const k = pdaClean(c); if(k) pdaScan(k); }); }
+function pdaScan(code){
+  const now = Date.now(); if(PDA.der && PDA.der.code===code && now-PDA.der.t<PDA_REBOND){ PDA.der.t = now; PDA.x.reb.textContent = 'double lecture ignorée'; return; }
+  PDA.der = {code, t:now}; PDA.x.reb.textContent = '';
+  if(PDA.envoi){ pdaBipKo(); pdaBande('warn', 'ENVOI EN COURS', 'Attends la fin, puis rescanne'); return; }
+  const h = pdaFind(code); if(!h){ pdaBipKo(); pdaBande('ko', '✕ CODE INCONNU', esc(code)+' — rien ajouté'); pdaHist({code, ko:1}); return; }
+  const id = h.v.id; PDA.cur = id;
+  if(PDA.mode==='ecarts'){ const c = smInvHas(smInvIv(), id), n = pdaN(id), s = pdaSys(id), d = n-s; pdaBipOk(); pdaBande(!c ? 'info' : (d ? 'warn' : 'ok'), !c ? 'PAS ENCORE COMPTÉ' : (d ? (d>0 ? '+'+d+' EN TROP' : d+' MANQUE') : '✓ JUSTE'), 'Vérification : rien ajouté'); pdaCarte(); return; }
+  pdaMettre(id, pdaN(id)+1); pdaBipOk(); const n = pdaN(id), s = pdaSys(id); pdaBande(n>s ? 'warn' : 'ok', '+1 → '+n, n>s ? 'Plus que le stock ('+s+')' : 'Stock : '+s); pdaHist({id, code, n}); pdaCarte(); pdaEtat();
+}
+function pdaMettre(id, n){ const iv = smInvIv(); if(n==null) delete iv.counts[id]; else iv.counts[id] = String(Math.max(0, n)); delete iv.eq[id]; smInvSave(iv); PDA.envoye = ''; try{ PDA.plein = localStorage.getItem('djp_inv_draft').indexOf('"'+id+'"')<0 && n!=null; }catch(e){ PDA.plein = true; } }
+function pdaHist(o){ o.t = Date.now(); PDA.hist.unshift(o); if(PDA.hist.length>300) PDA.hist.length = 300; try{ localStorage.setItem('djp_pda_hist', JSON.stringify(PDA.hist)); }catch(e){} pdaListe(); }
+function pdaAnnuler(){ const i = PDA.hist.findIndex(h=>h.id && !h.ann && h.n!=null && !h.fix); if(i<0){ pdaBande('idle', 'Rien à annuler'); return; } const h = PDA.hist[i]; h.ann = 1; const n = pdaN(h.id)-1; pdaMettre(h.id, n>0 ? n : null); PDA.cur = h.id; try{ localStorage.setItem('djp_pda_hist', JSON.stringify(PDA.hist)); }catch(e){} pdaBande('info', '↶ DERNIER SCAN ANNULÉ', esc(pdaNom(h.id))+' → '+pdaN(h.id)); pdaDraw(); }
+function pdaNom(id){ const x = PDA.v[id]; return x ? x.p.nom+' '+smVarLabel(x.v) : ''; }
+function pdaSaisir(id){ const x = PDA.v[id]; if(!x) return; const r = prompt(pdaNom(id)+'\n\nQuantité comptée (vide = pas compté) :', smInvHas(smInvIv(), id) ? String(pdaN(id)) : ''); if(r===null) return; const t = String(r).trim(); if(t!=='' && !/^\d{1,5}$/.test(t)){ alert('Écris seulement un nombre.'); return; } pdaMettre(id, t==='' ? null : Number(t)); PDA.cur = id; pdaHist({id, n:t===''?null:Number(t), fix:1}); pdaBande('info', t==='' ? 'COMPTAGE ENLEVÉ' : 'QUANTITÉ = '+t, esc(pdaNom(id))); pdaDraw(); }
+// ---- affichage ----
+function pdaCarte(){
+  const b = PDA.x.car, x = PDA.cur ? PDA.v[PDA.cur] : null; b.style.display = !x && PDA.mode==='ecarts' ? 'none' : ''; if(!x){ b.innerHTML = '<div class="pda-vide">Appuie sur le bouton jaune <b>SCAN</b></div>'; return; }
+  const id = x.v.id, c = smInvHas(smInvIv(), id), n = pdaN(id), s = pdaSys(id), d = n-s;
+  b.innerHTML = '<div class="pda-c1"><div class="pda-nm"><b>'+esc(x.p.nom)+'</b><span>'+esc(x.v.couleur||'')+'</span><small>'+esc(x.v.sku||'')+'</small></div><div class="pda-tl">'+esc(x.v.taille||'—')+'</div></div><div class="pda-c2"><div><small>COMPTÉ</small><b>'+(c?n:'—')+'</b></div><div><small>STOCK</small><b>'+s+'</b></div><div class="'+(!c?'':(d?(d>0?'pl':'mo'):'ok'))+'"><small>ÉCART</small><b>'+(!c?'—':(d>0?'+'+d:(d===0?'✓':d)))+'</b></div></div>';
+  const a = el('<div class="pda-ac"></div>'); [['−1',()=>{ if(pdaN(id)<=0) return; const m = pdaN(id)-1; pdaMettre(id, m>0?m:null); pdaHist({id, n:pdaN(id), fix:1}); pdaDraw(); }],['+1',()=>{ pdaMettre(id, pdaN(id)+1); pdaHist({id, n:pdaN(id)}); pdaDraw(); }],['✎ Quantité',()=>pdaSaisir(id)],['↶ Annuler',pdaAnnuler]].forEach(z=>{ const k = el('<button type="button">'+z[0]+'</button>'); k.onclick = z[1]; a.appendChild(k); }); b.appendChild(a);
+}
+function pdaListe(){
+  const b = PDA.x.lst; if(PDA.mode==='ecarts'){ pdaEcarts(b); return; }
+  const H = PDA.hist.slice(0, 40); b.innerHTML = '<div class="pda-h">HISTORIQUE DE LA SESSION</div>'+(H.length ? '' : '<div class="pda-vide">Aucun scan pour le moment.</div>');
+  const f = document.createDocumentFragment(); H.forEach(h=>{ const z = new Date(h.t), hr = String(z.getHours()).padStart(2,'0')+':'+String(z.getMinutes()).padStart(2,'0')+':'+String(z.getSeconds()).padStart(2,'0'); const r = el('<div class="pda-l'+(h.ko?' ko':'')+(h.ann?' an':'')+'"><small>'+hr+'</small><span>'+(h.ko ? 'Inconnu : '+esc(h.code) : esc(pdaNom(h.id)||h.code||''))+'</span><b>'+(h.ko?'✕':(h.ann?'annulé':(h.fix?'= '+(h.n==null?'—':h.n):'+1 → '+h.n)))+'</b></div>'); if(h.id) r.onclick = ()=>{ PDA.cur = h.id; pdaCarte(); PDA.x.cor.scrollTop = 0; }; f.appendChild(r); }); b.appendChild(f);
+}
+function pdaEcarts(b){
+  const iv = smInvIv(), E = [], O = [], M = [], P = {}; Object.keys(iv.counts).forEach(id=>{ const x = PDA.v[id]; if(!x || !smInvHas(iv, id)) return; P[x.p.id] = x.p; const n = pdaN(id), s = pdaSys(id); (n===s ? O : E).push({x, n, s, d:n-s}); });
+  Object.keys(P).forEach(k=>(P[k].variantes||[]).forEach(v=>{ const s = PDA.map[v.id]||0; if(!smInvHas(iv, v.id) && s>0) M.push({x:{p:P[k], v}, n:null, s}); })); E.sort((a,c)=>Math.abs(c.d)-Math.abs(a.d)); const F = PDA.fil = PDA.fil || 'e', L = {e:E, m:M, o:O}[F];
+  b.innerHTML = ''; const t = el('<div class="pda-fl"></div>'); [['e','Écarts',E.length],['m','Pas comptés',M.length],['o','Justes',O.length]].forEach(z=>{ const k = el('<button type="button" class="'+(F===z[0]?'on':'')+'">'+z[1]+' <b>'+z[2]+'</b></button>'); k.onclick = ()=>{ PDA.fil = z[0]; pdaListe(); }; t.appendChild(k); }); b.appendChild(t);
+  if(F==='m' && M.length){ b.appendChild(el('<div class="pda-nt">Ces couleurs / tailles ont du stock mais tu ne les as pas scannées. Si tu envoies maintenant, <b>leur stock ne change pas</b>.</div>')); Object.keys(P).forEach(k=>{ const V = M.filter(z=>z.x.p.id===k); if(!V.length) return; const q = el('<button type="button" class="pda-z">Mettre à 0 : '+esc(P[k].nom)+' ('+V.length+')</button>'); q.onclick = ()=>{ if(!confirm('Tu as fini de scanner TOUT « '+P[k].nom+' » ?\n\n'+V.length+' couleur(s) / taille(s) pas trouvées seront comptées à 0.')) return; V.forEach(z=>pdaMettre(z.x.v.id, 0)); pdaDraw(); }; b.appendChild(q); }); }
+  if(!L.length) b.appendChild(el('<div class="pda-vide">'+({e:O.length ? '✓ Aucun écart.' : 'Scanne d’abord en mode AUTOMATIQUE.', m:'Rien d’oublié.', o:'Rien pour le moment.'})[F]+'</div>'));
+  const f = document.createDocumentFragment(); L.slice(0,200).forEach(z=>{ const k = F==='e' ? (z.d>0?'pl':'mo') : (F==='o'?'ok':'nc'); const r = el('<div class="pda-e '+k+'"><div class="pda-nm"><b>'+esc(z.x.p.nom)+'</b><span>'+esc(z.x.v.couleur||'')+' · <i>'+esc(z.x.v.taille||'')+'</i></span><small>'+(z.n==null ? 'Stock '+z.s : 'Compté '+z.n+' · Stock '+z.s)+'</small></div><div class="pda-d"><b>'+(k==='nc'?'?':(k==='ok'?'✓':(z.d>0?'+'+z.d:z.d)))+'</b><small>'+({pl:'EN TROP', mo:'MANQUE', ok:'JUSTE', nc:'PAS COMPTÉ'})[k]+'</small></div></div>'); r.onclick = ()=>pdaSaisir(z.x.v.id); f.appendChild(r); }); b.appendChild(f); if(L.length>200) b.appendChild(el('<div class="pda-vide">+ '+(L.length-200)+' autres…</div>'));
+}
+function pdaMode(m){ PDA.mode = m; PDA.x.reb.textContent = ''; if(m==='ecarts') PDA.cur = ''; PDA.x.tabA.className = m==='auto'?'on':''; PDA.x.tabE.className = m==='ecarts'?'on':''; pdaBande('idle', m==='auto' ? 'PRÊT À SCANNER' : 'CONTRÔLE DES ÉCARTS', m==='auto' ? 'Chaque scan ajoute 1' : 'Scanner ici vérifie sans ajouter'); pdaDraw(); if(m==='ecarts') pdaFrais(); }
+function pdaDraw(){ if(!PDA) return; pdaCarte(); pdaListe(); pdaEtat(); }
+// ---- focus permanent, sans clavier à l'écran ----
+function pdaFocus(){
+  if(!PDA || PDA.dlg) return; const i = PDA.x.inp; if(document.activeElement===i) return;
+  const vieux = !('inputMode' in i) && !PDA.kb; if(vieux) i.readOnly = true;   // anciens Chrome : le focus en lecture seule n'ouvre pas le clavier
+  try{ i.focus({preventScroll:true}); }catch(e){ i.focus(); } if(vieux) setTimeout(()=>{ i.readOnly = false; }, 60);
+}
+function pdaClavier(on){ PDA.kb = on; const i = PDA.x.inp; i.setAttribute('inputmode', on?'text':'none'); PDA.x.kbd.className = on?'on':''; i.blur(); setTimeout(pdaFocus, 80); }
+function pdaTouche(e){   // le scan arrive alors que le champ a perdu le focus : on le récupère
+  if(!PDA || PDA.dlg || e.target===PDA.x.inp || e.ctrlKey || e.altKey || e.metaKey) return; const i = PDA.x.inp;
+  if(e.key==='Enter' || e.keyCode===13){ e.preventDefault(); const v = i.value; i.value = ''; pdaLire(v); pdaFocus(); } else if(e.key && e.key.length===1){ e.preventDefault(); i.value += e.key; pdaFocus(); }
+}
+function pdaOpen(){
+  if(PDA || !pdaPeut()) return; const iv = smInvIv(); PDA = {mode:'auto', hist:[], v:{}, cur:'', net:'', x:{}}; try{ PDA.hist = JSON.parse(localStorage.getItem('djp_pda_hist')||'[]') || []; PDA.muet = localStorage.getItem('djp_pda_muet')==='1'; }catch(e){}
+  smAllVariants().forEach(x=>{ PDA.v[x.v.id] = x; }); pdaCalc(); const X = PDA.x, o = PDA.o = document.createElement('div'); o.id = 'pda'; o.innerHTML = '<div class="pda-top"><button type="button" data-x="quit">←</button><div class="pda-st"><span class="pda-net" data-x="net"></span><span class="pda-syn" data-x="syn"></span></div><button type="button" data-x="son"></button><button type="button" data-x="kbd">⌨</button></div><div class="pda-tabs"><button type="button" data-x="tabA">AUTOMATIQUE</button><button type="button" data-x="tabE">ÉCARTS</button></div><div class="pda-ban" data-x="ban"></div><div class="pda-in"><input data-x="inp" type="text" inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="Code-barres…"><small data-x="reb"></small></div><div class="pda-cor" data-x="cor"><div class="pda-car" data-x="car"></div><div class="pda-tot" data-x="tot"></div><div class="pda-lst" data-x="lst"></div></div><div class="pda-bas"><button type="button" data-x="neuf">Nouveau</button><button type="button" class="go" data-x="go"></button></div>';
+  Array.prototype.forEach.call(o.querySelectorAll('[data-x]'), n=>{ X[n.getAttribute('data-x')] = n; }); document.body.appendChild(o); document.body.classList.add('pda-on');
+  const i = X.inp; const vider = ()=>{ clearTimeout(PDA.att); const v = i.value; i.value = ''; pdaLire(v); };
+  i.onkeydown = e=>{ e.stopPropagation(); if(e.key==='Enter' || e.key==='Tab' || e.keyCode===13 || e.keyCode===9){ e.preventDefault(); vider(); } };
+  i.onkeypress = e=>{ if(e.keyCode===13){ e.preventDefault(); vider(); } };
+  i.oninput = ()=>{ clearTimeout(PDA.att); if(/[\r\n\t]/.test(i.value)){ vider(); return; } if(!PDA.kb) PDA.att = setTimeout(()=>{ if(PDA && i.value && pdaFind(pdaClean(i.value))) vider(); }, 400); };   // terminal réglé sans « Entrée » : code complet reconnu tout seul
+  i.onblur = ()=>setTimeout(pdaFocus, 60); o.addEventListener('click', ()=>setTimeout(pdaFocus, 40)); document.addEventListener('keydown', pdaTouche, true);
+  X.quit.onclick = ()=>pdaClose(); X.tabA.onclick = ()=>pdaMode('auto'); X.tabE.onclick = ()=>pdaMode('ecarts'); X.kbd.onclick = ()=>pdaClavier(!PDA.kb); X.net.onclick = ()=>{ PDA.net = ''; pdaEtat(); pdaPing(); };
+  const son = ()=>{ X.son.textContent = PDA.muet?'🔇':'🔊'; }; son(); X.son.onclick = ()=>{ PDA.muet = !PDA.muet; try{ localStorage.setItem('djp_pda_muet', PDA.muet?'1':'0'); }catch(e){} son(); pdaBipOk(); };
+  X.go.onclick = pdaEnvoyer; X.neuf.onclick = ()=>{ const t = pdaTot(); if(t.r && !confirm('Recommencer à zéro ?\n\n'+t.p+' pièce(s) comptées et PAS ENVOYÉES seront effacées du terminal.')) return; const v = smInvIv(); v.counts = {}; v.eq = {}; v.token = ''; smInvSave(v); PDA.hist = []; PDA.cur = ''; try{ localStorage.removeItem('djp_pda_hist'); }catch(e){} pdaBande('idle','PRÊT À SCANNER','Nouveau comptage'); pdaDraw(); };
+  PDA.on = ()=>pdaPing(); PDA.vis = ()=>{ if(!document.hidden){ pdaFocus(); pdaPing(); } }; PDA.hash = ()=>{ if(!/^#pda$/i.test(location.hash||'')) pdaClose(true); };
+  window.addEventListener('online', PDA.on); window.addEventListener('offline', PDA.on); document.addEventListener('visibilitychange', PDA.vis); PDA.t1 = setInterval(pdaFocus, 700); PDA.t2 = setInterval(()=>{ if(document.hidden) return; pdaPing(); if(!PDA.der || Date.now()-PDA.der.t>8000) if(Date.now()-(PDA.fraisLe||0)>180000) pdaFrais(); }, 20000);
+  if(!/^#pda$/i.test(location.hash||'')) location.hash = 'pda'; setTimeout(()=>{ if(PDA) window.addEventListener('hashchange', PDA.hash); }, 50);
+  pdaMode('auto'); const t = pdaTot(); if(t.r) pdaBande('info', 'COMPTAGE REPRIS', t.p+' pièce(s) déjà comptées, pas envoyées'); pdaFocus(); pdaPing(); pdaFrais();
+}
+function pdaClose(parRetour){
+  if(!PDA) return; const P = PDA; PDA = null; clearInterval(P.t1); clearInterval(P.t2); clearTimeout(P.att); window.removeEventListener('online', P.on); window.removeEventListener('offline', P.on); document.removeEventListener('visibilitychange', P.vis); window.removeEventListener('hashchange', P.hash); document.removeEventListener('keydown', pdaTouche, true);
+  if(P.o.parentNode) P.o.parentNode.removeChild(P.o); document.body.classList.remove('pda-on'); if(view.smk && smTilesFor().some(t=>t.key==='inventaire')) view.smk.open = 'inventaire'; if(!parRetour){ try{ history.replaceState(null, '', location.pathname+location.search); }catch(e){} } render();
+}
+async function pdaEnvoyer(){
+  if(!PDA || PDA.envoi) return; const iv = smInvIv(), avant = pdaTot(); if(!avant.r) return; PDA.envoi = true; PDA.dlg = true; pdaEtat(); let r = null; try{ r = await smInvEnvoyer(iv, Object.keys(PDA.v), ''); }catch(e){ console.log('pda envoi', e); }
+  if(!PDA) return; PDA.envoi = false; PDA.dlg = false; pdaCalc(); const d = new Date();
+  if(r && r.ok){ PDA.envoye = String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' · '+r.ref; PDA.hist = []; PDA.cur = ''; try{ localStorage.removeItem('djp_pda_hist'); }catch(e){} pdaBipOk(); pdaBande('ok', '✓ ENVOYÉ AU STOCK', r.ref+' · '+avant.p+' pièce(s) · '+r.ec+' écart(s) corrigé(s)'); }
+  else if(r && r.err){ pdaBipKo(); pdaBande('ko', '✕ PAS ENVOYÉ', 'Ton comptage est gardé. Vérifie le Wi-Fi puis réessaie.'); }
+  else pdaBande('idle', 'ENVOI ANNULÉ', 'Ton comptage est gardé'); pdaDraw(); pdaFocus(); pdaPing();
 }
 
 // ---------------- ÉTIQUETTES CODES-BARRES ----------------
@@ -20525,10 +20661,11 @@ async function saveState(toastMsg){
   const ok = await saveToSupabase();
   if(!ok){
     showToast("⚠ Échec de l'enregistrement, vérifiez la connexion");
-    return;
+    return false;
   }
   if(toastMsg) showToast('✓ '+toastMsg);
   try{ djLog(toastMsg); }catch(e){}
+  return true;
 }
 
 // Rafraîchissement automatique : si quelqu'un d'autre a modifié les données, on les récupère.
