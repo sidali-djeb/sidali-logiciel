@@ -2686,8 +2686,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 3.0.24';
-const APP_BUILD = 266;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 3.0.25';
+const APP_BUILD = 267;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -9748,21 +9748,33 @@ function lvGroupeX(c, R){
 }
 function lvOuvrirGroupe(c){ const reg = LV().lvReg; if(c.tracking) return; const manque = lvStockManque(c); if(manque){ alert('Stock insuffisant : '+manque+'. Impossible d’envoyer ce colis.'); return; } if(!reg.fromName){ alert(LV_ERR.from); return; } view.lvGroupe = {id:c.id, txt:'', le:Date.now(), n:0}; render(); setTimeout(()=>lvGroupePoll(c.id), 4000); }
 // ---- numéros de suivi trouvés tout seuls : Yalidine est interrogé avec le n° de commande (sinon le téléphone du client) ----
-function lvGroupeAttente(){ const lim = new Date(Date.now()-10*864e5).toISOString(); return lvColis().filter(c=>c.status==='confirmed' && lvNbP(c)>1 && !c.tracking && String(c.createdLe||c.confirmed_at||'')>lim); }
+function lvGroupeOuvert(c){ return !!c && !(c.pieces||[]).length && lvNbP(c)>1 && (c.tracking ? c.status==='preparation' : LV_PRE.indexOf(c.status)>=0); }
+function lvGroupeAttente(){ const lim = new Date(Date.now()-10*864e5).toISOString(); return lvColis().filter(c=>lvGroupeOuvert(c) && (c.tracking || c.status==='confirmed') && String(c.createdLe||c.confirmed_at||'')>lim); }
 function lvGroupeLibre(c, g){ const pris = new Set(); lvColis().forEach(x=>{ if(x.id!==c.id) lvTracks(x).forEach(t=>pris.add(String(t).toLowerCase())); }); return !g.pieces.some(p=>pris.has(String(p.tracking).toLowerCase())); }
 function lvGroupePrix(g){ return Math.max(0, ...g.pieces.map(p=>Math.round(trNum(p.price)))); }
 // sûr = même n° de commande, même nombre de colis, même montant, un seul groupe possible
 function lvGroupeSur(c, j){ const L = (j.groupes||[]).filter(g=>lvGroupeLibre(c, g)); return j.par==='commande' && L.length===1 && L[0].pieces.length===lvNbP(c) && lvGroupePrix(L[0])===Math.round(trNum(c.price)) ? L[0] : null; }
 async function lvGroupeChercher(c){ const j = await lvApi('groupe', {order_id:c.ref, phone:c.phone||'', depuis:String(c.confirmed_at||c.createdLe||psNow()).slice(0,10)}); j.groupes = (j.groupes||[]).filter(g=>lvGroupeLibre(c, g)); return j; }
+// colis envoyé seul → plusieurs colis
+async function lvPlusieurs(c){
+  if((c.pieces||[]).length || c.status!=='preparation') return; if(!(lvNbP(c)>1)){ c.nbPieces = 2; }
+  view.lvGroupe = {id:c.id, txt:'', le:Date.now(), n:0}; await saveState(c.ref+' : à passer en '+lvNbP(c)+' colis'); setTimeout(()=>lvGroupePoll(c.id), 800);
+}
+async function lvAncienSuppr(c){
+  if(view.role!=='admin'){ alert('Seul l’admin peut supprimer un colis chez Yalidine.'); return; } const t = c.ancien || c.tracking; if(!t || c.ancienSuppr===t) return;
+  if((c.pieces||[]).some(p=>String(p.tracking).toLowerCase()===String(t).toLowerCase())) return;
+  if(!confirm('Supprimer le colis '+t+' chez Yalidine ?\n\nIl sera remplacé par l’envoi en '+lvNbP(c)+' colis. Le bon et le stock ne changent pas.\n\n⚠ Si le bordereau '+t+' est déjà collé, retire-le.')) return;
+  try{ await lvApi('delete', {tracking:t}); const z = lvColis().find(x=>x.id===c.id); if(!z) return; z.ancienSuppr = t; lvEvent(z, 'Colis seul '+t+' supprimé chez Yalidine'); await saveState(t+' supprimé chez Yalidine'); }catch(e){ alert('Pas supprimé : '+lvErr(e)+'\n\nSupprime '+t+' sur le site de Yalidine.'); }
+}
 function lvGroupePose(c, P, cmp){   // P = [{tracking, status, date, label, price}] ; la pièce 1 porte le montant
-  c.pieces = P.map(p=>({id:String(p.tracking).toLowerCase(), tracking:p.tracking, status:p.status||'En préparation', date:p.date||'', label:p.label||''})); c.nbPieces = P.length; if(cmp) c.groupe = cmp;
+  c.pieces = P.map(p=>({id:String(p.tracking).toLowerCase(), tracking:p.tracking, status:p.status||'En préparation', date:p.date||'', label:p.label||''})); c.nbPieces = P.length; if(cmp) c.groupe = cmp; if(c.tracking && !P.some(p=>String(p.tracking).toLowerCase()===String(c.tracking).toLowerCase())){ c.ancien = c.tracking; lvEvent(c, 'Remplace '+c.tracking); }
   const T = P.map(p=>p.tracking), f = Math.max(0, ...P.map(p=>trNum(p.fee))); Object.assign(c, {tracking:T[0], label_url:P[0].label||'', status:'preparation', last_status:'En préparation', error:'', sent_at:psNow(), sentPar:view.personId||''}); if(f) c.delivery_fee = f;
   lvEvent(c, 'Envoi en '+T.length+' colis'+(cmp?' · groupe '+cmp:'')+' · '+T.join(', ')); lvStockOut(c);
   if(c.blId){ const b = smBLs().find(x=>x.id===c.blId); if(b){ b.yalidine = T[0]; b.suivi = (b.suivi||[]).concat([{id:'svg_'+c.id, le:psNow(), txt:'Expédié par Yalidine · n° '+T.join(', '), par:view.personId||''}]); } }
 }
 async function lvGroupeAdopter(id, g){
-  const c = lvColis().find(x=>x.id===id); if(!c || c.tracking) return false; if(!lvGroupeLibre(c, g)){ alert('Un de ces numéros est déjà dans un autre colis.'); return false; }
-  const manque = lvStockManque(c); if(manque){ alert('Stock insuffisant : '+manque+'. Les numéros ne sont pas enregistrés.'); return false; }
+  const c = lvColis().find(x=>x.id===id); if(!lvGroupeOuvert(c)) return false; if(!lvGroupeLibre(c, g)){ alert('Un de ces numéros est déjà dans un autre colis.'); return false; }
+  const manque = c.tracking ? null : lvStockManque(c); if(manque){ alert('Stock insuffisant : '+manque+'. Les numéros ne sont pas enregistrés.'); return false; }
   lvGroupePose(c, g.pieces, g.groupe||''); if(view.lvGroupe && view.lvGroupe.id===id) view.lvGroupe = null; view.smk.lvTab = 'suivi';
   await saveState('✓ '+c.ref+' : '+g.pieces.length+' numéros de suivi trouvés'); lvSync([c], true); return true;
 }
@@ -9772,10 +9784,10 @@ function lvGroupeEcran(){ const G = view.lvGroupe, z = document.querySelector('.
   const b = trBtn('🔎 Chercher maintenant', ()=>lvGroupePoll(c.id, true)); b.disabled = !!G.cherche; z.appendChild(b);
 }
 async function lvGroupePoll(id, main){
-  const G = view.lvGroupe; if(!G || G.id!==id || G.cherche || G.busy) return; const c = lvColis().find(x=>x.id===id); if(!c || c.tracking) return;
+  const G = view.lvGroupe; if(!G || G.id!==id || G.cherche || G.busy) return; const c = lvColis().find(x=>x.id===id); if(!lvGroupeOuvert(c)) return;
   if(main){ G.n = 0; } else if(document.hidden){ setTimeout(()=>lvGroupePoll(id), 5000); return; }
   G.cherche = true; G.n++; lvGroupeEcran();
-  try{ const j = await lvGroupeChercher(c); G.vu = true; G.err = ''; G.g = j.groupes; G.par = j.par; G.seuls = j.seuls||0; const z = lvColis().find(x=>x.id===id), sur = z && !z.tracking && !String(G.txt||'').trim() && view.lvGroupe===G ? lvGroupeSur(z, j) : null; G.cherche = false; if(sur){ if(await lvGroupeAdopter(id, sur)) return; G.n = 99; } }
+  try{ const j = await lvGroupeChercher(c); G.vu = true; G.err = ''; G.g = j.groupes; G.par = j.par; G.seuls = j.seuls||0; const z = lvColis().find(x=>x.id===id), sur = lvGroupeOuvert(z) && !String(G.txt||'').trim() && view.lvGroupe===G ? lvGroupeSur(z, j) : null; G.cherche = false; if(sur){ if(await lvGroupeAdopter(id, sur)) return; G.n = 99; } }
   catch(e){ G.cherche = false; G.err = lvErr(e); }
   if(view.lvGroupe!==G) return; lvGroupeEcran(); if(G.n<30){ clearTimeout(G.t); G.t = setTimeout(()=>lvGroupePoll(id), 12000); }
 }
@@ -9784,13 +9796,16 @@ let LV_GRP_AT = 0, LV_GRP_BUSY = false;
 async function lvGroupeAuto(force){
   if(view.apercu || view.role==='psecran' || view.lvGroupe || view.lvModal || LV_GRP_BUSY || (!force && Date.now()-LV_GRP_AT < 18e4)) return 0; const L = lvGroupeAttente().slice(0,8); if(!L.length) return 0;
   LV_GRP_AT = Date.now(); LV_GRP_BUSY = true; let n = 0; const ids = L.map(c=>c.id);
-  for(const id of ids){ try{ const c0 = lvColis().find(x=>x.id===id); if(!c0 || c0.tracking) continue; const j = await lvGroupeChercher(c0), c = lvColis().find(x=>x.id===id); const g = c && !c.tracking && c.status==='confirmed' ? lvGroupeSur(c, j) : null; if(g && !lvStockManque(c)){ lvGroupePose(c, g.pieces, g.groupe||''); n++; } }catch(e){ break; } }
+  for(const id of ids){ try{ const c0 = lvColis().find(x=>x.id===id); if(!lvGroupeOuvert(c0)) continue; const j = await lvGroupeChercher(c0), c = lvColis().find(x=>x.id===id); const g = lvGroupeOuvert(c) ? lvGroupeSur(c, j) : null; if(g && (c.tracking || !lvStockManque(c))){ lvGroupePose(c, g.pieces, g.groupe||''); n++; } }catch(e){ break; } }
   LV_GRP_BUSY = false; if(n){ if(userIsEditing()) saveToSupabase(); else await saveState('✓ '+n+' envoi(s) en plusieurs colis : numéros de suivi trouvés'); } return n;
 }
 function renderLvGroupe(){
   const G = view.lvGroupe, c = lvColis().find(x=>x.id===G.id), overlay = el('<div class="modal-overlay"></div>'), m = el('<div class="modal lv-modal" style="max-width:720px"></div>'); overlay.appendChild(m); if(!c){ view.lvGroupe = null; return overlay; }
   const n = lvNbP(c), fin = ()=>{ view.lvGroupe = null; render(); };
   m.appendChild(el('<h2>📦×'+n+' Envoi en '+n+' colis · '+esc(c.ref)+'</h2>'));
+  const seul = c.tracking && c.ancienSuppr!==c.tracking ? c.tracking : '';
+  if(c.tracking){ const w = el('<div class="lv-note lv-seul"><b>'+esc(c.ref)+' est parti chez Yalidine en un seul colis</b> ('+esc(c.tracking)+').'+(seul ? ' Supprime d’abord ce colis, sinon il compte en double.' : ' ✓ Supprimé.')+'</div>'); if(seul && view.role==='admin') w.appendChild(trBtn('🗑 Supprimer '+seul+' chez Yalidine', ()=>lvAncienSuppr(c)));
+    const r = el('<div class="bl-ncb" style="align-items:center;margin-top:8px"><span>Nombre de colis :</span></div>'), i = document.createElement('input'); i.type = 'number'; i.min = '2'; i.max = '20'; i.value = n; i.className = 'lv-npr'; i.onchange = ()=>{ c.nbPieces = Math.min(20, Math.max(2, Math.floor(trNum(i.value))||2)); G.n = 0; saveState(c.ref+' : '+c.nbPieces+' colis prévus'); }; r.appendChild(i); if(seul) r.appendChild(trBtn('Garder un seul colis', ()=>{ c.nbPieces = 0; view.lvGroupe = null; saveState(c.ref+' : un seul colis'); })); w.appendChild(r); m.appendChild(w); }
   m.appendChild(el('<div class="lv-note"><b>1.</b> Sur Yalidine, crée le colis avec ces informations, puis « Ajouter le nombre de pièces » = <b>'+n+'</b>. Mets bien le <b>N° de commande '+esc(c.ref)+'</b>.<br><b>2.</b> Les '+n+' numéros de suivi arrivent ici <b>tout seuls</b> : rien à recopier. Tu peux même fermer cette fenêtre.</div>'));
   const t = el('<div class="lv-cp"></div>'); [['N° de commande',c.ref],['Nombre de pièces',n],['Prénom',c.firstname],['Nom',c.familyname||c.firstname],['Téléphone',c.phone],['2e téléphone',c.phone2],['Wilaya',c.wilaya_name],['Commune',c.commune_name],[c.is_stopdesk?'Bureau':'Adresse',c.is_stopdesk?c.stopdesk_name:c.address],['Contenu',c.product_list],['Montant (DA)',Math.round(trNum(c.price))],['Valeur déclarée (DA)',Math.round(trNum(c.declared_value)||trNum(c.price))]].forEach(([l,v])=>{ v = String(v==null?'':v).trim(); if(!v) return; const r = el('<div><span>'+esc(l)+'</span><b>'+esc(v)+'</b></div>'); r.appendChild(trBtn('Copier', async e=>{ const b = e.currentTarget; try{ await navigator.clipboard.writeText(v); b.textContent = '✓ Copié'; }catch(x){ prompt('Copie ce texte :', v); } })); t.appendChild(r); }); m.appendChild(t);
   if(c.freeshipping || c.do_insurance || c.has_exchange) m.appendChild(el('<div class="lv-note">À cocher aussi chez Yalidine : <b>'+[c.freeshipping?'livraison gratuite':'', c.do_insurance?'assurance':'', c.has_exchange?'échange ('+esc(c.product_to_collect||'')+')':''].filter(Boolean).join(', ')+'</b></div>'));
@@ -9810,7 +9825,7 @@ async function lvGroupeOk(id, T, n){
   const pris = lvColis().find(x=>x.id!==id && lvTracks(x).some(t=>T.some(z=>z.toLowerCase()===t.toLowerCase()))); if(pris){ render(); alert('Un de ces numéros est déjà dans '+pris.ref+'.'); return; }
   G.busy = true; render(); let R = null; try{ R = (await lvApi('track', {trackings:T})).results || {}; }catch(e){ R = null; if(!confirm('Impossible de vérifier chez Yalidine : '+lvErr(e)+'\n\nEnregistrer quand même ces numéros ?')){ G.busy = false; render(); return; } }
   if(R){ const abs = T.filter(t=>!R[t.toLowerCase()]); if(abs.length && !confirm('Yalidine ne trouve pas : '+abs.join(', ')+'\n\nVérifie les numéros. Enregistrer quand même ?')){ G.busy = false; render(); return; } }
-  const c = lvColis().find(x=>x.id===id); if(!c || c.tracking){ view.lvGroupe = null; render(); return; }
+  const c = lvColis().find(x=>x.id===id); if(!lvGroupeOuvert(c)){ view.lvGroupe = null; render(); return; }
   lvGroupePose(c, T.map(t=>({tracking:t})), '');
   view.lvGroupe = null; view.smk.lvTab = 'suivi'; await saveState('Colis '+c.ref+' : '+T.length+' colis enregistrés'); if(R) lvSync([c], true);
 }
@@ -9840,7 +9855,7 @@ async function lvSync(list, auto){
   for(const part0 of lots){ const idl = part0.map(c=>c.id);
     try{ const j = await lvApi('track', {trackings:[].concat(...part0.map(lvTracks))});
       const part = lvColis().filter(c=>c.tracking && idl.indexOf(c.id)>=0);   // relu : les données ont pu être rafraîchies pendant l'attente
-      part.forEach(c=>{ const av = JSON.stringify(c.pieces||''), x = (c.pieces||[]).length ? lvGroupeX(c, j.results||{}) : (j.results||{})[String(c.tracking).toLowerCase()]; if(!x) return; if(JSON.stringify(c.pieces||'')!==av) ch++; c.checkedLe = psNow();
+      part.forEach(c=>{ const av = JSON.stringify(c.pieces||''), x = (c.pieces||[]).length ? lvGroupeX(c, j.results||{}) : (j.results||{})[String(c.tracking).toLowerCase()]; if(!x) return; if(JSON.stringify(c.pieces||'')!==av) ch++; c.checkedLe = psNow(); if(x.groupe && !(c.pieces||[]).length) c.groupeVu = x.groupe;
         if(x.label) c.label_url = x.label; if(x.fee!=null && isFinite(Number(x.fee))) c.delivery_fee = Number(x.fee);
         if(x.price!=null && isFinite(Number(x.price)) && Math.round(Number(x.price))!==Math.round(trNum(c.price))){ const op = trNum(c.price); c.price = Math.round(Number(x.price)); ch++; lvEvent(c, 'Prix mis à jour depuis Yalidine : '+fmtDA(op)+' → '+fmtDA(c.price)); }
         if(x.freeshipping!=null && !!x.freeshipping!==!!c.freeshipping){ c.freeshipping = !!x.freeshipping; ch++; lvEvent(c, 'Livraison gratuite '+(c.freeshipping?'activée':'désactivée')+' sur Yalidine'); }
@@ -9850,6 +9865,8 @@ async function lvSync(list, auto){
           if(m && c.status!=='cancelled'){ c.status = m; if(m==='delivered' && !c.delivered_at) c.delivered_at = x.date || psNow(); if(m==='returned' && !c.returned_at) c.returned_at = x.date || psNow(); }
           if(c.blId){ const b = smBLs().find(z=>z.id===c.blId); if(b && !b.annule && !b.retourTotal) b.suivi = (b.suivi||[]).concat([{id:smId('sv'), le:psNow(), txt:'Yalidine : '+x.status, par:''}]); } } });
     }catch(e){ err = lvErr(e); break; } }
+  for(const c0 of lvColis().filter(c=>c.groupeVu && !(c.pieces||[]).length && c.tracking).slice(0,5)){ try{ const g = ((await lvApi('groupe', {tracking:c0.tracking})).groupes||[])[0], c = lvColis().find(x=>x.id===c0.id);
+      if(c && !(c.pieces||[]).length && g && g.pieces.length>1 && lvGroupeLibre(c, g)){ c.pieces = g.pieces.map(p=>({id:String(p.tracking).toLowerCase(), tracking:p.tracking, status:p.status||'', date:p.date||'', label:p.label||''})); c.nbPieces = g.pieces.length; c.groupe = g.groupe||c.groupeVu; c.tracking = g.pieces[0].tracking; c.label_url = g.pieces[0].label||c.label_url; lvEvent(c, 'Yalidine : envoi en '+g.pieces.length+' colis · '+g.pieces.map(p=>p.tracking).join(', ')); ch++; } if(c) delete c.groupeVu; }catch(e){ break; } }
   st.lvSyncBusy = false; st.lvLast = psNow();
   if(err && !(auto && ch)){ if(!auto){ render(); alert(err); } return; }
   if(auto && !ch) return;
@@ -10001,12 +10018,14 @@ function lvRow(c, mode){
     const open = st.lvOpen===c.id; acts.push(trBtn(open?'Fermer':'Historique', ()=>{ st.lvOpen = open ? '' : c.id; render(); }));
     lvLabels(c).forEach(z=>acts.push(trBtn(z[0], ()=>window.open(z[1], '_blank'))));
     if(['preparation','transit','out_for_delivery','failed'].indexOf(c.status)>=0) acts.push(trBtn('↻', ()=>lvSync([c])));
+    if(mode==='suivi' && c.status==='preparation' && !(c.pieces||[]).length) acts.push(trBtn(lvNbP(c)>1 ? '📦×'+lvNbP(c)+' Numéros des colis' : '📦 Plusieurs colis', ()=>lvPlusieurs(c), lvNbP(c)>1));
     if(mode==='suivi' && adm) acts.push(trBtn('Annuler', ()=>lvCancel(c)));
     if(mode==='livres' && adm){ const b = trBtn(c.cod_settled ? '✓ Payé par Yalidine' : '💰 Marquer payé par Yalidine', ()=>{ c.cod_settled = !c.cod_settled; c.cod_settled_at = c.cod_settled ? psNow() : ''; saveState('Colis '+c.ref+(c.cod_settled?' : payé par Yalidine':' : paiement Yalidine retiré')); }, !c.cod_settled); acts.push(b); }
     if(mode==='retours' && c.status==='returned' && !lvRendu(c.last_status) && !c.restocked) acts.push(trBtn('↻', ()=>lvSync([c])));
     if(mode==='retours' && lvARemettre(c)) acts.push(trBtn('↩ Remettre en stock ('+lvARemettre(c)+')', ()=>{ const k = lvARemettre(c); if(!k) return; if(!confirm('Les articles du colis '+c.ref+' sont au magasin ?\n\n'+k+' article(s) reviennent dans le stock.'+(c.blId?'\nLe bon '+c.blNo+' passe en « Retour » (paiement annulé).':''))) return; const n = lvRemettre(c, 'Retour colis '+c.ref); saveState('Retour '+c.ref+' : '+n+' article(s) remis en stock'); }, true));
     if(mode==='retours' && adm) acts.push(trBtn('🗑', ()=>lvDelete(c)));
   }
+  if(c.ancien && c.ancienSuppr!==c.ancien && adm) acts.push(trBtn('🗑 '+c.ancien, ()=>lvAncienSuppr(c)));
   const sansBon = !c.blId && !(c.items||[]).length && ['delivered','cancelled'].indexOf(c.status)<0;
   if(sansBon) acts.push(lvBLSelect(c, b=>lvLierColis(c, b)));
   if(c.blLie && !c.restocked && c.status!=='delivered') acts.push(trBtn('Détacher du bon', ()=>lvDelier(c)));
@@ -10014,7 +10033,7 @@ function lvRow(c, mode){
   const stk = (ec ? '<br><small style="color:#E0392D;font-weight:800">⚠ le bon a changé : '+ec.n+' pcs · '+fmtDA(ec.price)+'</small>' : '')+(c.restocked ? '<br><small style="color:#1E7A34;font-weight:800">✅ stock revenu</small>' : (sansBon ? '<br><small style="color:#E0392D;font-weight:800">⚠ sans bon : le stock ne reviendra pas</small>' : (c.status==='returned' && lvARemettre(c) ? '<br><small style="color:#E0392D;font-weight:800">⏳ stock pas encore revenu</small>' : '')));
   const hist = st.lvOpen===c.id ? '<div class="yal-hist">'+((c.histo||[]).length ? c.histo.map(h=>'<div><b>'+esc(h.status||'')+'</b>'+(h.reason?' · '+esc(h.reason):'')+'<span>'+esc(h.app ? fmtDT(h.date) : (h.date||''))+(h.centre||h.wilaya?' · '+esc([h.centre, h.commune, h.wilaya].filter(Boolean).join(', ')):'')+'</span></div>').join('') : '<div>Pas encore d’historique : clique ↻.</div>')+'</div>' : '';
   const calls = (c.calls||[]).length ? '<br><small>'+c.calls.length+' appel(s)'+(c.attempts?' · '+c.attempts+' sans réponse':'')+'</small>' : '';
-  return ['<b class="sm-bl-no">'+esc(c.ref)+'</b>'+((c.pieces||[]).length>1 ? '<br><span class="prep-pl" style="--pb:#FFC933;--pc:#001D51">📦 '+c.pieces.length+' colis</span>'+(c.groupe?'<br><small>'+esc(c.groupe)+'</small>':'')+c.pieces.map((p,i)=>'<br><small><b>'+(i+1)+'/'+c.pieces.length+'</b> '+esc(p.tracking)+(p.status?' · <b>'+esc(p.status)+'</b>':'')+'</small>').join('') : (c.tracking?'<br><small>'+esc(c.tracking)+'</small>':(lvNbP(c)>1?'<br><small><b>📦 '+lvNbP(c)+' colis prévus</b><br>numéros cherchés tout seuls</small>':'')))+(c.blNo?'<br><small>'+esc(c.blNo)+'</small>':'')+stk+(c.error && !c.tracking?'<br><small style="color:#E0392D">'+esc(c.error)+'</small>':''),
+  return ['<b class="sm-bl-no">'+esc(c.ref)+'</b>'+((c.pieces||[]).length>1 ? '<br><span class="prep-pl" style="--pb:#FFC933;--pc:#001D51">📦 '+c.pieces.length+' colis</span>'+(c.groupe?'<br><small>'+esc(c.groupe)+'</small>':'')+c.pieces.map((p,i)=>'<br><small><b>'+(i+1)+'/'+c.pieces.length+'</b> '+esc(p.tracking)+(p.status?' · <b>'+esc(p.status)+'</b>':'')+'</small>').join('') : (c.tracking?'<br><small>'+esc(c.tracking)+'</small>'+(lvGroupeOuvert(c)?'<br><small style="color:#E0392D;font-weight:800">📦 '+lvNbP(c)+' colis prévus, un seul chez Yalidine</small>':''):(lvNbP(c)>1?'<br><small><b>📦 '+lvNbP(c)+' colis prévus</b><br>numéros cherchés tout seuls</small>':'')))+(c.ancien && c.ancienSuppr!==c.ancien ? '<br><small style="color:#E0392D;font-weight:800">⚠ supprime '+esc(c.ancien)+' chez Yalidine</small>' : '')+(c.blNo?'<br><small>'+esc(c.blNo)+'</small>':'')+stk+(c.error && !c.tracking?'<br><small style="color:#E0392D">'+esc(c.error)+'</small>':''),
     cli, dest, esc(c.product_list||'—'), '<b>'+fmtDA(c.price)+'</b>'+(c.delivery_fee!=null?'<br><small>+ frais '+fmtDA(c.delivery_fee)+(c.freeshipping?' (DJEBS)':'')+'</small><br><small>client : <b>'+fmtDA(trNum(c.price)+(c.freeshipping?0:trNum(c.delivery_fee)))+'</b></small>':''),
     lvPill(c)+calls+(c.last_reason?'<br><small>'+esc(c.last_reason)+'</small>':'')+hist, trActions(acts)];
 }
