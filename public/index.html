@@ -888,11 +888,14 @@ em.smk-zero{color:#E0392D;font-style:normal;font-weight:800}
 .sm-tag{background:#001D51;color:#FFC933;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:900;white-space:nowrap}
 .sm-rgrid{background:#FFF1C9;border:2px solid #001D51;border-radius:12px;padding:10px 12px;margin:10px 0}
 .sm-rgrid-h{font-weight:900;font-size:13px;color:#001D51;margin-bottom:6px}
-.sm-rgrid-hint{font-size:12px;color:#4B5B87}
+.sm-rgrid-hint{font-size:12px;color:#4B5B87;margin-bottom:6px}
 .sm-rgrid-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin-bottom:8px}
 .sm-rgrid-row{display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:2px 8px;align-items:center;background:#fff;border:2px solid #001D51;border-radius:10px;padding:5px 8px}
 .sm-rgrid-row span{font-size:13px}.sm-rgrid-row small{grid-column:1;font-size:11px;color:#4B5B87}
+.sm-rgrid-row em{grid-row:3;grid-column:1;font-style:normal;font-size:12px;font-weight:800;text-align:right}
+.stk-def{color:#C0281C!important;font-weight:800}.stk-sum{font-size:14px;margin:4px 0 8px}.stk-list .stk-def{white-space:normal}.stk-top .stk-def{margin-left:auto}
 .sm-rgrid-row input{grid-row:1 / span 2;grid-column:2;width:100%;box-sizing:border-box;padding:5px;border:2px solid #001D51;border-radius:8px;font-weight:800}
+.sm-rgrid-row input.df{grid-row:3;border-color:#C0281C;margin-top:3px}
 @media(max-width:860px){.smk-pos{grid-template-columns:1fr}.smk-cart{position:static}}
 @media(max-width:520px){.smk-results{grid-template-columns:1fr}.sm-pv{flex-direction:column}.sm-bar{grid-template-columns:90px minmax(0,1fr) auto}}
 input.date-lock{background:#EEE !important;color:#555 !important;cursor:not-allowed}
@@ -2683,8 +2686,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 3.0.21';
-const APP_BUILD = 263;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 3.0.22';
+const APP_BUILD = 264;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2781,6 +2784,12 @@ function todayISO(){ return new Date().toISOString().slice(0,10); }
 function embEnvoye(c){ const r = (c.emballage && Array.isArray(c.emballage.envois)) ? c.emballage.envois : []; return r.reduce((a,x)=>a+(Number(x.qte)||0),0); }
 function embVersStock(c){ return !!c.emballage && (c.emballage.statut==='Prête' || (embEnvoye(c)>0 && c.emballage.statut!=='Annulée')); }
 function stockPartiel(c){ const r = (c.stock && Array.isArray(c.stock.receptions)) ? c.stock.receptions : []; return r.reduce((a,x)=>a+(Number(x.qte)||0),0); }
+// défauts trouvés à la réception : reception.qte = tout ce qui est arrivé (bonnes + défauts), reception.def = dont défauts, .defauts / .det = détail 'COULEUR|TAILLE'
+function stockDef(c){ const r = (c.stock && Array.isArray(c.stock.receptions)) ? c.stock.receptions : []; return r.reduce((a,x)=>a+(Number(x.def)||0),0); }
+function stockDefCells(c, k){ const m = {}; ((c.stock && Array.isArray(c.stock.receptions)) ? c.stock.receptions : []).forEach(x=>{ const d = x[k||'defauts']||{}; Object.keys(d).forEach(z=>{ m[z] = (m[z]||0)+(Number(d[z])||0); }); }); return m; }
+function stockDefTxt(m){ return Object.keys(m||{}).filter(k=>Number(m[k])>0).map(k=>{ const i = k.indexOf('|'); return [k.slice(0,i), k.slice(i+1)].filter(Boolean).join(' ')+' × '+m[k]; }).join(' · '); }
+function stockDefLigne(x){ const d = Number(x.def)||0; if(!d) return ''; const t = stockDefTxt(x.defauts); return ' <span class="stk-def">'+((Number(x.qte)||0)-d)+' bonnes · ⚠ '+d+' défaut'+(d>1?'s':'')+(t?' ('+esc(t)+')':'')+'</span>'; }
+function stockDefSuffixe(c){ const d = stockDef(c); if(!d) return ''; const t = stockDefTxt(stockDefCells(c)); return ' · <b class="stk-def">⚠ dont '+d+' défaut'+(d>1?'s':'')+(t?' ('+esc(t)+')':'')+'</b>'; }
 function ecartStock(c){
   if(c.stock.quantiteRecue===''||c.stock.quantiteRecue===null||c.stock.quantiteRecue===undefined) return null;
   return Number(c.stock.quantiteRecue) - Number(c.quantite);
@@ -4779,7 +4788,7 @@ function dvEcran(dept, L){
     const k = el('<div class="psec-card dv-card'+(c.urgent?' urg':'')+(e.child?' jb-c':'')+'" data-id="'+esc(c.id)+'"></div>');
     k.appendChild(el('<div class="psec-top dvk dv-top" style="'+dvSt(st)+'"><b>'+esc(c.reference)+'</b>'+dvTags(c, dept)+'<span>'+esc(st)+'</span></div>'));
     let prog = '';
-    if(dept==='stock'){ const Q = Number(c.quantite)||0, R = stockPartiel(c); prog = '<div>Reçu : <b>'+R+' / '+(Q||'?')+'</b></div><div class="psec-bar"><i style="width:'+(Q?Math.min(100,Math.round(100*R/Q)):0)+'%"></i></div>'; }
+    if(dept==='stock'){ const Q = Number(c.quantite)||0, R = stockPartiel(c); prog = '<div>Reçu : <b>'+R+' / '+(Q||'?')+'</b>'+(stockDef(c)?' <b class="stk-def">⚠ '+stockDef(c)+'</b>':'')+'</div><div class="psec-bar"><i style="width:'+(Q?Math.min(100,Math.round(100*R/Q)):0)+'%"></i></div>'; }
     k.appendChild(el('<div class="psec-body">'+(ph?'<div class="psec-img"><img src="'+ph+'" alt=""></div>':'')+'<div class="psec-info">'
       +(dvCli(dept)?'<div class="psec-cli">'+esc(c.client||'—')+'</div>':'')
       +'<div><b>'+esc(c.article||'—')+'</b>'+(c.tissu?' · '+esc(c.tissu):'')+(c.couleur?' · '+esc(c.couleur):'')+'</div>'
@@ -4985,7 +4994,7 @@ function renderEcartCard(c){
   head.appendChild(el('<div><div class="ref">'+c.reference+'</div><div class="art">'+c.article+' · '+c.client+'</div></div>'));
   head.appendChild(el('<span class="pill probleme">'+(e>0?'+':'')+e+' pièce(s)</span>'));
   card.appendChild(head);
-  card.appendChild(el('<div style="font-size:12px;color:var(--text-soft);margin-bottom:8px;">Commandé : '+c.quantite+' pièces · Reçu : '+c.stock.quantiteRecue+' pièces le '+fmtDate(c.stock.dateReception)+'</div>'));
+  card.appendChild(el('<div style="font-size:12px;color:var(--text-soft);margin-bottom:8px;">Commandé : '+c.quantite+' pièces · Reçu : '+c.stock.quantiteRecue+' pièces le '+fmtDate(c.stock.dateReception)+stockDefSuffixe(c)+'</div>'));
 
   const notesWrap = el('<div style="margin-bottom:8px;"></div>');
   (c.ecartNotes||[]).forEach(n=>{
@@ -5037,7 +5046,7 @@ function renderEcartDoneCard(c){
   head.appendChild(el('<div><div class="ref">'+esc(c.reference)+'</div><div class="art">'+esc(c.article)+' · '+esc(c.client)+'</div></div>'));
   head.appendChild(el('<span class="pill" style="background:#E3F3E7;color:#1E7A34;">Géré · '+(e>0?'+':'')+e+' pièce(s)</span>'));
   card.appendChild(head);
-  card.appendChild(el('<div style="font-size:12px;color:var(--text-soft);margin-bottom:8px;">Commandé : '+esc(c.quantite)+' · Reçu : '+esc(c.stock.quantiteRecue)+' le '+fmtDate(c.stock.dateReception)+'</div>'));
+  card.appendChild(el('<div style="font-size:12px;color:var(--text-soft);margin-bottom:8px;">Commandé : '+esc(c.quantite)+' · Reçu : '+esc(c.stock.quantiteRecue)+' le '+fmtDate(c.stock.dateReception)+stockDefSuffixe(c)+'</div>'));
   (c.ecartNotes||[]).forEach(n=>{
     card.appendChild(el('<div style="font-size:12px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 8px;margin-bottom:5px;"><b>'+esc(n.author)+'</b> · '+fmtDateTime(n.ts)+'<br>'+esc(n.text)+'</div>'));
   });
@@ -5734,13 +5743,14 @@ function renderDefModal(){
   act.appendChild(sv);
   return overlay;
 }
+function defReceptions(per){ const o = []; (DATA.commandes||[]).forEach(c=>((c.stock && Array.isArray(c.stock.receptions)) ? c.stock.receptions : []).forEach(r=>{ const d = Number(r.def)||0; if(d>0 && glInPer(r.date, per)) o.push({c, r, d}); })); return o.sort((a,b)=>String(b.r.le||b.r.date).localeCompare(String(a.r.le||a.r.date))); }
 function renderDefautsPanel(){
   const box = el('<div></div>'); const adm = view.role==='admin', voirDA = defVoirDA();
   view.defF = view.defF || {per:'mois', resp:''}; const f = view.defF;
   const bar = el('<div class="cat-bar"></div>');
   const ps = document.createElement('select'); SM_PERIODES.forEach(([k,l])=>{ const o = new Option(l,k); if(k===f.per) o.selected = true; ps.appendChild(o); }); ps.onchange = ()=>{ f.per = ps.value; render(); }; bar.appendChild(ps);
   const rs = document.createElement('select'); [['','Tous les responsables']].concat(Array.from(new Set(DEFL().map(d=>d.responsableNom).filter(Boolean))).map(n=>[n,n])).forEach(([k,l])=>{ const o = new Option(l,k); if(k===f.resp) o.selected = true; rs.appendChild(o); }); rs.onchange = ()=>{ f.resp = rs.value; render(); }; bar.appendChild(rs);
-  { const dp = document.createElement('select'); [['','Découpe + confection'],['decoupe','Découpe'],['confection','Confection'],['redec','Confection : redécoupes']].forEach(([k,l])=>{ const o = new Option(l,k); if(k===(f.dept||'')) o.selected = true; dp.appendChild(o); }); dp.onchange = ()=>{ f.dept = dp.value; render(); }; bar.appendChild(dp); }
+  { const dp = document.createElement('select'); [['','Tous les défauts'],['decoupe','Découpe'],['confection','Confection'],['redec','Confection : redécoupes'],['stock','Réception (Stock)']].forEach(([k,l])=>{ const o = new Option(l,k); if(k===(f.dept||'')) o.selected = true; dp.appendChild(o); }); dp.onchange = ()=>{ f.dept = dp.value; render(); }; bar.appendChild(dp); }
   bar.appendChild(trBtn('+ Défaut découpe', ()=>defOpen(null), true)); bar.appendChild(trBtn('+ Défaut confection', ()=>dfcOpen(null), true));
   box.appendChild(bar); if(adm) box.appendChild(dfcListeEditor());
   const L = DEFL().filter(d=>glInPer(d.date, f.per) && (!f.resp || d.responsableNom===f.resp) && (!f.dept || (f.dept==='redec' ? d.dept==='confection' && dfcRedec(d) : (d.dept||'decoupe')===f.dept))).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
@@ -5758,7 +5768,10 @@ function renderDefautsPanel(){
     sm.appendChild(el('<div><b>Par responsable</b>'+Object.keys(byR).sort((a,b)=>byR[b].kg-byR[a].kg).map(x=>'<div><span>'+esc(x)+'</span><span>'+byR[x].n+' · '+fmtN(byR[x].kg)+' kg'+(voirDA?' · '+fmtDA(byR[x].p):'')+'</span></div>').join('')+'</div>'));
     sm.appendChild(el('<div><b>Par raison</b>'+Object.keys(byT).sort((a,b)=>byT[b].kg-byT[a].kg).map(x=>'<div><span>'+esc(x)+'</span><span>'+byT[x].n+' · '+fmtN(byT[x].kg)+' kg</span></div>').join('')+'</div>'));
     box.appendChild(sm); }
-  if(!L.length){ trEmpty(box, 'Aucun défaut sur cette période.'); return box; }
+  const LR = f.resp || (f.dept && f.dept!=='stock') ? [] : defReceptions(f.per);
+  if(LR.length){ box.appendChild(el('<div class="section-title dfr" style="background:#A42834;color:#fff;">📦 Défauts trouvés à la réception (Stock) : '+LR.reduce((a,x)=>a+x.d,0)+' pièce(s)</div>'));
+    box.appendChild(trTable(['Date','Commande','Pièces reçues','Défauts','Détail','Par'], LR.slice(0,400).map(x=>[esc(fmtDate(x.r.date)), '<b>'+esc(x.c.reference)+'</b><br><small>'+esc(x.c.article||'')+'</small>', esc(x.r.qte), '<b class="stk-def">'+x.d+'</b>', esc(stockDefTxt(x.r.defauts)||'—'), esc(crPersonName(x.r.par)||'—')]))); }
+  if(!L.length){ if(!LR.length) trEmpty(box, 'Aucun défaut sur cette période.'); return box; }
   box.appendChild(trTable(['Réf.','Date','Commande','Raison · justification','Pièces','Perte (kg)','Responsable'].concat(voirDA?['Perte (DA)']:[]).concat(['Statut','']), L.slice(0,400).map(d=>[
     '<b>'+esc(d.ref)+'</b>', esc(fmtDate(d.date)), d.cmdRef ? '<b>'+esc(d.cmdRef)+'</b><br><small>'+esc(d.article||'')+'</small>' : '—',
     (d.dept==='confection'?'<span class="pill" style="background:#A8492E;color:#fff">Confection</span> ':'')+'<b>'+esc(d.type)+'</b><br><small>'+(d.dept==='confection'?esc(dfcQuoi(d))+'<br>':'')+esc(d.justification||d.description||'')+'</small>'+(d.action?'<br><small>→ '+esc(d.action)+'</small>':''), d.pieces===''?'—':esc(d.pieces), d.dept==='confection' ? (d.recoupeLe ? '<b>'+fmtKg(trNum(d.recoupePoids))+' '+dfcUnite(d)+'</b><br><small>pour défaut</small>' : '—') : d.perteKg===''||d.perteKg==null?'—':'<b>'+fmtN(d.perteKg)+' kg</b>', esc(d.responsableNom||'—')]
@@ -5848,32 +5861,43 @@ function renderDeptCard(c, dept){
     c.stock.receptions = Array.isArray(c.stock.receptions) ? c.stock.receptions : [];
     const Q = Number(c.quantite)||0, R = stockPartiel(c);
     const pc = Q ? Math.min(100, Math.round(100*R/Q)) : 0;
-    const prog = el('<div class="stk-prog"><div class="stk-top"><b>Reçu : '+R+' / '+(Q||'?')+' pièces</b>'+(Q&&R<Q?'<span>reste '+(Q-R)+'</span>':'')+'</div><div class="ps-qbar" style="height:10px"><i style="width:'+pc+'%;background:'+(R>=Q&&Q?'#37D6A5':'#FFC933')+'"></i></div></div>');
-    if(c.stock.receptions.length) prog.appendChild(el('<div class="stk-list">'+c.stock.receptions.map((x,i)=>'<div>'+(i+1)+'. <b>'+esc(x.qte)+' pièces</b> le '+fmtDate(x.date)+(x.par?' · '+esc(crPersonName(x.par)):'')+'</div>').join('')+'</div>'));
+    const prog = el('<div class="stk-prog"><div class="stk-top"><b>Reçu : '+R+' / '+(Q||'?')+' pièces</b>'+(stockDef(c)?'<b class="stk-def">⚠ '+stockDef(c)+' défaut'+(stockDef(c)>1?'s':'')+'</b>':'')+(Q&&R<Q?'<span>reste '+(Q-R)+'</span>':'')+'</div><div class="ps-qbar" style="height:10px"><i style="width:'+pc+'%;background:'+(R>=Q&&Q?'#37D6A5':'#FFC933')+'"></i></div></div>');
+    if(c.stock.receptions.length) prog.appendChild(el('<div class="stk-list">'+c.stock.receptions.map((x,i)=>'<div>'+(i+1)+'. <b>'+esc(x.qte)+' pièces</b> le '+fmtDate(x.date)+(x.par?' · '+esc(crPersonName(x.par)):'')+stockDefLigne(x)+'</div>').join('')+'</div>'));
     card.appendChild(prog);
     if(embEnvoye(c)>0 && c.emballage.statut!=='Prête') card.appendChild(el('<div class="emb-info" style="margin:6px 0;padding:7px 10px;border-radius:8px;background:#FFF4D6;color:#6B4E00;font-size:12.5px;font-weight:600;">📦 Envoyé par l\u2019emballage : '+embEnvoye(c)+' / '+(Q||'?')+' pièces (emballage pas encore terminé)</div>'));
     const row = el('<div class="field-row"></div>');
-    const f1 = el('<div><label>Quantité reçue maintenant (pièces)</label></div>');
-    const inp1 = document.createElement('input'); inp1.type='number'; inp1.min='1'; inp1.placeholder = Q&&R<Q ? 'ex : '+(Q-R) : '';
+    const f1 = el('<div><label>Bonnes pièces reçues maintenant</label></div>');
+    const inp1 = document.createElement('input'); inp1.type='number'; inp1.min='0'; inp1.className = 'stk-bon'; inp1.placeholder = Q&&R<Q ? 'ex : '+(Q-R) : '';
     f1.appendChild(inp1); row.appendChild(f1);
+    const f3 = el('<div><label class="stk-def">⚠ Défauts (pièces)</label></div>');
+    const inp3 = document.createElement('input'); inp3.type='number'; inp3.min='0'; inp3.className = 'stk-dft'; inp3.placeholder = '0';
+    f3.appendChild(inp3); row.appendChild(f3);
     const f2 = el('<div><label>Date de réception</label></div>');
     const inp2 = document.createElement('input'); inp2.type='date'; inp2.value = todayISO();
     f2.appendChild(inp2); row.appendChild(f2);
     card.appendChild(row);
-    const smG = c.pourSM ? smReceptionGrid(c, inp1) : null;
+    const sum = el('<div class="stk-sum"></div>');
+    const majSum = ()=>{ const b = Math.max(0, parseInt(inp1.value,10)||0), d = Math.max(0, parseInt(inp3.value,10)||0); sum.innerHTML = b+d ? '<b>'+b+'</b> bonne'+(b>1?'s':'')+' + <b class="stk-def">'+d+' défaut'+(d>1?'s':'')+'</b> = <b>'+(b+d)+'</b> pièce(s) reçue(s)' : ''; };
+    inp1.oninput = majSum; inp3.oninput = majSum;
+    const smG = (c.pourSM || smCells(c).length) ? smReceptionGrid(c, inp1, inp3, majSum) : null;
     if(smG) card.appendChild(smG.box);
+    card.appendChild(sum);
     const saveRow = el('<div class="save-row" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;"></div>');
     const btn = el('<button class="btn primary">Ajouter cette réception</button>');
     btn.onclick = ()=>{
-      const smMap = smG ? smG.read() : null;
-      if(smMap) inp1.value = Object.values(smMap).reduce((a,x)=>a+x,0);
-      const q = parseInt(inp1.value,10);
+      const smMap = smG ? smG.read() : null, dfMap = smG ? smG.readDef() : null, S0 = m=>Object.values(m).reduce((a,x)=>a+x,0);
+      if(smMap) inp1.value = S0(smMap); if(dfMap) inp3.value = S0(dfMap);
+      const bon = Math.max(0, parseInt(inp1.value,10)||0), df = Math.max(0, parseInt(inp3.value,10)||0), q = bon + df;
       if(!(q>0)){ alert('Indique la quantité reçue maintenant.'); inp1.focus(); return; }
       if(Q && R+q>Q && !confirm('Avec cette réception, le total reçu ('+(R+q)+') dépasse la commande ('+Q+'). Continuer ?')) return;
-      c.stock.receptions.push({qte:q, date:inp2.value||todayISO(), par:view.personId||'', le:psNow()});
+      const rec = {qte:q, date:inp2.value||todayISO(), par:view.personId||'', le:psNow()};
+      if(df){ rec.def = df; if(dfMap) rec.defauts = dfMap; }
+      if(smMap) rec.det = smMap;
+      c.stock.receptions.push(rec);
       c.stock.par = view.personId || ''; c.stock.dateReception = inp2.value||todayISO();
       let smMsg = '';
-      if(c.pourSM){ try{ const rr = smRelai(c, smMap || smDistribuer(c, q)); if(rr.n) smMsg = ' · '+rr.n+' pièce(s) entrée(s) au Stock Market'; }catch(e){ console.log('smRelai', e); } }
+      if(df) smMsg = ' · '+bon+' bonne(s), '+df+' défaut(s)';
+      if(c.pourSM && bon>0){ try{ const rr = smRelai(c, smMap || smDistribuer(c, bon)); if(rr.n) smMsg += ' · '+rr.n+' pièce(s) entrée(s) au Stock Market'; }catch(e){ console.log('smRelai', e); } }
       const tot = stockPartiel(c);
       if(Q && tot>=Q){
         c.stock.quantiteRecue = tot;                      // réception complète
@@ -8701,7 +8725,7 @@ function cmdBL(c){
   const st = c.stock||{}; const qr = st.quantiteRecue!=='' && st.quantiteRecue!=null ? Number(st.quantiteRecue) : null;
   docPrint(n.no, docHeader('BON DE LIVRAISON', n.no, todayISO()) + docClient(c.client, c.clientTel, 'Commande : <b>'+esc(c.reference)+'</b>')
     + '<table><tr><th>Article</th><th>Couleur</th><th>Détail par taille</th><th class="r">Quantité</th></tr>'+ls.map(l=>'<tr><td><b>'+esc(c.article||'')+'</b>'+(c.tissu?'<br><small>'+esc(c.tissu)+'</small>':'')+'</td><td>'+esc(l.couleur||'—')+'</td><td>'+esc(l.detail||'—')+'</td><td class="r"><b>'+l.q+'</b></td></tr>').join('')
-    + '<tr><td colspan="3" class="r"><b>Total pièces</b></td><td class="r"><b>'+ls.reduce((a,l)=>a+l.q,0)+'</b></td></tr></table>'+(qr!==null?'<div style="margin-top:8px">Quantité reçue en stock : <b>'+qr+'</b></div>':'')
+    + '<tr><td colspan="3" class="r"><b>Total pièces</b></td><td class="r"><b>'+ls.reduce((a,l)=>a+l.q,0)+'</b></td></tr></table>'+(qr!==null?'<div style="margin-top:8px">Quantité reçue en stock : <b>'+(qr-stockDef(c))+'</b></div>':'')
     + '<div class="sig"><div>Livré par</div><div>Reçu par le client<br>(nom, date, signature)</div></div><div class="ft">'+esc(companyName())+' · Djeb’s Pilot</div>');
 }
 function psFacture(j){
@@ -10646,7 +10670,7 @@ function smDistribuer(c, q){
   if(!q) return res;
   const cells = smCells(c), ent = smEntrees(c);
   if(!cells.length){ res[smCellKey('', 'TU')] = q; return res; }
-  let rest = cells.map(x=>({key:x.key, r:Math.max(0, x.prevu-(ent[x.key]||0))}));
+  const dfc = stockDefCells(c); let rest = cells.map(x=>({key:x.key, r:Math.max(0, x.prevu-(ent[x.key]||0)-(dfc[x.key]||0))}));
   let R = rest.reduce((a,x)=>a+x.r, 0);
   if(R<=0){ rest = cells.map(x=>({key:x.key, r:x.prevu})); R = rest.reduce((a,x)=>a+x.r, 0); }
   const raw = rest.map(x=>({key:x.key, v:q*x.r/R}));
@@ -10690,26 +10714,36 @@ function smRelai(c, map, note){
   return {n, p};
 }
 function smCmdsPlateforme(){ return (DATA.commandes||[]).filter(c=>c.pourSM); }
-function smArrivagesEnAttente(){ return smCmdsPlateforme().filter(c=>stockPartiel(c) > (Number((c.stock||{}).smTotal)||0)); }
+function smArrivagesEnAttente(){ return smCmdsPlateforme().filter(c=>stockPartiel(c)-stockDef(c) > (Number((c.stock||{}).smTotal)||0)); }
 // grille couleur × taille dans la carte du Stock (réception)
-function smReceptionGrid(c, totalInput){
-  const cells = smCells(c), ent = smEntrees(c);
-  const box = el('<div class="sm-rgrid"><div class="sm-rgrid-h">🛍 Pour le Stock Market : pièces reçues par couleur et taille</div></div>');
-  const inputs = {};
-  if(!cells.length){ box.appendChild(el('<div class="sm-rgrid-hint">Pas de détail couleur / taille : les pièces entreront en « TU ».</div>')); return {box, read:()=>null}; }
+function smReceptionGrid(c, totalInput, defInput, onMaj){
+  const cells = smCells(c), dej = stockDefCells(c), R0 = (c.stock && c.stock.receptions) || [];
+  const flou = !c.pourSM && R0.some(x=>!x.det && (Number(x.qte)||0)>(Number(x.def)||0));   // anciennes réceptions sans détail par taille : on ne devine pas le reste
+  const ent = c.pourSM ? smEntrees(c) : stockDefCells(c, 'det');
+  const box = el('<div class="sm-rgrid"><div class="sm-rgrid-h">'+(c.pourSM ? '🛍 Pour le Stock Market : pièces reçues par couleur et taille' : '📦 Pièces reçues par couleur et taille')+'</div></div>');
+  const inputs = {}, defs = {};
+  if(!cells.length){ box.appendChild(el('<div class="sm-rgrid-hint">Pas de détail couleur / taille : les pièces entreront en « TU ».</div>')); return {box, read:()=>null, readDef:()=>null}; }
+  box.appendChild(el('<div class="sm-rgrid-hint">Case du haut : les <b>bonnes</b> pièces. Case du bas : les pièces avec <b class="stk-def">défaut</b>'+(c.pourSM ? ' (elles n’entrent pas dans le stock du magasin)' : '')+'.</div>'));
   const tb = el('<div class="sm-rgrid-list"></div>');
-  const upd = ()=>{ const t = Object.values(inputs).reduce((a,i)=>a+(parseInt(i.value,10)||0), 0); if(t>0){ totalInput.value = t; totalInput.readOnly = true; } else totalInput.readOnly = false; };
+  const som = I=>Object.values(I).reduce((a,i)=>a+Math.max(0, parseInt(i.value,10)||0), 0);
+  const lie = (I, T)=>{ if(!T) return; const t = som(I); if(t>0){ T.value = t; T.readOnly = true; } else { if(T.readOnly) T.value = ''; T.readOnly = false; } };
+  const upd = ()=>{ lie(inputs, totalInput); lie(defs, defInput); if(onMaj) onMaj(); };
+  const reste = x=>Math.max(0, x.prevu-(ent[x.key]||0)-(dej[x.key]||0));
   cells.forEach(x=>{
-    const deja = ent[x.key]||0, reste = Math.max(0, x.prevu-deja);
-    const r = el('<div class="sm-rgrid-row"><span><b>'+esc(x.couleur||'—')+'</b> · '+esc(x.taille)+'</span><small>prévu '+x.prevu+(deja?' · déjà entré '+deja:'')+'</small></div>');
-    const inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.placeholder = reste ? String(reste) : '0'; inp.setAttribute('data-k', x.key); inp.oninput = upd;
-    inputs[x.key] = inp; r.appendChild(inp); tb.appendChild(r);
+    const deja = ent[x.key]||0, dd = dej[x.key]||0, rs = reste(x);
+    const r = el('<div class="sm-rgrid-row"><span><b>'+esc(x.couleur||'—')+'</b> · '+esc(x.taille)+'</span><small>prévu '+x.prevu+(deja?' · déjà entré '+deja:'')+(dd?' · <b class="stk-def">défauts '+dd+'</b>':'')+'</small><em class="stk-def">⚠ Défauts</em></div>');
+    const inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.placeholder = rs && !flou ? String(rs) : '0'; inp.setAttribute('data-k', x.key); inp.oninput = upd;
+    const df = document.createElement('input'); df.type = 'number'; df.min = '0'; df.placeholder = '0'; df.className = 'df'; df.setAttribute('data-d', x.key); df.title = 'Pièces avec défaut : '+(x.couleur||'')+' '+x.taille; df.oninput = upd;
+    inputs[x.key] = inp; defs[x.key] = df; r.appendChild(inp); r.appendChild(df); tb.appendChild(r);
   });
   box.appendChild(tb);
-  const fill = el('<button type="button" class="btn small">Remplir avec le reste prévu</button>');
-  fill.onclick = ()=>{ cells.forEach(x=>{ const reste = Math.max(0, x.prevu-(ent[x.key]||0)); inputs[x.key].value = reste || ''; }); upd(); };
-  box.appendChild(fill);
-  return {box, read:()=>{ const m = {}; let t = 0; Object.keys(inputs).forEach(k=>{ const q = parseInt(inputs[k].value,10)||0; if(q>0){ m[k] = q; t += q; } }); return t ? m : null; }};
+  if(!flou){
+    const fill = el('<button type="button" class="btn small">Remplir avec le reste prévu</button>');
+    fill.onclick = ()=>{ cells.forEach(x=>{ inputs[x.key].value = Math.max(0, reste(x)-Math.max(0, parseInt(defs[x.key].value,10)||0)) || ''; }); upd(); };
+    box.appendChild(fill);
+  }
+  const lire = I=>{ const m = {}; let t = 0; Object.keys(I).forEach(k=>{ const q = parseInt(I[k].value,10)||0; if(q>0){ m[k] = q; t += q; } }); return t ? m : null; };
+  return {box, read:()=>lire(inputs), readDef:()=>lire(defs)};
 }
 
 // =====================================================================
@@ -11301,7 +11335,7 @@ function smExportTableau(){
     rows.push(['', ''], ['TOTAL comptoir + BL (DA)', x.ca + B.ca], ['Marge brute totale (DA)', x.marge + B.marge]); }
   csvFile(smFile('tableau_de_bord'), ['Indicateur','Valeur'], rows);
 }
-function smExportArrivages(){ csvFile(smFile('arrivages_plateforme'), ['Commande','Article','Client','Commandé','Reçu (Stock)','Entré au magasin'], smCmdsPlateforme().map(c=>[c.reference, c.article||'', c.client||'', Number(c.quantite)||0, stockPartiel(c), Number((c.stock||{}).smTotal)||0])); }
+function smExportArrivages(){ csvFile(smFile('arrivages_plateforme'), ['Commande','Article','Client','Commandé','Reçu (Stock)','Dont défauts','Entré au magasin'], smCmdsPlateforme().map(c=>[c.reference, c.article||'', c.client||'', Number(c.quantite)||0, stockPartiel(c), stockDef(c), Number((c.stock||{}).smTotal)||0])); }
 
 // ---- Sauvegarde complète du Stock Market (JSON) ----
 function smExportJSON(){ downloadFile('stockmarket_sauvegarde_'+todayISO()+'.json', JSON.stringify({app:'djebs-stockmarket', exportedAt:psNow(), data:SMD()}), 'application/json'); }
@@ -12109,14 +12143,14 @@ function smPanelArrivages(panel){
   if(!list.length){ trEmpty(body, 'Aucune commande cochée « Pour le Stock Market » pour le moment.'); }
   else {
     const rows = list.map(c=>{
-      const Q = Number(c.quantite)||0, R = stockPartiel(c), E = Number((c.stock||{}).smTotal)||0;
+      const Q = Number(c.quantite)||0, D = stockDef(c), R = stockPartiel(c)-D, E = Number((c.stock||{}).smTotal)||0;
       const p = (c.stock||{}).smProdId ? smProd(c.stock.smProdId) : null;
-      let statut = R===0 ? '<span class="pill attente">En production</span>' : (E>=R ? '<span class="pill prete">Entré au magasin</span>' : '<span class="pill cours">Reçu, à entrer</span>');
+      let statut = R+D===0 ? '<span class="pill attente">En production</span>' : (E>=R ? '<span class="pill prete">Entré au magasin</span>' : '<span class="pill cours">Reçu, à entrer</span>');
       const acts = [];
       if(R>E) acts.push(trBtn('Entrer le reste ('+(R-E)+')', ()=>{ if(!confirm('Entrer '+(R-E)+' pièce(s) de '+c.reference+' dans le stock du magasin (réparties par couleur et taille) ?')) return; const r = smRelai(c, smDistribuer(c, R-E), 'entrée manuelle'); saveState(r.n+' pièce(s) de '+c.reference+' entrées au Stock Market'); }, true));
       if(p && !(trNum(p.prix)>0)) acts.push(trBtn('Fixer le prix', ()=>smOpenProd(p), true));
       if(p) acts.push(trBtn('Voir le produit', ()=>{ view.smModal = {type:'prodView', id:p.id}; render(); }));
-      return ['<b>'+esc(c.reference)+'</b>', esc(c.article||''), esc(c.client||''), Q, R, '<b>'+E+'</b>', statut, trActions(acts)];
+      return ['<b>'+esc(c.reference)+'</b>', esc(c.article||''), esc(c.client||''), Q, (R+D)+(D?'<br><small class="stk-def">⚠ dont '+D+' défaut'+(D>1?'s':'')+'</small>':''), '<b>'+E+'</b>', statut, trActions(acts)];
     });
     body.appendChild(trTable(['Commande','Article','Client','Commandé','Reçu (Stock)','Entré au magasin','État',''], rows));
   }
@@ -15242,7 +15276,7 @@ function renderOrderView(){
     ['Découpe', esc(d.statut||'En attente')+(d.statut==='Problème'&&d.probleme?' : <b style="color:#E0392D">'+esc(probTexte(d.probleme))+'</b>':'')+' · prévue : '+D(d.prevueLe)+' · faite : '+D(d.faiteLe)+(d.par&&who(d.par)?' · par '+esc(who(d.par)):''), STATUS_CLASS[d.statut]||'attente'],
     ['Confection', esc(f.statut||'En attente')+(f.statut==='Problème'&&f.probleme?' : <b style="color:#E0392D">'+esc(probTexte(f.probleme))+'</b>':'')+(f.atelier?' · atelier : '+esc(f.atelier):'')+' · début : '+D(f.debut)+' · fin : '+D(f.fin)+(f.par&&who(f.par)?' · par '+esc(who(f.par)):''), STATUS_CLASS[f.statut]||'attente'],
     ['Emballage', esc(e.statut||'En attente')+(e.statut==='Problème'&&e.probleme?' : <b style="color:#E0392D">'+esc(probTexte(e.probleme))+'</b>':'')+' · début : '+D(e.debut)+' · fin : '+D(e.fin)+(e.par&&who(e.par)?' · par '+esc(who(e.par)):''), STATUS_CLASS[e.statut]||'attente'],
-    ['Stock / réception', ((st.quantiteRecue===''||st.quantiteRecue==null) && stockPartiel(c)>0 ? 'Réception partielle : <b>'+stockPartiel(c)+' / '+esc(c.quantite||0)+'</b> pièces ('+(st.receptions||[]).length+' arrivage(s))' : '')+(st.quantiteRecue!==''&&st.quantiteRecue!=null ? 'Reçu : '+esc(st.quantiteRecue)+' pièces sur '+esc(c.quantite||0)+' · le '+D(st.dateReception)+(ec!==null&&ec!==0?' · écart '+(ec>0?'+':'')+ec:'')+(st.par&&who(st.par)?' · par '+esc(who(st.par)):'') : (stockPartiel(c)>0?'':'Pas encore reçue')), (st.quantiteRecue!==''&&st.quantiteRecue!=null) ? 'prete' : 'attente']
+    ['Stock / réception', ((st.quantiteRecue===''||st.quantiteRecue==null) && stockPartiel(c)>0 ? 'Réception partielle : <b>'+stockPartiel(c)+' / '+esc(c.quantite||0)+'</b> pièces ('+(st.receptions||[]).length+' arrivage(s))'+stockDefSuffixe(c) : '')+(st.quantiteRecue!==''&&st.quantiteRecue!=null ? 'Reçu : '+esc(st.quantiteRecue)+' pièces sur '+esc(c.quantite||0)+' · le '+D(st.dateReception)+(ec!==null&&ec!==0?' · écart '+(ec>0?'+':'')+ec:'')+stockDefSuffixe(c)+(st.par&&who(st.par)?' · par '+esc(who(st.par)):'') : (stockPartiel(c)>0?'':'Pas encore reçue')), (st.quantiteRecue!==''&&st.quantiteRecue!=null) ? 'prete' : 'attente']
   ];
   const tl = el('<div class="ov-steps"></div>');
   rows.forEach(r=>{ tl.appendChild(el('<div class="ov-step"><span class="pill '+r[2]+'">'+r[0]+'</span><div>'+r[1]+'</div></div>')); });
