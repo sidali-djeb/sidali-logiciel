@@ -2687,8 +2687,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 3.0.27';
-const APP_BUILD = 269;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 3.0.28';
+const APP_BUILD = 270;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2725,13 +2725,13 @@ async function verCheckDeploy(){
   }catch(e){}
 }
 try{ const x = new URL(location.href); if(x.searchParams.has('u')){ x.searchParams.delete('u'); history.replaceState(null, '', x.pathname+(x.search||'')+x.hash); } }catch(e){}
-const ROLE_LABEL = {admin:"Admin",commercial:"Commercial",trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock",crea:"Créa",superviseur:"Superviseur",tricotage:"Tricotage",personnalisation:"Personnalisation",acheteur:"Acheteur / Démarcheur",stockmarket:"Stock Market (magasin)",apresvente:"Après-vente",psecran:"Écran atelier Personnalisation (lecture seule)"};
+const ROLE_LABEL = {admin:"Admin",commercial:"Commercial",trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock",crea:"Créa",superviseur:"Superviseur",tricotage:"Tricotage",personnalisation:"Personnalisation",acheteur:"Acheteur / Démarcheur",stockmarket:"Stock Market (magasin)",apresvente:"Après-vente",psecran:"Écran atelier Personnalisation (lecture seule)",dev:"Développeur (consultation, sans les montants)"};
 // une personne peut avoir plusieurs rôles : p.role (principal) + p.roles (en plus)
 function hasRole(p, r){ return !!(p && (p.role===r || (Array.isArray(p.roles) && p.roles.indexOf(r)>=0))); }
-function extraRoles(p){ return (p && Array.isArray(p.roles)) ? p.roles.filter(r=>r && r!=='admin' && r!==p.role && ROLE_LABEL[r]) : []; }
+function extraRoles(p){ return (p && Array.isArray(p.roles)) ? p.roles.filter(r=>r && r!=='admin' && r!=='dev' && r!==p.role && ROLE_LABEL[r]) : []; }
 function rolesTxt(p){ const x = extraRoles(p); return (ROLE_LABEL[p.role]||p.role)+(x.length ? ' + '+x.map(r=>ROLE_LABEL[r]||r).join(' + ') : ''); }
 const ROLE_SWITCH = ['trace','decoupe','confection','emballage','stock','commercial','superviseur','acheteur'];   // rôles qui ont leur propre écran
-const ROLE_OPTIONS = ["admin","commercial","trace","decoupe","confection","emballage","stock","crea","superviseur","tricotage","personnalisation","acheteur","stockmarket","apresvente","psecran"];
+const ROLE_OPTIONS = ["admin","commercial","trace","decoupe","confection","emballage","stock","crea","superviseur","tricotage","personnalisation","acheteur","stockmarket","apresvente","psecran","dev"];
 
 // Configuration Supabase
 const SUPABASE_URL = 'https://dmpzpcvlscrlefedfung.supabase.co';
@@ -2920,6 +2920,7 @@ function renderApp(){
   if(view.screen!=='login' && view.personId){ const av = el('<div class="app-ver">'+esc(APP_VERSION)+' </div>'); const ub = el('<button class="upd-mini">↻ Mettre à jour</button>'); ub.onclick = appUpdate; av.appendChild(ub); app.appendChild(av); }
   if(NEW_VERSION) setTimeout(showUpdateBanner, 0);
   if(view.apercu){ const ab = el('<div class="apercu-bar"><span>👁 Aperçu de l\'écran de <b>'+esc(view.apercu.nom)+'</b> — lecture seule, rien n\'est enregistré</span></div>'); const bb = el('<button>← Revenir à l\'admin</button>'); bb.onclick = apercuStop; ab.appendChild(bb); app.insertBefore(ab, app.firstChild); }
+  if(DEV_MODE && view.screen!=='login') app.insertBefore(devBarre(), app.firstChild);
   if(view.modal) app.appendChild(renderModal());
   if(view.splitModal) app.appendChild(renderSplitModal());
   if(view.screen!=='login' && view.personId && !view.apercu){ try{ const u = renderTdUrgent(); if(u){ if(u.classList.contains('td-urg-bar')) app.insertBefore(u, app.firstChild); else app.appendChild(u); } tdUrgAlerte(); }catch(e){ console.log('urg', e); } }
@@ -2965,6 +2966,32 @@ function renderApp(){
   if(view.discussionOpen) app.appendChild(renderDiscussion());
   pdaAuto();
 }
+
+// ===================== COMPTE DÉVELOPPEUR : toute la plateforme en consultation, sans les montants, rien n'est enregistré =====================
+let DEV_MODE = false;
+const DEV_ARGENT = /^(avoir|avoirrendu|cmdmontant|montant\w*|cout\w*|declared_value|delivery_fee|frais\w*|marge|parda|paye|payeannule|price|prix\w*|pu|recu|remise|remise(saisie|bon|manuelle|palier|pts)|solde|soustotal|total|valeur\w*|perte|salaire\w*|acompte|avance|versement|reste|benef\w*|ptsvendeurda|loyer|budget|ca)$/i;
+const DEV_CONTACT = /^(tel\w*|clienttel|phone\d?|email\w*|clientemail|adresse|address|whatsapp\w*|nis|nif|rc|ai|rib|ccp|label_url|codehash|salt|token|secret|password|pass|h)$/i;
+const DEV_TXT = /\d[\d\s\u00a0\u202f.,]*\s?(DA|DZD|دج)(?![A-Za-zÀ-ÿ])/g;
+// montant → 1 000 (exemple) : les écrans marchent comme en vrai, mais aucun vrai chiffre d'argent ne reste en mémoire
+function devNettoie(v, k, tout){
+  if(typeof v==='number') return (tout || DEV_ARGENT.test(k||'')) && v ? (v<0 ? -1000 : 1000) : v;
+  if(typeof v==='string'){
+    if(!v) return v; if(DEV_CONTACT.test(k||'')) return /^(tel|clienttel|phone)/i.test(k) ? '0500 00 00 00' : '';
+    if((tout || DEV_ARGENT.test(k||'')) && /^-?[\d\s.,]+$/.test(v)) return Number(v.replace(/[\s,]/g,'.'))===0 ? v : '1000';
+    return v.length<20000 && /DA|DZD|دج/.test(v) ? v.replace(DEV_TXT, '••• DA') : v; }
+  if(Array.isArray(v)) return v.map(x=>devNettoie(x, k, tout));
+  if(v && typeof v==='object'){ const o = {}; Object.keys(v).forEach(z=>{ o[z] = devNettoie(v[z], z, tout || z==='tarifs' || z==='couts' || (k==='finance' && z!=='id')); }); return o; }
+  return v;
+}
+function devDemarrer(p){
+  if(!p || p.role!=='dev' || DEV_MODE) return false;
+  const id = p.id; DEV_MODE = true; const d = devNettoie(DATA, 'data'); d.messages = []; d._rev = 0;
+  (d.people||[]).forEach(x=>{ x.code = ''; x.email = ''; if(x.id===id){ x.role = 'admin'; x.roles = []; } }); (d.clientAccounts||[]).forEach(x=>{ x.code = ''; });
+  DATA = d; BASE = null; REMOTE_REV = 0; view.personId = id; view.role = 'admin'; view.screen = 'admin';
+  const F = window.fetch.bind(window); window.fetch = (u, o)=>{ const m = String((o && o.method)||'GET').toUpperCase(), s = String((u && u.url)||u); return m==='HEAD' || (m==='GET' && (s.indexOf('/rest/v1/app_files')>=0 || s.indexOf('/rest/v1/')<0 && s.indexOf('/functions/v1/')<0)) ? F(u, o) : Promise.reject(new Error('mode développeur')); };   // aucune écriture, aucun appel à Yalidine
+  return true;
+}
+function devBarre(){ return el('<div class="apercu-bar dev-bar"><span>👨‍💻 <b>Mode développeur</b> — consultation : montants remplacés par des exemples, contacts cachés, rien n’est enregistré</span></div>'); }
 
 function currentPerson(){
   return (DATA.people||[]).find(p=>p.id===view.personId) || null;
@@ -3247,6 +3274,7 @@ function renderLogin(){
     view.screen = screenForRole(person.role);
     view.loginId=''; view.loginCode=''; view.loginError='';
     saveSession(person.id);
+    if(devDemarrer(person)){ render(); return; }
     if(person.role==='acheteur'){ view.todoOpen = true; view.td = {list:'jour', sel:null}; }
     if(psMigrateSteps() + crMigrateSteps()) saveToSupabase();
     applyScan();
@@ -4273,6 +4301,7 @@ function mergeMessages(remote){
 let chatPollBusy = false;
 let POLL_REV;   // dernière version pour laquelle on a lu les messages
 async function pollMessages(){
+  if(DEV_MODE) return;
   if(!view.personId || chatPollBusy || document.hidden) return;
   chatPollBusy = true;
   try{
@@ -6995,6 +7024,7 @@ function backupPayload(){ return {app:'suivi-production-dj', version:18, exporte
 function exportJSON(){ downloadFile('sauvegarde_djebs_'+todayISO()+'.json', JSON.stringify(backupPayload()), 'application/json'); }
 function csvCell(v){ if(typeof v==='number' && !Number.isInteger(v)) v = String(v).replace('.',','); return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }
 function csvFile(name, header, rows){
+  if(DEV_MODE){ showToast('👨‍💻 Mode développeur : pas d’export'); return; }
   try{ showToast('⬇ Préparation du fichier Excel…'); }catch(e){}
   xlsxFile(String(name).replace(/\.csv$/i, '.xlsx'), header, rows).catch(e=>{ console.log('Excel indisponible : export CSV', e && e.message); csvFileRaw(name, header, rows); });
 }
@@ -8299,7 +8329,7 @@ try{ const st0 = document.createElement('style'); st0.textContent = CARD_CSS + '
 // ---- Journal des modifications (table app_log ; rien n'est bloqué si elle n'existe pas encore) ----
 let DJ_LOG_OK = true;
 function djLog(msg){
-  if(!DJ_LOG_OK || !msg || !view.personId) return;
+  if(DEV_MODE || !DJ_LOG_OK || !msg || !view.personId) return;
   const me = currentPerson();
   try{
     fetch(`${SUPABASE_URL}/rest/v1/app_log`, {method:'POST', headers:{'apikey':SUPABASE_KEY, 'Content-Type':'application/json', 'Prefer':'return=minimal'},
@@ -9687,6 +9717,7 @@ function lvASuivre(){ const lim = new Date(Date.now()-60*864e5).toISOString(); r
 // vérification toute seule chez Yalidine (au plus une fois par heure et par appareil)
 let LV_AUTO_AT = 0;
 function lvAuto(){
+  if(DEV_MODE) return;
   if(lvGroupeAttente().length) setTimeout(()=>lvGroupeAuto(), 800);
   if(view.apercu || view.role==='psecran' || Date.now()-LV_AUTO_AT < 36e5 || view.lvModal || view.lvGroupe || view.smk.lvSyncBusy) return; const L = lvASuivre(); if(!L.length) return;
   LV_AUTO_AT = Date.now(); setTimeout(()=>{ lvSync(L, true); }, 1500);
@@ -13755,14 +13786,15 @@ function renderPersonModal(){
   ]);
   if(mode==='create'){ const pz = el('<div class="roles-plus" style="background:#DCE6FF;border:2px solid #001D51;border-radius:12px;padding:10px 12px;margin:6px 0 10px;"><div style="font-weight:800;font-size:14px;margin-bottom:6px;">Compte tout prêt</div></div>'); const seul = data.role==='stockmarket' && Array.isArray(data.smTiles) && data.smTiles.join()==='prep';
     const pb = el('<button type="button" class="btn small'+(seul?'':' primary')+' prep-compte">'+(seul?'✓ ':'')+'📦 Préparation commandes (Stock Market)</button>'); pb.onclick = ()=>{ data.role = 'stockmarket'; data.smTiles = ['prep']; data.tiles = undefined; data.triTiles = undefined; data.psTiles = undefined; data.crTiles = undefined; data.xDepts = undefined; data.smGerant = false; if(!String(data.name||'').trim()) data.name = 'PREPARATION'; render(); }; pz.appendChild(pb);
-    pz.appendChild(el('<div style="font-size:12px;margin-top:6px;">Cette personne voit seulement les commandes à préparer, sans les prix ni l’argent. Choisis ensuite son email et son code.</div>')); m.appendChild(pz); }
+    const dvb = el('<button type="button" class="btn small dev-compte" style="margin-left:8px">'+(data.role==='dev'?'✓ ':'')+'👨‍💻 Développeur</button>'); dvb.onclick = ()=>{ data.role = 'dev'; ['smTiles','tiles','triTiles','psTiles','crTiles','xDepts','roles'].forEach(k=>{ data[k] = undefined; }); data.smGerant = false; if(!String(data.name||'').trim()) data.name = 'DEVELOPPEUR'; render(); }; pz.appendChild(dvb);
+    pz.appendChild(el('<div style="font-size:12px;margin-top:6px;">'+(data.role==='dev' ? 'Le développeur consulte toute la plateforme sans les montants. Choisis son email et son code.' : '')+'</div>')); if(data.role!=='dev') pz.appendChild(el('<div style="font-size:12px;margin-top:6px;">Préparation : cette personne voit seulement les commandes à préparer, sans les prix ni l’argent. Choisis ensuite son email et son code.</div>')); m.appendChild(pz); }
   { const rb = el('<div class="roles-plus" style="background:#E9D5B0;border:2px solid #001D51;border-radius:12px;padding:10px 12px;margin:6px 0 10px;"></div>');
     const drawR = ()=>{ rb.innerHTML = '';
-      if(data.role==='admin'){ rb.style.display = 'none'; return; } rb.style.display = '';
+      if(data.role==='admin' || data.role==='dev'){ rb.style.display = 'none'; return; } rb.style.display = '';
       rb.appendChild(el('<div style="font-weight:800;font-size:14px;margin-bottom:2px;">Rôles en plus (plusieurs départements)</div>'));
       rb.appendChild(el('<div style="font-size:12px;margin-bottom:6px;">Coche les autres rôles de cette personne. Elle choisit son département à l’accueil, avec son écran complet pour chaque rôle.</div>'));
       const g = el('<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:4px 12px;"></div>');
-      ROLE_OPTIONS.filter(r=>r!=='admin' && r!=='psecran' && r!==data.role).forEach(r=>{ const lab = el('<label style="display:flex;align-items:center;gap:6px;font-size:13px;"></label>'); const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = Array.isArray(data.roles) && data.roles.indexOf(r)>=0;
+      ROLE_OPTIONS.filter(r=>r!=='admin' && r!=='psecran' && r!=='dev' && r!==data.role).forEach(r=>{ const lab = el('<label style="display:flex;align-items:center;gap:6px;font-size:13px;"></label>'); const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = Array.isArray(data.roles) && data.roles.indexOf(r)>=0;
         cb.onchange = ()=>{ const cur = (Array.isArray(data.roles) ? data.roles : []).filter(x=>x!==r && x!==data.role); if(cb.checked) cur.push(r); data.roles = ROLE_OPTIONS.filter(x=>cur.indexOf(x)>=0); };
         lab.appendChild(cb); lab.appendChild(document.createTextNode(ROLE_LABEL[r]||r)); g.appendChild(lab); });
       rb.appendChild(g); };
@@ -13779,6 +13811,7 @@ function renderPersonModal(){
   m.appendChild(permBox);
   function refreshPerm(){
     permBox.innerHTML='';
+    if(data.role==='dev'){ permBox.appendChild(el('<div class="dev-note" style="background:#DCE6FF;border:2px solid #001D51;border-radius:12px;padding:10px 12px;margin:6px 0 10px;font-size:13px"><b>👨‍💻 Compte développeur</b><br>• voit tous les départements et l’écran de chaque compte<br>• les montants sont remplacés par « ••• DA »<br>• les téléphones, e-mails, adresses, codes et messages sont cachés<br>• rien de ce qu’il fait n’est enregistré</div>')); return; }
     if(data.role==='admin') return;
     const cur = allowedTiles(data);
     const box = el('<div style="background:#BFD2FF;border:2px solid #001D51;border-radius:12px;padding:10px 12px;margin:6px 0 10px;"></div>');
@@ -14529,7 +14562,7 @@ function applyScan(){
 }
 
 function canManagePay(){ return view.role==='admin' || view.role==='commercial'; }
-function fmtDA(n){ return (Number(n)||0).toLocaleString('fr-FR', {maximumFractionDigits:2})+' DA'; }
+function fmtDA(n){ if(DEV_MODE) return '••• DA'; return (Number(n)||0).toLocaleString('fr-FR', {maximumFractionDigits:2})+' DA'; }
 function payInfo(c){
   const p = c.paiement || {};
   const total = Number(p.total) || 0;
@@ -15072,8 +15105,8 @@ function anBind(node, title, value, sub){
   node.addEventListener('blur', anHideTip);
 }
 function anNum(n){ return Number(n||0).toLocaleString('fr-FR', {maximumFractionDigits:0}); }
-function anDA(n){ return anNum(n)+' DA'; }
-function anDAshort(n){ n = Number(n)||0; return n>=1000000 ? (n/1000000).toLocaleString('fr-FR',{maximumFractionDigits:2})+' M DA' : n>=10000 ? Math.round(n/1000).toLocaleString('fr-FR')+' k DA' : anNum(n)+' DA'; }
+function anDA(n){ if(DEV_MODE) return '••• DA'; return anNum(n)+' DA'; }
+function anDAshort(n){ if(DEV_MODE) return '••• DA'; n = Number(n)||0; return n>=1000000 ? (n/1000000).toLocaleString('fr-FR',{maximumFractionDigits:2})+' M DA' : n>=10000 ? Math.round(n/1000).toLocaleString('fr-FR')+' k DA' : anNum(n)+' DA'; }
 function anDays(a, b){ return Math.round((new Date(b+'T00:00:00') - new Date(a+'T00:00:00'))/86400000); }
 function anMonthLabel(key){
   const m = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
@@ -20868,7 +20901,7 @@ let saveChain = Promise.resolve(true);
 let lastMergeNotice = 0;
 let SAVE_QUEUED = null;
 function saveToSupabase(){
-  if(view && view.apercu) return Promise.resolve(true);
+  if(DEV_MODE || (view && view.apercu)) return Promise.resolve(true);
   if(SAVE_QUEUED) return SAVE_QUEUED;   // pas encore commencé : il prendra aussi ces changements
   SAVE_PENDING++; saveIndicator();
   const go = ()=>{ SAVE_QUEUED = null; return doSave(); };
@@ -20913,6 +20946,7 @@ async function doSave(){
 }
 
 async function saveState(toastMsg){
+  if(DEV_MODE){ render(); showToast('👨‍💻 Mode développeur : rien n’est enregistré'); return true; }
   if(view.apercu){ render(); showToast('👁 Aperçu : rien n\'est enregistré'); return; }
   if(view.role==='psecran'){ render(); return; }   // écran atelier : lecture seule
   try{ matSync(); }catch(e){ console.log('matSync', e); }
@@ -20962,6 +20996,7 @@ function saveSession(id){
 }
 function clearSession(){
   try { localStorage.removeItem('dj_session'); } catch(e){}
+  if(DEV_MODE) location.reload();
 }
 function restoreSession(){
   let id = null;
@@ -20972,6 +21007,7 @@ function restoreSession(){
   view.personId = person.id;
   view.role = person.role;
   view.screen = screenForRole(person.role);
+  devDemarrer(person);
 }
 
 async function boot(){
