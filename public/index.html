@@ -2695,8 +2695,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 3.0.32';
-const APP_BUILD = 274;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 3.0.33';
+const APP_BUILD = 275;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -2961,10 +2961,10 @@ function renderApp(){
   if(view.smModal && smCanAccess()) app.appendChild(renderSmModal());
   if(view.smBlNew && smCanAccess()) app.appendChild(renderSmBlNew());
   else if(view.smBlView && smCanAccess()) app.appendChild(renderSmBlView());
-  if(view.lvGroupe && smCanAccess()) app.appendChild(renderLvGroupe());
+  if(view.lvGroupe && (smCanAccess() || (lvColis().find(x=>x.id===view.lvGroupe.id)||{}).trvId)) app.appendChild(renderLvGroupe());
   if(view.smAchatView && smCanAccess() && !view.smModal) app.appendChild(renderSmAchatView());
   if(view.smFournView && smCanAccess() && !view.smModal) app.appendChild(renderSmFournView());
-  if(view.lvModal && smCanAccess()) app.appendChild(renderLvModal());
+  if(view.lvModal && (smCanAccess() || view.lvModal.data.trvId)) app.appendChild(renderLvModal());
   if(view.defModal) app.appendChild(renderDefModal());
   if(view.savModal && savCanAccess()) app.appendChild(renderSavModal());
   if(view.cliModal && cliCanAccess()) app.appendChild(renderCliModal());
@@ -9439,7 +9439,7 @@ function cxDeptDocs(){ const deb = cxDebut(), out = [], d10 = x=>String(x||'').s
     if(P.length){ P.forEach(x=>{ const dt = d10(x.le) || d10(v.date); if(dt>=deb){ paid += trNum(x.montant); if(dt>last) last = dt; } }); const sp = P.reduce((a,x)=>a+trNum(x.montant),0); if(trNum(v.paye)>sp+0.5 && d10(v.date)>=deb) paid += trNum(v.paye)-sp; }
     else if(d10(v.date)>=deb) paid = trNum(v.paye);
     if(paid>0 || (v.caisseEnc||[]).length) out.push({k:'tr', dep:'Tricotage', doc:v, ref:v.ref, date:last||v.date, client:v.client||v.clientNom||'', par:v.par||'', paid}); }); }catch(e){}
-  try{ lvColis().forEach(c=>{ if(c.blId || c.status!=='delivered') return; const dt = d10(c.cod_settled_at); const paid = (c.cod_settled && dt>=deb) ? Math.max(0, trNum(c.price) - (c.freeshipping ? trNum(c.delivery_fee) : 0)) : 0;
+  try{ lvColis().forEach(c=>{ if(c.blId || c.trvId || c.status!=='delivered') return; const dt = d10(c.cod_settled_at); const paid = (c.cod_settled && dt>=deb) ? Math.max(0, trNum(c.price) - (c.freeshipping ? trNum(c.delivery_fee) : 0)) : 0;
     if(paid>0 || (c.caisseEnc||[]).length) out.push({k:'lv', dep:'Livraison Yalidine', doc:c, ref:c.ref+(c.tracking?' · '+c.tracking:''), date:c.cod_settled_at||c.delivered_at, client:[c.firstname,c.familyname].filter(Boolean).join(' '), par:c.par||'', paid}); }); }catch(e){}
   try{ CR().produits.forEach(x=>{ if(!crIsClient(x) && !(x.caisseEnc||[]).length) return; let paid = 0, last = ''; (x.paiements||[]).forEach(p=>{ const dt = d10(p.le); if(dt>=deb){ paid += trNum(p.montant); if(dt>last) last = dt; } });
     if(paid>0 || (x.caisseEnc||[]).length) out.push({k:'cr', dep:'Création', doc:x, ref:(x.cmdRef||x.ref)+' · '+(x.nom||''), date:last||x.cmdLe||x.creeLe, client:x.client||'', par:x.cmdPar||x.creePar||'', paid}); }); }catch(e){}
@@ -9787,6 +9787,9 @@ function lvContenu(items){
 }
 // le bon a changé après la création du colis : ce que le colis doit devenir
 function lvEcart(c){
+  if(c && c.trvId){ const v = trvVente(c); if(!v || v.retourTissu || ['delivered','returned','cancelled'].indexOf(c.status)>=0) return null;
+    const ref = c.majBonLe || c.createdLe || '', lm = (v.modifs||[]).concat(v.paiements||[]).map(x=>String(x.le||'')).sort().slice(-1)[0]||'', price = Math.min(150000, trvReste(v)), liste = trvListe(v), change = lm>String(ref);
+    const art = change && liste!==c.product_list, prixDiff = change && price!==Math.round(trNum(c.price)); return art || prixDiff ? {b:{no:v.ref}, items:[], n:trVenteLignes(v).filter(l=>trNum(l.qte)>0).length, price, decl:Math.min(150000, trvTotal(v)), liste, art, prixDiff} : null; }
   const b = lvBL(c); if(!b || b.annule || b.retourTotal || c.restocked || ['delivered','returned','cancelled'].indexOf(c.status)>=0) return null;
   const items = (b.lignes||[]).map(l=>({varId:l.varId, prodId:l.prodId, nom:l.nom, label:l.label, qte:trNum(l.qte), prix:trNum(l.prix)})), n = items.reduce((a,l)=>a+l.qte,0);
   const price = Math.min(150000, Math.round(blReste(b))), decl = Math.min(150000, Math.round(trNum(b.total))); const lm = (b.modifs||[]).slice(-1)[0], ref = c.majBonLe || c.createdLe || '';
@@ -9997,10 +10000,11 @@ function lvFromBL(b){
 }
 // ---- formulaire colis ----
 function renderLvModal(){
-  const M = view.lvModal, d = M.data, geo = lvGeo(), reg = LV().lvReg;
+  const M = view.lvModal, d = M.data, geo = lvGeo(), reg = LV().lvReg; trvGeo(M, geo);
   const overlay = el('<div class="modal-overlay"></div>'); const m = el('<div class="modal lv-modal" style="max-width:780px;"></div>'); overlay.appendChild(m);
-  m.appendChild(el('<h2>'+(M.mode==='edit' ? '✎ Modifier le colis '+esc(d.ref) : '🚚 Nouveau colis Yalidine')+(d.blNo?' <small>(depuis '+esc(d.blNo)+')</small>':'')+'</h2>'));
+  m.appendChild(el('<h2>'+(M.mode==='edit' ? '✎ Modifier le colis '+esc(d.ref) : '🚚 Nouveau colis Yalidine')+(d.blNo || d.trvNo?' <small>(depuis '+esc(d.blNo || d.trvNo)+')</small>':'')+'</h2>'));
   if(!geo){ m.appendChild(el('<div class="bk-off">'+(view.smk.lvGeoErr ? esc(view.smk.lvGeoErr) : (view.smk.lvGeoBusy ? 'Chargement des wilayas, communes et bureaux Yalidine…' : 'Chargement…'))+'</div>')); if(!view.smk.lvGeoBusy && !view.smk.lvGeoErr) setTimeout(()=>lvLoadGeo(), 0); }
+  if(d.trvId) m.appendChild(el('<div class="lv-note">'+trvAide(M)+'</div>'));
   const g = el('<div class="sm-bl-grid lv-grid"></div>'); m.appendChild(g);
   const inp = (lab, k, o)=>{ o = o||{}; const w = el('<div'+(o.full?' style="grid-column:1/-1"':'')+'><label>'+lab+'</label></div>'); const i = document.createElement(o.area?'textarea':'input'); if(o.type) i.type = o.type; if(o.ph) i.placeholder = o.ph; if(o.area) i.rows = 2; i.value = d[k]==null?'':d[k]; i.setAttribute('data-k', k); i.oninput = ()=>{ d[k] = i.value; if(o.on) o.on(); }; w.appendChild(i); g.appendChild(w); return i; };
   inp('Prénom *','firstname'); inp('Nom','familyname'); inp('Téléphone *','phone',{type:'tel', ph:'05… / 06… / 07…'}); inp('2e téléphone','phone2',{type:'tel'});
@@ -10030,12 +10034,12 @@ function renderLvModal(){
       else { const fee = lvFeeFor(f, d.commune_id, d.is_stopdesk); d.delivery_fee = fee; fb.innerHTML = 'Frais de livraison Yalidine : <b>'+(fee!=null?fmtDA(fee):'—')+'</b>'+(f.retour_fee!=null?' · retour '+fmtDA(f.retour_fee):''); } }
     else fb.innerHTML = 'Choisis la wilaya et la commune pour voir les frais de livraison.'; }
   // bon de livraison relié
-  if(!d.blId && !(d.items||[]).length){ const w = el('<div class="lv-lien" style="grid-column:1/-1"><label>Bon de livraison de ce colis <small>(pour que le stock revienne tout seul en cas de retour)</small></label></div>');
+  if(!d.blId && !d.trvId && !(d.items||[]).length){ const w = el('<div class="lv-lien" style="grid-column:1/-1"><label>Bon de livraison de ce colis <small>(pour que le stock revienne tout seul en cas de retour)</small></label></div>');
     w.appendChild(lvBLSelect(d, b=>{ lvLier(d, b); if(!String(d.firstname||'').trim()){ const q = String(b.clientNom||'').trim().split(/\s+/); d.firstname = q[0]||''; d.familyname = q.slice(1).join(' '); } if(!String(d.product_list||'').trim()) d.product_list = lvContenu(d.items);
       if(!trNum(d.price)) d.price = Math.min(150000, Math.round(blReste(b))); if(!trNum(d.declared_value)) d.declared_value = Math.min(150000, Math.round(trNum(b.total))); render(); })); g.appendChild(w); }
   else if(d.blId && d.blLie){ const w = el('<div class="lv-lien" style="grid-column:1/-1"><label>Bon de livraison : <b>'+esc(d.blNo)+'</b> </label></div>'); w.appendChild(trBtn('✕ Détacher', ()=>{ d.blId = ''; d.blNo = ''; d.items = []; d.noStock = false; d.blLie = false; render(); })); g.appendChild(w); }
   // articles
-  { const w = el('<div class="lv-items" style="grid-column:1/-1"><label>Articles'+(d.noStock?' (déjà sortis du stock par le BL)':' (sortent du stock à l’envoi)')+'</label></div>'); g.appendChild(w);
+  if(!d.trvId){ const w = el('<div class="lv-items" style="grid-column:1/-1"><label>Articles'+(d.noStock?' (déjà sortis du stock par le BL)':' (sortent du stock à l’envoi)')+'</label></div>'); g.appendChild(w);
     const map = smDispoMap();
     (d.items||[]).forEach((l,i)=>{ const r = el('<div class="lv-item"><span><b>'+esc(l.nom)+'</b> '+esc(l.label||'')+(d.noStock?'':' <small>('+Math.max(0,map[l.varId]||0)+' en stock)</small>')+'</span></div>');
       const q = document.createElement('input'); q.type = 'number'; q.min = '1'; q.value = l.qte; q.oninput = ()=>{ l.qte = Math.max(1, Math.floor(trNum(q.value))||1); if(!d.noStock){ const st = Math.max(0, map[l.varId]||0); if(l.qte>st){ l.qte = Math.max(1, st); q.value = l.qte; showToast('⚠ Stock disponible : '+st+' seulement'); } } }; r.appendChild(q);
@@ -10064,7 +10068,7 @@ function renderLvModal(){
     [['freeshipping','Livraison gratuite pour le client (frais payés par DJEBS)'],['do_insurance','Assurance'],['has_exchange','Échange (récupérer un article chez le client)']].forEach(([k,l])=>{ const c = el('<label><input type="checkbox"'+(d[k]?' checked':'')+'> '+l+'</label>'); c.querySelector('input').onchange = e=>{ d[k] = e.target.checked; render(); }; w.appendChild(c); });
     g.appendChild(w); }
   if(d.has_exchange) inp('Article à récupérer','product_to_collect',{full:true});
-  inp('Poids (kg)','weight',{type:'number'}); inp('Note interne','note');
+  inp('Poids (kg)','weight',{type:'number'}); if(d.trvId){ inp('Longueur (cm)','length',{type:'number'}); inp('Largeur (cm)','width',{type:'number'}); inp('Hauteur (cm)','height',{type:'number'}); } inp('Note interne','note');
   if(d.error) m.appendChild(el('<div class="bk-off">Dernier refus de Yalidine : '+esc(d.error)+'</div>'));
   const a = el('<div class="actions"></div>'); m.appendChild(a);
   const close = ()=>{ view.lvModal = null; render(); };
@@ -10075,10 +10079,10 @@ function renderLvModal(){
     if(d.is_stopdesk && !d.stopdesk_id){ alert('Choisis le bureau Yalidine.'); return false; }
     if(!String(d.product_list||'').trim()){ alert('Écris le contenu du colis.'); return false; }
     d.price = Math.round(trNum(d.price)); d.declared_value = Math.round(trNum(d.declared_value) || d.price); if(!(d.price>0) && !confirm('Prix de la commande = 0 DA : Yalidine n’encaissera rien chez le client. Continuer quand même ?')) return false; if(d.price>150000 || d.declared_value>150000){ alert('Montant maximum : 150 000 DA (limite Yalidine).'); return false; }
-    if(!d.blId && !(d.items||[]).length && !confirm('⚠ Ce colis n’a ni bon de livraison ni article.\n\nSi le colis revient, l’application ne pourra PAS remettre le stock.\n\nContinuer quand même ?')) return false;
+    if(!d.blId && !d.trvId && !(d.items||[]).length && !confirm('⚠ Ce colis n’a ni bon de livraison ni article.\n\nSi le colis revient, l’application ne pourra PAS remettre le stock.\n\nContinuer quand même ?')) return false;
     if(!d.noStock){ const map = smDispoMap(); const bad = (d.items||[]).find(l=>trNum(l.qte) > (map[l.varId]||0)); if(bad){ alert('Stock insuffisant : '+bad.nom+' '+(bad.label||'')+' ('+Math.max(0,map[bad.varId]||0)+' en stock).'); return false; } }
     return true; };
-  const store = ()=>{ if(!d.ref) d.ref = lvNextRef(); const L = lvColis(); const i = L.findIndex(x=>x.id===d.id); if(i>=0) L[i] = d; else { lvEvent(d, d.blNo ? 'Colis créé depuis '+d.blNo : 'Colis créé'); L.push(d); } return L.find(x=>x.id===d.id); };
+  const store = ()=>{ if(d.trvId && M.mode==='create' && view.trico){ view.trico.vtab = 'colis'; view.trico.colF = 'encours'; } if(!d.ref) d.ref = lvNextRef(); const L = lvColis(); const i = L.findIndex(x=>x.id===d.id); if(i>=0) L[i] = d; else { lvEvent(d, d.blNo || d.trvNo ? 'Colis créé depuis '+(d.blNo || d.trvNo) : 'Colis créé'); L.push(d); } return L.find(x=>x.id===d.id); };
   const sv = el('<button class="btn">Enregistrer (à confirmer par appel)</button>'); sv.onclick = ()=>{ if(!valid()) return; store(); view.lvModal = null; saveState('Colis '+d.ref+' enregistré'); }; a.appendChild(sv);
   const go = el('<button class="btn primary">'+(lvNbP(d)>1 ? '📦×'+lvNbP(d)+' Enregistrer et créer les '+lvNbP(d)+' colis' : '🚚 Enregistrer et envoyer à Yalidine')+'</button>'); go.onclick = async ()=>{ if(!valid()) return; const c = store(); if(LV_PRE.indexOf(c.status)>=0){ c.status = 'confirmed'; if(!c.confirmed_at) c.confirmed_at = psNow(); } view.lvModal = null; render(); await lvSend(c); }; a.appendChild(go);
   return overlay;
@@ -10101,20 +10105,20 @@ function lvRow(c, mode){
     if(['preparation','transit','out_for_delivery','failed'].indexOf(c.status)>=0) acts.push(trBtn('↻', ()=>lvSync([c])));
     if(mode==='suivi' && c.status==='preparation' && !(c.pieces||[]).length) acts.push(trBtn(lvNbP(c)>1 ? '📦×'+lvNbP(c)+' Numéros des colis' : '📦 Plusieurs colis', ()=>lvPlusieurs(c), lvNbP(c)>1));
     if(mode==='suivi' && adm) acts.push(trBtn('Annuler', ()=>lvCancel(c)));
-    if(mode==='livres' && adm){ const b = trBtn(c.cod_settled ? '✓ Payé par Yalidine' : '💰 Marquer payé par Yalidine', ()=>{ c.cod_settled = !c.cod_settled; c.cod_settled_at = c.cod_settled ? psNow() : ''; saveState('Colis '+c.ref+(c.cod_settled?' : payé par Yalidine':' : paiement Yalidine retiré')); }, !c.cod_settled); acts.push(b); }
+    if(mode==='livres' && adm){ const b = trBtn(c.cod_settled ? '✓ Payé par Yalidine' : '💰 Marquer payé par Yalidine', ()=>{ c.cod_settled = !c.cod_settled; c.cod_settled_at = c.cod_settled ? psNow() : ''; if(c.trvId) trvPayeYal(c, c.cod_settled); saveState('Colis '+c.ref+(c.cod_settled?' : payé par Yalidine':' : paiement Yalidine retiré')); }, !c.cod_settled); acts.push(b); }
     if(mode==='retours' && c.status==='returned' && !lvRendu(c.last_status) && !c.restocked) acts.push(trBtn('↻', ()=>lvSync([c])));
     if(mode==='retours' && lvARemettre(c)) acts.push(trBtn('↩ Remettre en stock ('+lvARemettre(c)+')', ()=>{ const k = lvARemettre(c); if(!k) return; if(!confirm('Les articles du colis '+c.ref+' sont au magasin ?\n\n'+k+' article(s) reviennent dans le stock.'+(c.blId?'\nLe bon '+c.blNo+' passe en « Retour » (paiement annulé).':''))) return; const n = lvRemettre(c, 'Retour colis '+c.ref); saveState('Retour '+c.ref+' : '+n+' article(s) remis en stock'); }, true));
     if(mode==='retours' && adm) acts.push(trBtn('🗑', ()=>lvDelete(c)));
   }
   if(c.ancien && c.ancienSuppr!==c.ancien && adm) acts.push(trBtn('🗑 '+c.ancien, ()=>lvAncienSuppr(c)));
-  const sansBon = !c.blId && !(c.items||[]).length && ['delivered','cancelled'].indexOf(c.status)<0;
+  const sansBon = !c.blId && !c.trvId && !(c.items||[]).length && ['delivered','cancelled'].indexOf(c.status)<0;
   if(sansBon) acts.push(lvBLSelect(c, b=>lvLierColis(c, b)));
   if(c.blLie && !c.restocked && c.status!=='delivered') acts.push(trBtn('Détacher du bon', ()=>lvDelier(c)));
-  const ec = lvEcart(c); if(ec) acts.push(trBtn(busy ? '⏳ Mise à jour…' : '↻ Mettre comme le bon', ()=>{ if(!busy) lvMajBon(c); }, true));
-  const stk = (ec ? '<br><small style="color:#E0392D;font-weight:800">⚠ le bon a changé : '+ec.n+' pcs · '+fmtDA(ec.price)+'</small>' : '')+(c.restocked ? '<br><small style="color:#1E7A34;font-weight:800">✅ stock revenu</small>' : (sansBon ? '<br><small style="color:#E0392D;font-weight:800">⚠ sans bon : le stock ne reviendra pas</small>' : (c.status==='returned' && lvARemettre(c) ? '<br><small style="color:#E0392D;font-weight:800">⏳ stock pas encore revenu</small>' : '')));
+  const ec = lvEcart(c); if(ec) acts.push(trBtn(busy ? '⏳ Mise à jour…' : (c.trvId ? '↻ Mettre comme la vente' : '↻ Mettre comme le bon'), ()=>{ if(!busy) lvMajBon(c); }, true));
+  const stk = (ec ? '<br><small style="color:#E0392D;font-weight:800">⚠ '+(c.trvId ? 'la vente a changé : ' : 'le bon a changé : '+ec.n+' pcs · ')+fmtDA(ec.price)+'</small>' : '')+(c.restocked ? '<br><small style="color:#1E7A34;font-weight:800">✅ stock revenu</small>' : (sansBon ? '<br><small style="color:#E0392D;font-weight:800">⚠ sans bon : le stock ne reviendra pas</small>' : (c.status==='returned' && lvARemettre(c) ? '<br><small style="color:#E0392D;font-weight:800">⏳ stock pas encore revenu</small>' : '')));
   const hist = st.lvOpen===c.id ? '<div class="yal-hist">'+((c.histo||[]).length ? c.histo.map(h=>'<div><b>'+esc(h.status||'')+'</b>'+(h.reason?' · '+esc(h.reason):'')+'<span>'+esc(h.app ? fmtDT(h.date) : (h.date||''))+(h.centre||h.wilaya?' · '+esc([h.centre, h.commune, h.wilaya].filter(Boolean).join(', ')):'')+'</span></div>').join('') : '<div>Pas encore d’historique : clique ↻.</div>')+'</div>' : '';
   const calls = (c.calls||[]).length ? '<br><small>'+c.calls.length+' appel(s)'+(c.attempts?' · '+c.attempts+' sans réponse':'')+'</small>' : '';
-  return ['<b class="sm-bl-no">'+esc(c.ref)+'</b>'+((c.pieces||[]).length>1 ? '<br><span class="prep-pl" style="--pb:#FFC933;--pc:#001D51">📦 '+c.pieces.length+' colis</span>'+(c.groupe?'<br><small>'+esc(c.groupe)+'</small>':'')+c.pieces.map((p,i)=>'<br><small><b>'+(i+1)+'/'+c.pieces.length+'</b> '+esc(p.tracking)+(p.status?' · <b>'+esc(p.status)+'</b>':'')+'</small>').join('') : (c.tracking?'<br><small>'+esc(c.tracking)+'</small>'+(lvGroupeOuvert(c)?'<br><small style="color:#E0392D;font-weight:800">📦 '+lvNbP(c)+' colis prévus, un seul chez Yalidine</small>':''):(lvNbP(c)>1?'<br><small><b>📦 '+lvNbP(c)+' colis prévus</b><br>numéros cherchés tout seuls</small>':'')))+(c.ancien && c.ancienSuppr!==c.ancien ? '<br><small style="color:#E0392D;font-weight:800">⚠ supprime '+esc(c.ancien)+' chez Yalidine</small>' : '')+(c.blNo?'<br><small>'+esc(c.blNo)+'</small>':'')+stk+(c.error && !c.tracking?'<br><small style="color:#E0392D">'+esc(c.error)+'</small>':''),
+  return ['<b class="sm-bl-no">'+esc(c.ref)+'</b>'+((c.pieces||[]).length>1 ? '<br><span class="prep-pl" style="--pb:#FFC933;--pc:#001D51">📦 '+c.pieces.length+' colis</span>'+(c.groupe?'<br><small>'+esc(c.groupe)+'</small>':'')+c.pieces.map((p,i)=>'<br><small><b>'+(i+1)+'/'+c.pieces.length+'</b> '+esc(p.tracking)+(p.status?' · <b>'+esc(p.status)+'</b>':'')+'</small>').join('') : (c.tracking?'<br><small>'+esc(c.tracking)+'</small>'+(lvGroupeOuvert(c)?'<br><small style="color:#E0392D;font-weight:800">📦 '+lvNbP(c)+' colis prévus, un seul chez Yalidine</small>':''):(lvNbP(c)>1?'<br><small><b>📦 '+lvNbP(c)+' colis prévus</b><br>numéros cherchés tout seuls</small>':'')))+(c.ancien && c.ancienSuppr!==c.ancien ? '<br><small style="color:#E0392D;font-weight:800">⚠ supprime '+esc(c.ancien)+' chez Yalidine</small>' : '')+(c.blNo?'<br><small>'+esc(c.blNo)+'</small>':'')+(c.trvNo?'<br><small>🧵 vente tissu <b>'+esc(c.trvNo)+'</b></small>':'')+stk+(c.error && !c.tracking?'<br><small style="color:#E0392D">'+esc(c.error)+'</small>':''),
     cli, dest, esc(c.product_list||'—'), '<b>'+fmtDA(c.price)+'</b>'+(c.delivery_fee!=null?'<br><small>+ frais '+fmtDA(c.delivery_fee)+(c.freeshipping?' (DJEBS)':'')+'</small><br><small>client : <b>'+fmtDA(trNum(c.price)+(c.freeshipping?0:trNum(c.delivery_fee)))+'</b></small>':''),
     lvPill(c)+calls+(c.last_reason?'<br><small>'+esc(c.last_reason)+'</small>':'')+hist, trActions(acts)];
 }
@@ -10139,12 +10143,12 @@ function smPanelYal(panel){
   if(!reg.fromId && adm) body.appendChild(el('<div class="bk-off">⚙ Choisis d’abord la wilaya de départ des colis dans l’onglet Réglages.</div>'));
   const qq = normName(st.lvQ||'');
   let list = L.filter(c=>t==='colis' ? LV_PRE.indexOf(c.status)>=0 : t==='suivi' ? ['preparation','transit','out_for_delivery','failed'].indexOf(c.status)>=0 : t==='livres' ? c.status==='delivered' : ['returned','cancelled'].indexOf(c.status)>=0)
-    .filter(c=>!qq || normName([c.ref, lvTracks(c).join(' '), c.firstname, c.familyname, c.phone, c.blNo, c.wilaya_name, c.commune_name].join(' ')).indexOf(qq)>=0);
+    .filter(c=>!qq || normName([c.ref, lvTracks(c).join(' '), c.firstname, c.familyname, c.phone, c.blNo, c.trvNo, c.wilaya_name, c.commune_name].join(' ')).indexOf(qq)>=0);
   if(t==='colis'){ st.lvSub = st.lvSub || ''; const sf = el('<div class="bl-etats"><span>Statut :</span></div>'); [['','Tous'],['new','Nouvelles'],['callback','À rappeler'],['confirmed','Confirmées']].forEach(([k,l])=>{ const n = k ? list.filter(c=>c.status===k).length : list.length; const b = el('<button type="button" class="bl-etat-b'+(st.lvSub===k?' on':'')+'">'+l+' <i>'+n+'</i></button>'); b.onclick = ()=>{ st.lvSub = k; render(); }; sf.appendChild(b); }); body.appendChild(sf); if(st.lvSub) list = list.filter(c=>c.status===st.lvSub); }
   if(t==='livres'){ const liv = L.filter(c=>c.status==='delivered'); const tot = liv.reduce((a,c)=>a+trNum(c.price),0), pay = liv.filter(c=>c.cod_settled).reduce((a,c)=>a+trNum(c.price),0);
     body.appendChild(el('<div class="sm-mini"><div><b>'+liv.length+'</b><span>Colis livrés</span></div><div><b>'+fmtDA(tot)+'</b><span>Encaissé par Yalidine</span></div><div><b>'+fmtDA(pay)+'</b><span>Déjà payé à DJEBS</span></div><div class="'+(tot-pay>0?'cx-alert':'')+'"><b>'+fmtDA(tot-pay)+'</b><span>Reste à recevoir de Yalidine</span></div></div>')); }
   list = list.slice().sort((a,b)=>String(b.sent_at||b.createdLe).localeCompare(String(a.sent_at||a.createdLe)));
-  if(!list.length){ trEmpty(body, t==='colis' ? 'Aucun colis à confirmer. Clique « + Nouveau colis » (ou « 🚚 Colis Yalidine » dans un bon de livraison).' : 'Aucun colis ici.'); return; }
+  if(!list.length){ trEmpty(body, t==='colis' ? 'Aucun colis à confirmer. Clique « + Nouveau colis » (ou « 🚚 Colis Yalidine » dans un bon de livraison ou une vente tissu).' : 'Aucun colis ici.'); return; }
   { const tw = trTable(['Colis','Client','Destination','Contenu','Montant','Statut',''], list.slice(0, 300).map(c=>lvRow(c, t))); tw.classList.add('lv-wrap'); body.appendChild(tw); }
 }
 function lvPanelReglages(panel){
@@ -10786,7 +10790,7 @@ function prodPieces(pid, per){
 // points ventes Tricotage : X points par kg de tissu vendu, pour celui qui fait la vente (tous les comptes qui ont accès à la vente tissu)
 function trVentePts(pid, per){
   per = per || 'mois'; const r = {kg:0, n:0, points:0};
-  try{ TR().ventes.forEach(v=>{ if(v.par!==pid || v.annule) return; if(!smInPeriod(String(v.date||'').length===10 ? v.date+'T12:00:00' : (v.creeLe||''), per)) return; r.kg += trNum(v.qte); r.n++; }); }catch(e){}
+  try{ TR().ventes.forEach(v=>{ if(v.par!==pid || v.annule || v.retourTissu) return; if(!smInPeriod(String(v.date||'').length===10 ? v.date+'T12:00:00' : (v.creeLe||''), per)) return; r.kg += trNum(v.qte); r.n++; }); }catch(e){}
   r.kg = Math.round(r.kg*100)/100; r.points = smPtsVendeur(r.kg); return r;
 }
 function trVendeurRole(p){ return !!(p && (hasRole(p,'tricotage') || allowedTri(p).indexOf('vente')>=0 || TR().ventes.some(v=>v.par===p.id))); }
@@ -10914,7 +10918,7 @@ function prepDocs(){
   (s.ventes||[]).forEach(v=>{ if(v.annulee || !(ok(v.date) || v.prep)) return; const L = (v.lignes||[]).map((l,i)=>Object.assign({}, l, {qte:trNum(l.qte)-smDejaRetourne(v,i)})); const c = v.clientId ? (s.clients||[]).find(z=>z.id===v.clientId) : null;
     const x = {k:'v', doc:v, key:'v:'+v.id, ref:v.ref, date:v.date, client:v.clientNom||(c?c.nom:'')||'Client comptoir', tel:c?c.tel||'':'', cas:'cpt', par:v.vendeurId||'', note:v.note||'', col:null, lignes:prepLignes(L)}; if(x.lignes.length) out.push(x); });
   CW().forEach(w=>{ if(w.statut!=='confirmee' || !(ok(w.confirmeLe||w.date) || w.prep)) return; const L = (w.lignes||[]).map(l=>Object.assign({}, l, {qte:l.sorti!=null ? l.sorti : l.qte})); const x = {k:'w', doc:w, key:'w:'+w.id, ref:w.ref, date:w.confirmeLe||w.date, client:w.societe||w.nom||'', tel:w.tel||'', cas:'web', par:w.confirmePar||'', note:w.note||'', col:null, lignes:prepLignes(L)}; if(x.lignes.length) out.push(x); });
-  cols.forEach(c=>{ if(c.blId || c.status==='cancelled' || c.status==='new' || c.status==='callback' || !(ok(c.createdLe) || c.prep)) return; out.push({k:'c', doc:c, key:'c:'+c.id, ref:c.ref, date:c.sent_at||c.confirmed_at||c.createdLe, client:[c.firstname,c.familyname].filter(Boolean).join(' '), tel:c.phone||'', cas:'col', par:c.par||'', note:[c.product_list, c.note].filter(Boolean).join(' — '), col:c, lignes:prepLignes(c.items)}); });
+  cols.forEach(c=>{ if(c.blId || c.trvId || c.status==='cancelled' || c.status==='new' || c.status==='callback' || !(ok(c.createdLe) || c.prep)) return; out.push({k:'c', doc:c, key:'c:'+c.id, ref:c.ref, date:c.sent_at||c.confirmed_at||c.createdLe, client:[c.firstname,c.familyname].filter(Boolean).join(' '), tel:c.phone||'', cas:'col', par:c.par||'', note:[c.product_list, c.note].filter(Boolean).join(' — '), col:c, lignes:prepLignes(c.items)}); });
   try{ const pris = new Set(); (s.ventes||[]).concat(CW()).concat(cols).forEach(d=>{ if(d.persoId) pris.add(d.persoId); });
     PS().jobs.forEach(j=>{ if(j.blId || j.cmdId || j.venteId || j.cwId || j.colId || j.crId || j.auto==='crea' || pris.has(j.id) || j.cwAnnule || psAnn(j) || !String(j.article||'').trim() || !(ok(j.creeLe||j.date) || j.prep)) return;
       out.push({k:'p', doc:j, key:'p:'+j.id, ref:j.ref, date:j.creeLe||j.date, client:j.client||'', tel:j.clientTel||'', cas:'pers', par:j.creePar||'', col:null, lignes:[], nb:trNum(j.quantite), note:[trNum(j.quantite)+' pcs '+j.article, j.couleurSupport, j.notes].filter(Boolean).join(' — ')}); }); }catch(e){}
@@ -11035,7 +11039,7 @@ function prepInfos(x){ return (x.k==='p' ? '<span class="prep-ps">🎨 '+esc(psT
 const RT_TABS = [['recu','📦 Rendus par Yalidine : à contrôler','#FF8A80'],['route','🚚 Retours en route','#FFC933'],['fait','✅ Retours faits','#37D6A5']];
 function rtItems(){
   const out = [], vusT = new Set(), vusB = new Set();
-  lvColis().forEach(c=>{ lvTracks(c).forEach(t=>vusT.add(yalNorm(t))); if(c.blId) vusB.add(c.blId); if(LV_PRE.indexOf(c.status)>=0) return;
+  lvColis().forEach(c=>{ lvTracks(c).forEach(t=>vusT.add(yalNorm(t))); if(c.blId) vusB.add(c.blId); if(LV_PRE.indexOf(c.status)>=0 || c.trvId) return;
     const b = lvBL(c), retour = c.status==='returned', annY = c.status==='cancelled' && !c.blId && !!c.stockOut && !c.noStock && !c.restocked;
     const fait = !!(c.restocked || c.retourRecu || (b && (b.retourTotal || b.annule)));
     out.push({key:'c:'+c.id, k:'c', doc:c, b, ref:c.ref, tracks:lvTracks(c), client:[c.firstname,c.familyname].filter(Boolean).join(' ')||(b?b.clientNom:'')||'', tel:c.phone||'', ville:[c.commune_name,c.wilaya_name].filter(Boolean).join(', '), statut:c.last_status||(LV_ST[c.status]||[''])[0], date:c.returned_at||c.last_date||c.sent_at||c.createdLe||'',
@@ -11075,7 +11079,7 @@ function rtPanel(panel){
   bar.appendChild(trBtn(st.lvSyncBusy ? '⏳ Vérification…' : '↻ Vérifier chez Yalidine', ()=>{ if(!st.lvSyncBusy) lvSync(lvASuivre()); })); panel.appendChild(bar);
   const qq = normName(f.q||''), qt = yalNorm(f.q||''); let L = qq ? all.filter(x=>normName([x.ref, x.client, x.tel, x.b && x.b.no, x.b && x.b.noAncien].concat(x.tracks).filter(Boolean).join(' ')).indexOf(qq)>=0 || x.tracks.some(t=>yalNorm(t).indexOf(qt)>=0)) : all.filter(x=>x.et===f.tab);
   L.sort((a,b)=>String((b.doc.retourRecu||{}).le||b.date).localeCompare(String((a.doc.retourRecu||{}).le||a.date)));
-  if(!L.length) trEmpty(panel, qq ? 'Aucun colis trouvé.' : ({recu:'✓ Aucun retour à contrôler.', route:'Aucun retour en route.', fait:'Aucun retour fait pour le moment.'})[f.tab]);
+  if(!L.length) trEmpty(panel, qq ? (lvColis().some(c=>c.trvId && (normName([c.ref, c.firstname, c.familyname, c.phone, c.trvNo].join(' ')).indexOf(qq)>=0 || lvTracks(c).some(t=>yalNorm(t).indexOf(qt)>=0))) ? 'C’est un colis de tissu : son retour se valide dans Tricotage → Vente tissu fini.' : 'Aucun colis trouvé.') : ({recu:'✓ Aucun retour à contrôler.', route:'Aucun retour en route.', fait:'Aucun retour fait pour le moment.'})[f.tab]);
   const g = el('<div class="prep-list"></div>'); L.slice(0,150).forEach(x=>{ const n = rtLignes(x).reduce((a,l)=>a+trNum(l.qte),0), r = x.doc.retourRecu, col = (RT_TABS.find(t=>t[0]===x.et)||['','','#8EC5FF'])[2];
     const c = el('<button type="button" class="prep-card" data-rtk="'+esc(x.key)+'" style="--pb:'+col+'"><span class="r1"><b>'+esc(x.b?x.b.no:x.ref)+'</b><span>'+esc(x.tracks.join(' · '))+'</span></span><span class="cl">'+esc(x.client||'—')+'</span>'+(x.b?'<span class="prep-par">👤 '+esc(crPersonName(x.b.par)||'inconnu')+'</span>':'')+'<span>📍 '+esc(x.statut||'statut inconnu')+(x.ville?' · '+esc(x.ville):'')+'</span>'
       +(x.fait ? '<small class="okk">✓ '+(r ? r.bon+' / '+r.att+' pièce(s) remises · '+esc(crPersonName(r.par)||'')+' · '+esc(fmtDT(r.le)) : (x.b && x.b.annule ? 'bon annulé : rien à remettre' : 'retour déjà fait sur le bon'))+'</small>' : (x.sansBon ? '<small class="al">⚠ pas relié à un bon de livraison</small>' : '<span class="r2"><b>'+n+'</b> pièce'+(n>1?'s':'')+(x.livre?' · livré':(x.et==='recu'?' à contrôler':''))+'</span>'))+'</button>');
@@ -17406,8 +17410,74 @@ function trPanelStock(panel){
 }
 
 // ---- Vente tissu fini ----
+// ===================== COLIS YALIDINE DE LA VENTE TISSU : colis.trvId = vente (VT…). Le tissu est déjà sorti du stock par la vente. =====================
+function trvCols(v){ return lvColis().filter(c=>c.trvId===v.id); }
+function trvColActif(v){ return trvCols(v).filter(c=>c.status!=='cancelled' && c.status!=='returned').slice(-1)[0] || null; }
+function trvVente(c){ return c && c.trvId ? TR().ventes.find(v=>v.id===c.trvId) || null : null; }
+function trvTotal(v){ return Math.round(trNum(v.qte)*trNum(v.prixKg)); }
+function trvReste(v){ return Math.max(0, trvTotal(v)-Math.round(trNum(v.paye))); }
+function trvRlx(v){ return trVenteLignes(v).reduce((a,l)=>a+trNum(l.rouleaux),0); }
+function trvListe(v){ const L = trVenteLignes(v).filter(l=>trNum(l.qte)>0), r = trvRlx(v), t = 'Tissu '+(r ? r+' rouleau'+(r>1?'x':'')+' ' : '')+trKg(v.qte)+' : '+L.map(l=>[l.tissu, l.couleur, trKg(l.qte)].filter(Boolean).join(' ')).join(', '); return t.length>150 ? t.slice(0,147)+'...' : t; }
+function trvColVoit(c){ const v = trvVente(c); return !!c.trvId && ((v && mienTr(v)) || c.par===view.personId || view.role==='admin'); }
+function trvColis(v){
+  view.smk = view.smk || {open:''}; if(v.retourTissu) return; const a = trvColActif(v); if(a){ alert('Cette vente a déjà le colis '+a.ref+'.'); return; }
+  const d = lvBlank(), p = String(v.client||'').trim().split(/\s+/), cl = TR().clients.find(x=>normName(x.nom)===normName(v.client)) || {};
+  d.firstname = p[0]||''; d.familyname = p.slice(1).join(' '); d.phone = String(v.clientTel||cl.tel||'').split(/[\/,;]/)[0].replace(/\D/g,''); d.address = v.clientAdresse||cl.adresse||'';
+  d.trvId = v.id; d.trvNo = v.ref; d.noStock = true; d.product_list = trvListe(v); d.weight = Math.max(1, Math.ceil(trNum(v.qte)));
+  const rs = trvReste(v); d.price = Math.min(150000, rs); d.declared_value = Math.min(150000, trvTotal(v));
+  view.lvModal = {data:d, mode:'create', trv:{w:parseInt(v.clientWilaya||cl.wilaya||'',10)||0, c:String(v.clientCommune||cl.commune||'').trim(), rs, rlx:trvRlx(v), fait:false}}; render();
+}
+// la wilaya et la commune écrites dans la vente sont retrouvées dans la liste de Yalidine
+function trvGeo(M, geo){
+  const T = M.trv, d = M.data; if(!T || T.fait || !geo) return; T.fait = true; if(d.wilaya_id) return;
+  const w = geo.wilayas.find(x=>Number(x.id)===T.w); if(!w) return; d.wilaya_id = w.id; d.wilaya_name = w.name;
+  const c = geo.communes.find(x=>String(x.w)===String(w.id) && x.ok && normName(x.name)===normName(T.c)); if(c){ d.commune_id = c.id; d.commune_name = c.name; } else T.non = T.c;
+}
+function trvAide(M){
+  const T = M.trv, d = M.data, L = []; if(T && T.rs>150000) L.push('⚠ Reste à payer : <b>'+fmtDA(T.rs)+'</b>. Yalidine encaisse 150 000 DA maximum par colis : le client doit payer le reste avant.');
+  if(T && T.non && !d.commune_id) L.push('⚠ La commune « '+esc(T.non)+' » n’existe pas sous ce nom chez Yalidine : choisis-la dans la liste.');
+  if(T && T.rlx>1 && lvNbP(d)<2) L.push('Cette vente a <b>'+T.rlx+' rouleaux</b>. Si tu envoies plusieurs colis, clique « + Ajouter le nombre de pièces ».');
+  L.push('Vérifie le <b>poids</b> et les <b>dimensions</b> du rouleau : un colis lourd ou grand peut coûter plus cher. Le prix exact arrive après l’envoi.');
+  return L.join('<br>');
+}
+// retour validé à la main : le tissu revient dans le stock, la vente ne compte plus, rien n'est effacé (avantRetour)
+function trvRetourPossible(v){ return !v.retourTissu && !trvColActif(v) && trvCols(v).length>0; }
+function trvRetour(v){
+  if(!trvRetourPossible(v)) return; const c = trvCols(v).slice(-1)[0], paye = trNum(v.paye);
+  if(!confirm('Le tissu de la vente '+v.ref+' ('+(v.client||'')+') est revenu chez nous ?\n\n• '+trKg(v.qte)+' reviennent dans le stock de tissu\n• la vente ne compte plus dans les chiffres'+(paye>0?'\n• paiement à rendre au client : '+fmtDA(paye):'')+(c.status==='returned' && !lvRendu(c.last_status) ? '\n\n⚠ Yalidine dit que le colis n’est pas encore rendu.' : '')+'\n\nOK = j’ai reçu et vérifié le tissu.')) return;
+  v.avantRetour = {lignes:JSON.parse(JSON.stringify(trVenteLignes(v))), qte:v.qte, prixKg:v.prixKg, total:v.total, remise:v.remise, paye:v.paye, paiements:v.paiements||[]};
+  Object.assign(v, {lignes:[], qte:0, total:0, remise:0, paye:'', paiements:[], retourTissu:{le:psNow(), par:view.personId||'', colis:c.ref}});
+  c.restocked = psNow(); c.retourRecu = {le:psNow(), par:view.personId||'', trv:true}; lvEvent(c, 'Tissu revenu dans le stock'); saveState('Retour '+v.ref+' : tissu remis en stock');
+}
+function trvRetourDefaire(v){
+  if(view.role!=='admin' || !v.retourTissu || !v.avantRetour) return; if(!confirm('Enlever le retour de '+v.ref+' ?\n\nLe tissu ressort du stock et la vente compte à nouveau.')) return;
+  Object.assign(v, JSON.parse(JSON.stringify(v.avantRetour))); v.retourTissu = null; v.avantRetour = null; trvCols(v).forEach(c=>{ if(c.retourRecu && c.retourRecu.trv){ c.restocked = ''; c.retourRecu = null; lvEvent(c, 'Retour enlevé'); } }); saveState('Retour de '+v.ref+' enlevé');
+}
+// argent versé par Yalidine : le paiement est aussi noté sur la vente
+function trvPayeYal(c, oui){
+  const v = trvVente(c); if(!v) return; v.paiements = v.paiements || []; const i = v.paiements.findIndex(p=>p.yal===c.id);
+  if(oui){ const m = Math.min(Math.round(trNum(c.price)), trvReste(v)); if(i>=0 || !(m>0) || !confirm('Noter aussi le paiement de '+fmtDA(m)+' sur la vente '+v.ref+' ?')) return; v.paiements.push({le:psNow(), montant:m, par:view.personId||'', yal:c.id}); v.paye = Math.round((trNum(v.paye)+m)*100)/100; }
+  else if(i>=0){ const m = trNum(v.paiements[i].montant); v.paiements.splice(i,1); v.paye = Math.max(0, Math.round((trNum(v.paye)-m)*100)/100) || ''; }
+}
+function trvEtatTxt(v){
+  if(v.retourTissu) return '<br><span class="prep-pl" style="--pb:#FF5A4D;--pc:#fff">↩ RETOUR</span><br><small>'+esc(fmtDT(v.retourTissu.le))+(crPersonName(v.retourTissu.par)?' · '+esc(crPersonName(v.retourTissu.par)):'')+(v.avantRetour && trNum(v.avantRetour.paye)?' · à rendre '+fmtDA(v.avantRetour.paye):'')+'</small>';
+  const c = trvCols(v).slice(-1)[0]; return c ? '<br>'+lvPill(c)+'<br><small>🚚 '+esc(c.ref)+(c.tracking?' · '+esc(lvTracks(c).join(', ')):'')+'</small>' : '';
+}
+function trvTabs(body, VS){
+  view.smk = view.smk || {open:''}; const L = lvColis().filter(trvColVoit), n = L.filter(c=>LV_PRE.concat(LV_ENCOURS).indexOf(c.status)>=0).length, tb = el('<div class="prep-md trv-tabs"></div>');
+  [['ventes','🧵 Ventes'],['colis','🚚 Colis Yalidine'+(n?' ('+n+')':'')]].forEach(([k,l])=>{ const b = el('<button type="button" data-trv="'+k+'" class="'+((view.trico.vtab||'ventes')===k?'on':'')+'">'+l+'</button>'); b.onclick = ()=>{ view.trico.vtab = k; render(); }; tb.appendChild(b); }); body.appendChild(tb); return view.trico.vtab==='colis' ? L : null;
+}
+function trvPanelColis(body, L){
+  const st = view.smk, t = view.trico; lvAuto(); t.colF = t.colF || 'encours';
+  const G = {encours:c=>LV_PRE.concat(LV_ENCOURS).indexOf(c.status)>=0, livres:c=>c.status==='delivered', retours:c=>c.status==='returned' || c.status==='cancelled'};
+  const bar = el('<div class="bl-etats"></div>'); [['encours','À envoyer · en route'],['livres','Livrés'],['retours','Retours · annulés']].forEach(([k,l])=>{ const b = el('<button type="button" class="bl-etat-b'+(t.colF===k?' on':'')+'">'+l+' <i>'+L.filter(G[k]).length+'</i></button>'); b.onclick = ()=>{ t.colF = k; render(); }; bar.appendChild(b); });
+  bar.appendChild(trBtn(st.lvSyncBusy ? '⏳ Vérification…' : '↻ Actualiser', ()=>{ if(!st.lvSyncBusy) lvGroupeAuto(true).then(()=>lvSync(lvASuivre().filter(c=>c.trvId))); }, true)); body.appendChild(bar);
+  const X = L.filter(G[t.colF]).sort((a,b)=>String(b.sent_at||b.createdLe).localeCompare(String(a.sent_at||a.createdLe))); if(!X.length){ trEmpty(body, t.colF==='encours' ? 'Aucun colis. Dans « Ventes », clique « 🚚 Colis Yalidine » sur une vente.' : 'Aucun colis ici.'); return; }
+  const w = trTable(['Colis','Client','Destination','Contenu','Montant','Statut',''], X.slice(0,300).map(c=>lvRow(c, LV_PRE.indexOf(c.status)>=0 ? 'colis' : (LV_ENCOURS.indexOf(c.status)>=0 ? 'suivi' : (c.status==='delivered' ? 'livres' : 'retours'))))); w.classList.add('lv-wrap'); body.appendChild(w);
+}
 function trPanelVente(panel){
   const t = TR(), VS = t.ventes.filter(mienTr); const body = trSection(panel, 'Vente tissu fini');
+  { const L = trvTabs(body, VS); if(L){ trvPanelColis(body, L); return; } }
   const tot = VS.reduce((a,v)=>a+trNum(v.qte)*trNum(v.prixKg),0), paye = VS.reduce((a,v)=>a+trNum(v.paye),0);
   const kpi = el('<div class="kpi-row"></div>');
   kpi.appendChild(el('<div class="kpi"><div class="num" style="font-size:18px;">'+fmtDA(tot)+'</div><div class="label">Total ventes</div></div>'));
@@ -17426,9 +17496,9 @@ function trPanelVente(panel){
   body.appendChild(trTable(['Réf.','Date','Client','Articles','Qté','Prix moyen / kg','Total','Bénéfice','Payé','Reste',''], VS.slice().reverse().map(v=>{
     const total = trNum(v.qte)*trNum(v.prixKg), reste = total - trNum(v.paye); const b = trBenef(v);
     const arts = trVenteLignes(v).filter(l=>trNum(l.qte)>0).map(l=>'<div class="trv-art"><b>'+esc(l.tissu||'—')+'</b> '+esc(l.couleur||'')+(l.lotRef?' <span class="trv-lot">'+esc(l.lotRef)+'</span>':'')+(l.source==='ancien'?' <span class="trv-lot anc">'+esc(l.ancienRef||'')+' ancien</span>':'')+' · '+trKg(l.qte)+(trNum(l.rouleaux)?' · '+trNum(l.rouleaux)+' rlx':'')+' × '+fmtDA(l.prixKg)+'</div>').join('');
-    return ['<b>'+esc(v.ref)+'</b>', fmtDate(v.date), esc(v.client||'—'), arts || '—', trKg(v.qte), fmtDA(Math.round(trNum(v.prixKg)*100)/100)+(trNum(v.remise)?'<br><span style="font-size:11px">remise '+fmtDA(v.remise)+'</span>':''), '<b>'+fmtDA(total)+'</b>', '<b style="color:'+(b.benef>=0?'#1E7A34':'#E0392D')+'">'+fmtDA(b.benef)+'</b><br><span style="font-size:11px">'+b.marge.toFixed(1)+' %</span>', fmtDA(v.paye),
+    return ['<b>'+esc(v.ref)+'</b>'+trvEtatTxt(v), fmtDate(v.date), esc(v.client||'—'), arts || (v.avantRetour ? '<small>'+v.avantRetour.lignes.map(l=>esc(l.tissu||'')+' '+esc(l.couleur||'')+' · '+trKg(l.qte)).join('<br>')+'</small>' : '—'), trKg(v.qte), fmtDA(Math.round(trNum(v.prixKg)*100)/100)+(trNum(v.remise)?'<br><span style="font-size:11px">remise '+fmtDA(v.remise)+'</span>':''), '<b>'+fmtDA(total)+'</b>', '<b style="color:'+(b.benef>=0?'#1E7A34':'#E0392D')+'">'+fmtDA(b.benef)+'</b><br><span style="font-size:11px">'+b.marge.toFixed(1)+' %</span>', fmtDA(v.paye),
       '<b style="color:'+(reste>0.5?'#E0392D':'#1E7A34')+'">'+fmtDA(Math.max(0,reste))+'</b>',
-      trActions([trBtn('🖨 Bon', ()=>trVentePrint(v)), reste>0.5 ? trBtn('Encaisser', ()=>trVenteEncaisser(v), true) : null, trBtn('Modifier', ()=>{ view.tricoModal = {type:'vente', mode:'edit', data:trVenteDraft(JSON.parse(JSON.stringify(v)))}; render(); })])];
+      trActions(v.retourTissu ? [view.role==='admin' ? trBtn('Enlever le retour', ()=>trvRetourDefaire(v)) : null] : [trBtn('🖨 Bon', ()=>trVentePrint(v)), trvColActif(v) ? trBtn('🚚 Voir le colis', ()=>{ view.trico.vtab = 'colis'; view.trico.colF = trvColActif(v).status==='delivered' ? 'livres' : 'encours'; render(); }) : trBtn('🚚 Colis Yalidine', ()=>trvColis(v)), trvRetourPossible(v) ? trBtn('↩ Tissu revenu', ()=>trvRetour(v)) : null, reste>0.5 ? trBtn('Encaisser', ()=>trVenteEncaisser(v), true) : null, trBtn('Modifier', ()=>{ view.tricoModal = {type:'vente', mode:'edit', data:trVenteDraft(JSON.parse(JSON.stringify(v)))}; render(); })])];
   })));
 }
 
