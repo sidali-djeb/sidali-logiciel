@@ -2693,8 +2693,8 @@ const STATUS_CLASS = {
 };
 const DEPT_LABEL = {trace:"Tracé",decoupe:"Découpe",confection:"Confection",emballage:"Emballage",stock:"Stock"};
 const DEPT_COLOR = {trace:"#2F4858",decoupe:"#6B4226",confection:"#A8492E",emballage:"#8A6D3B",stock:"#3E5C76"};
-const APP_VERSION = 'Version 3.0.29';
-const APP_BUILD = 271;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
+const APP_VERSION = 'Version 3.0.30';
+const APP_BUILD = 272;   // numéro interne qui augmente à chaque mise en ligne (sert à l'alerte « nouvelle version »)
 // ---- Mise à jour de l'application : bouton + alerte si une version plus récente existe ----
 let NEW_VERSION = false, VER_ETAG = null;
 function showUpdateBanner(){
@@ -3581,12 +3581,12 @@ function renderReclamPanel(panel){
 }
 
 // ---------- SUIVI CLIENT (sans compte) ----------
-// compte « voit seulement ses commandes » (person.seulMien) : ce qu'il a lancé, ou ce dont il est le commercial. Le Stock Market n'est pas concerné.
+// compte « voit seulement ses commandes » (person.seulMien) : ce qu'il a lancé, ou ce dont il est le commercial, en Personnalisation, Créa et vente de tissu.
+// La Confection (toutes les commandes JB) et le Stock Market ne sont pas concernés.
 function seulMien(){ if(view.role==='admin') return false; const p = currentPerson(); return !!(p && seulMienDe(p)); }
 function seulMienDe(p){ return p.seulMien===undefined || p.seulMien===null ? SEUL_MIEN.indexOf(p.id)>=0 : !!p.seulMien; }
 const SEUL_MIEN = ['p_1794665886167'];   // HADJER : réglage de départ, modifiable dans « Gérer les accès »
 function mienX(x){ const me = view.personId; return !!x && !!me && (x.commercialId===me || x.creePar===me || x.responsable===me || x.par===me); }
-function mienCmd(c){ return !seulMien() || (!!c && (c.commercialId===view.personId || c.creePar===view.personId)); }
 function mienPs(j){ return !seulMien() || mienX({commercialId:psCommercialId(j), creePar:j.creePar}); }
 function mienCr(x){ return !seulMien() || mienX({commercialId:x.commercialId, creePar:x.creePar, responsable:x.responsable}); }
 function mienEs(e){ return !seulMien() || mienX({commercialId:e.commercialId, creePar:e.creePar}); }
@@ -6142,7 +6142,7 @@ function renderDeptCard(c, dept){
 // ---------- COMMERCIAL SCREEN ----------
 function renderCommercialScreen(){
   const w = el('<div></div>');
-  const ecarts = ecartsAGerer().filter(mienCmd), SM0 = seulMien(); if(SM0) view.cmdFilter = 'mes';
+  const ecarts = ecartsAGerer(), TT = seulMien(); if(TT && !view.cmdFilterChoisi) view.cmdFilter = 'toutes';   // ce compte voit toute la Confection dès l'ouverture
   w.appendChild(topbar('Espace Commercial', ecarts.length));
   const wrap = el('<div class="wrap"></div>');
   myEvalSection(wrap);
@@ -6202,14 +6202,14 @@ function renderCommercialScreen(){
   payBody.appendChild(renderPaymentsPanel());
   wrap.appendChild(payBody);
 
-  const mine = DATA.commandes.filter(c=>c.commercialId===view.personId || (SM0 && c.creePar===view.personId)).length;
+  const mine = DATA.commandes.filter(c=>c.commercialId===view.personId).length;
   const onlyMine = view.cmdFilter!=='toutes';
-  wrap.appendChild(el('<div class="section-title">Commandes lancées ('+(SM0 ? mine : (onlyMine?mine+' à moi sur ':'')+DATA.commandes.length)+')</div>'));
+  wrap.appendChild(el('<div class="section-title">Commandes lancées ('+(onlyMine?mine+' à moi sur ':'')+DATA.commandes.length+')</div>'));
   const tableBody = el('<div class="section-body"></div>');
   const fRow = el('<div style="display:flex;gap:6px;margin-bottom:10px;"></div>');
-  [['mes','Mes commandes ('+mine+')'],['toutes','Toutes ('+DATA.commandes.length+')']].filter(x=>!SM0 || x[0]==='mes').forEach(([key,label])=>{
+  [['mes','Mes commandes ('+mine+')'],['toutes','Toutes ('+DATA.commandes.length+')']].forEach(([key,label])=>{
     const b = el('<button class="btn small'+(view.cmdFilter===key?' primary':'')+'">'+label+'</button>');
-    b.onclick = ()=>{ view.cmdFilter = key; render(); };
+    b.onclick = ()=>{ view.cmdFilter = key; view.cmdFilterChoisi = true; render(); };
     fRow.appendChild(b);
   });
   tableBody.appendChild(fRow);
@@ -13903,7 +13903,7 @@ function renderPersonModal(){
   activeWrap.appendChild(activeLabel);
   m.appendChild(activeWrap);
   if(data.role!=='admin'){
-    { const sw = el('<div style="margin:0 0 10px;"></div>'), sl = el('<label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;"></label>'), si = document.createElement('input'); si.type = 'checkbox'; si.className = 'seul-mien-cb'; si.checked = seulMienDe(data); si.onchange = ()=>{ data.seulMien = si.checked; }; sl.appendChild(si); sl.appendChild(document.createTextNode('👁 Voit seulement ses propres commandes (Confection, Personnalisation, Créa, vente tissu). Le Stock Market ne change pas.')); sw.appendChild(sl); m.appendChild(sw); }
+    { const sw = el('<div style="margin:0 0 10px;"></div>'), sl = el('<label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;"></label>'), si = document.createElement('input'); si.type = 'checkbox'; si.className = 'seul-mien-cb'; si.checked = seulMienDe(data); si.onchange = ()=>{ data.seulMien = si.checked; }; sl.appendChild(si); sl.appendChild(document.createTextNode('👁 Voit seulement ses propres commandes en Personnalisation, Créa et vente tissu. La Confection et le Stock Market restent complets.')); sw.appendChild(sl); m.appendChild(sw); }
     const tw = el('<div style="margin:0 0 10px;"></div>');
     const tl = el('<label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;"></label>');
     const ti = document.createElement('input'); ti.type='checkbox'; ti.checked = !!data.tdDonner; ti.className = 'td-donner-cb';
@@ -14619,12 +14619,12 @@ function cmdPayOpen(c){ const h = cmdPayHolder(c); view.payModal = {id:h.id, dat
 const PAY_CLASS = {'Payé':'prete','Partiel':'cours','Non payé':'probleme','À définir':'attente'};
 function payPill(st){ return '<span class="pill '+(PAY_CLASS[st]||'attente')+'">'+st+'</span>'; }
 function nbNonSoldes(){
-  return (DATA.commandes||[]).filter(mienCmd).filter(c=>{ const st = payInfo(c).statut; return st==='Non payé' || st==='Partiel'; }).length;
+  return (DATA.commandes||[]).filter(c=>{ const st = payInfo(c).statut; return st==='Non payé' || st==='Partiel'; }).length;
 }
 
 function renderPaymentsPanel(){
   const wrap = document.createElement('div');
-  const all = (DATA.commandes||[]).filter(c=>cmdPayHolder(c)===c && mienCmd(c)).map(c=>({c, pi:payInfoGroupe(c)}));
+  const all = (DATA.commandes||[]).filter(c=>cmdPayHolder(c)===c).map(c=>({c, pi:payInfoGroupe(c)}));
   const sum = (f)=>all.reduce((a,x)=>a+f(x.pi), 0);
   const kpi = el('<div class="kpi-row"></div>');
   kpi.appendChild(el('<div class="kpi"><div class="num" style="font-size:18px;">'+fmtDA(sum(p=>p.total))+'</div><div class="label">Total des commandes</div></div>'));
@@ -15479,7 +15479,7 @@ function renderSearchResult(box){
   box.innerHTML='';
   const ref = (view.searchRef||'').trim();
   if(!ref){ box.appendChild(el('<div class="search-msg">Tape une référence ci-dessus.</div>')); return; }
-  const matches = DATA.commandes.filter(c=>c.reference.toLowerCase()===ref.toLowerCase() && mienCmd(c));
+  const matches = DATA.commandes.filter(c=>c.reference.toLowerCase()===ref.toLowerCase());
   if(matches.length===0){ box.appendChild(el('<div class="search-msg">Aucune commande trouvée pour cette référence.</div>')); return; }
   let c = matches[matches.length-1];
   if(view.focusId){ const fc = matches.find(x=>x.id===view.focusId); if(fc) c = fc; }
@@ -15822,7 +15822,7 @@ function gvCrItem(x){ const e = crEtape(x); const col = CR_COLORS[e.i] || '#BFD2
 function gvCrCols(){ return CR_STEPS.map((l,i)=>[(i+1)+'. '+l, CR_COLORS[i]||'#BFD2FF', '#001D51']); }
 function renderTable(onlyMine){
   const outer = document.createElement('div');
-  const baseList = DATA.commandes.slice().reverse().filter(c=>!onlyMine || c.commercialId===view.personId || (seulMien() && c.creePar===view.personId));
+  const baseList = DATA.commandes.slice().reverse().filter(c=>!onlyMine || c.commercialId===view.personId);
   // filtre « Afficher l'état »
   const fbar = el('<div class="etat-bar"><b>Afficher l\'état :</b></div>');
   const fsel = document.createElement('select');
